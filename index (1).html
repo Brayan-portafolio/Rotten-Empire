@@ -1,0 +1,3827 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1a1410">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Rotten Empire — Fase 2</title>
+<style>
+/* ============ ROTTEN EMPIRE — Fase 1 ============ */
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none; }
+html,body{ width:100%; height:100%; overflow:hidden; background:#0d0a08; touch-action:none;
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; color:#e8dcc8; }
+canvas#game{ display:block; width:100%; height:100%; image-rendering: pixelated; image-rendering: crisp-edges; }
+
+/* ---------- Pantalla de rotación (móvil vertical) ---------- */
+#rotate-overlay{ position:fixed; inset:0; background:#120d09; z-index:100; display:none;
+  flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:24px; }
+#rotate-overlay .phone{ width:64px; height:100px; margin-bottom:28px; animation:tilt 1.6s ease-in-out infinite; }
+@keyframes tilt{ 0%,20%{transform:rotate(0)} 55%,100%{transform:rotate(-90deg)} }
+#rotate-overlay h2{ font-size:clamp(1.1rem,5vw,1.6rem); color:#e8b23a; margin-bottom:12px; letter-spacing:2px; }
+#rotate-overlay p{ font-size:clamp(.85rem,3.5vw,1rem); color:#a89878; max-width:420px; line-height:1.5; }
+
+/* ---------- Capas de menú / HUD (DOM sobre canvas) ---------- */
+.layer{ position:fixed; inset:0; display:none; }
+.layer.on{ display:block; }
+
+/* Menú principal */
+#menu{ background: radial-gradient(ellipse at 50% 30%, #2b2015 0%, #120d09 70%); z-index:40;
+  display:none; flex-direction:column; align-items:center; justify-content:center; gap:14px; }
+#menu.on{ display:flex; }
+#menu h1{ font-size:clamp(2rem,8vw,4.2rem); font-weight:900; letter-spacing:4px; color:#e8b23a;
+  text-shadow:0 3px 0 #7a5210, 0 6px 18px rgba(0,0,0,.6); text-align:center; }
+#menu h1 .sub{ display:block; font-size:clamp(.7rem,2.5vw,1rem); letter-spacing:6px; color:#8a7a5c; margin-top:6px; }
+#menu .btn{ min-width:min(300px,80vw); padding:14px 26px; font-size:1.05rem; font-weight:700; letter-spacing:1px;
+  color:#f4e8cc; background:linear-gradient(180deg,#4a3a22,#2e2314); border:2px solid #6b5a34; border-radius:10px;
+  cursor:pointer; transition:transform .08s, filter .12s; }
+#menu .btn:active{ transform:scale(.97); filter:brightness(1.25); }
+#menu .btn:disabled{ opacity:.45; cursor:default; }
+#menu .btn.primary{ background:linear-gradient(180deg,#8a5f14,#5c3f0c); border-color:#e8b23a; color:#ffe9b0; }
+#seed-row{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; justify-content:center; }
+#seed-input{ width:min(180px,50vw); padding:10px 12px; font-size:1rem; background:#1a140d; color:#ffe9b0;
+  border:2px solid #6b5a34; border-radius:8px; outline:none; text-align:center; }
+#seed-input:focus{ border-color:#e8b23a; }
+#menu .hint{ font-size:.8rem; color:#7a6c52; max-width:420px; text-align:center; line-height:1.5; margin-top:4px; }
+#menu .rec{ font-size:.85rem; color:#9a8a68; }
+#menu .rec b{ color:#e8b23a; }
+
+/* Pausa */
+#pause{ background:rgba(10,8,5,.85); z-index:50; backdrop-filter:blur(3px); }
+#pause .panel, #gameover .panel{ position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+  background:linear-gradient(180deg,#241b10,#15100a); border:2px solid #6b5a34; border-radius:14px;
+  padding:26px 34px; display:flex; flex-direction:column; gap:12px; align-items:center;
+  box-shadow:0 20px 60px rgba(0,0,0,.6); min-width:min(320px,86vw); max-width:92vw; }
+#pause h2, #gameover h2{ font-size:1.6rem; color:#e8b23a; letter-spacing:3px; margin-bottom:4px; }
+#pause .btn, #gameover .btn{ width:100%; padding:12px 18px; font-size:1rem; font-weight:700; color:#f4e8cc;
+  background:linear-gradient(180deg,#4a3a22,#2e2314); border:2px solid #6b5a34; border-radius:10px; cursor:pointer; }
+#pause .btn:active,#gameover .btn:active{ filter:brightness(1.3); }
+#pause .seed-info, #gameover .stats{ font-size:.85rem; color:#9a8a68; text-align:center; line-height:1.6; }
+#pause .seed-info b, #gameover .stats b{ color:#e8b23a; }
+
+/* Game Over */
+#gameover{ background:rgba(20,4,4,.88); z-index:55; backdrop-filter:blur(3px); }
+#gameover h2{ color:#e05a3a; }
+
+/* Crafteo */
+#craft{ background:rgba(8,6,4,.55); z-index:45; }
+.craft-panel{ position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+  background:linear-gradient(180deg,#241b10,#15100a); border:2px solid #6b5a34; border-radius:14px;
+  padding:18px 20px; min-width:min(540px,92vw); max-width:92vw; max-height:82vh; overflow-y:auto;
+  display:flex; flex-direction:column; gap:10px; box-shadow:0 20px 60px rgba(0,0,0,.6); }
+#craft h2{ font-size:1.3rem; color:#e8b23a; letter-spacing:2px; }
+#craft-station{ font-size:.8rem; color:#9a8a68; }
+#craft-station b{ color:#e8b23a; }
+#craft-list{ display:flex; flex-direction:column; }
+.recipe{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:7px 6px;
+  border-bottom:1px solid rgba(107,90,52,.35); }
+.recipe .out{ font-size:20px; }
+.recipe .name{ font-weight:700; font-size:.85rem; color:#f0e4c8; min-width:110px; }
+.recipe .ing{ font-size:.75rem; color:#9a8a68; flex:1; min-width:120px; }
+.recipe .ing .have{ color:#8ac96a; } .recipe .ing .miss{ color:#e05a3a; }
+.recipe .ing i{ color:#7ab0d8; font-style:normal; }
+.recipe button{ padding:7px 14px; font-size:.8rem; font-weight:700; color:#f4e8cc;
+  background:linear-gradient(180deg,#4a3a22,#2e2314); border:2px solid #6b5a34; border-radius:8px; cursor:pointer; }
+.recipe button:not(:disabled):active{ filter:brightness(1.3); }
+.recipe button:disabled{ opacity:.35; cursor:default; }
+#btn-craft-close{ width:100%; padding:10px; font-size:.9rem; font-weight:700; color:#f4e8cc;
+  background:linear-gradient(180deg,#4a3a22,#2e2314); border:2px solid #6b5a34; border-radius:10px; cursor:pointer; }
+
+/* ---------- Mochila / Inventario ---------- */
+#bag{ background:rgba(8,6,4,.55); z-index:46; }
+.bag-panel{ position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+  background:linear-gradient(180deg,#241b10,#15100a); border:2px solid #6b5a34; border-radius:14px;
+  padding:16px 18px; max-width:min(560px,94vw); max-height:86vh; overflow-y:auto;
+  display:flex; flex-direction:column; gap:10px; box-shadow:0 20px 60px rgba(0,0,0,.6); }
+.bag-panel h2{ font-size:1.2rem; color:#e8b23a; letter-spacing:2px; }
+#bag-equip{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding-bottom:8px;
+  border-bottom:1px solid rgba(107,90,52,.4); }
+#bag-equip .eq-slot{ width:48px; height:48px; background:rgba(15,11,7,.85); border:2px dashed #5a4a2c;
+  border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:22px; position:relative; }
+#bag-equip .eq-slot.filled{ border-style:solid; border-color:#e8b23a; }
+#bag-equip .eq-label{ font-size:.65rem; color:#9a8a68; text-align:center; margin-top:2px; }
+#bag-grid{ display:grid; grid-template-columns:repeat(9, 1fr); gap:5px; }
+@media (max-width:560px){ #bag-grid{ grid-template-columns:repeat(6, 1fr); } }
+#bag-hotbar-row{ display:grid; grid-template-columns:repeat(9, 1fr); gap:5px; padding-top:8px;
+  border-top:1px solid rgba(107,90,52,.4); }
+.bag-slot{ width:100%; aspect-ratio:1; max-width:52px; background:rgba(15,11,7,.85); border:2px solid #5a4a2c;
+  border-radius:8px; position:relative; display:flex; align-items:center; justify-content:center; cursor:pointer; font-size:20px; }
+.bag-slot:hover{ border-color:#8a7a4c; }
+.bag-slot.sel-src{ border-color:#7ac0ff; box-shadow:0 0 8px rgba(122,192,255,.4); }
+.bag-slot .qty{ position:absolute; right:2px; bottom:0; font-size:.65rem; font-weight:800; color:#fff; text-shadow:0 1px 2px #000; }
+#bag-tip{ min-height:38px; font-size:.78rem; color:#cbbf9a; line-height:1.45; padding:6px 8px;
+  background:rgba(15,11,7,.7); border-radius:8px; }
+#bag-tip b{ color:#ffe9b0; }
+#bag-tip .rar{ font-size:.7rem; }
+#bag-actions{ display:flex; gap:8px; flex-wrap:wrap; }
+#bag-actions button{ flex:1; padding:9px; font-size:.8rem; font-weight:700; color:#f4e8cc;
+  background:linear-gradient(180deg,#4a3a22,#2e2314); border:2px solid #6b5a34; border-radius:8px; cursor:pointer; }
+#bag-actions button:active{ filter:brightness(1.3); }
+
+/* ---------- Opciones ---------- */
+#options{ background:rgba(8,6,4,.6); z-index:58; }
+.opt-panel{ position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+  background:linear-gradient(180deg,#241b10,#15100a); border:2px solid #6b5a34; border-radius:14px;
+  padding:18px 22px; min-width:min(420px,92vw); display:flex; flex-direction:column; gap:14px;
+  box-shadow:0 20px 60px rgba(0,0,0,.6); max-height:86vh; overflow-y:auto; }
+.opt-panel h2{ font-size:1.2rem; color:#e8b23a; letter-spacing:2px; }
+.opt-row{ display:flex; align-items:center; justify-content:space-between; gap:12px;
+  font-size:.85rem; color:#e8dcc8; }
+.opt-row label{ flex:1; }
+.opt-row input[type=range]{ flex:1; max-width:180px; accent-color:#e8b23a; }
+.opt-row .tog{ width:52px; height:26px; border-radius:14px; background:#3a2c1c; border:2px solid #5a4a2c;
+  position:relative; cursor:pointer; }
+.opt-row .tog.on{ background:#5c3f0c; border-color:#e8b23a; }
+.opt-row .tog::after{ content:''; position:absolute; top:1px; left:2px; width:18px; height:18px;
+  border-radius:50%; background:#cbbf9a; transition:left .15s; }
+.opt-row .tog.on::after{ left:26px; background:#ffe9b0; }
+.opt-row select{ background:#1a140d; color:#e8dcc8; border:2px solid #5a4a2c; border-radius:6px; padding:4px 8px; }
+
+/* ---------- Ranuras de guardado ---------- */
+#slots{ background:rgba(8,6,4,.6); z-index:57; }
+.slot-panel{ position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+  background:linear-gradient(180deg,#241b10,#15100a); border:2px solid #6b5a34; border-radius:14px;
+  padding:18px 22px; min-width:min(480px,92vw); display:flex; flex-direction:column; gap:10px;
+  box-shadow:0 20px 60px rgba(0,0,0,.6); max-height:86vh; overflow-y:auto; }
+.slot-panel h2{ font-size:1.2rem; color:#e8b23a; letter-spacing:2px; margin-bottom:4px; }
+.save-slot{ display:flex; align-items:center; gap:10px; padding:10px 12px; text-align:left;
+  background:rgba(15,11,7,.7); border:2px solid #5a4a2c; border-radius:10px; cursor:pointer;
+  font-size:.85rem; color:#e8dcc8; }
+.save-slot:hover{ border-color:#e8b23a; }
+.save-slot .num{ width:34px; height:34px; border-radius:50%; background:#3a2c1c; border:2px solid #6b5a34;
+  display:flex; align-items:center; justify-content:center; font-weight:900; color:#e8b23a; flex-shrink:0; }
+.save-slot .info{ flex:1; line-height:1.4; }
+.save-slot .info b{ color:#ffe9b0; }
+.save-slot .info small{ color:#9a8a68; display:block; }
+.save-slot .del{ padding:6px 10px; font-size:.7rem; background:#4a2020; border:1px solid #7a3a3a;
+  border-radius:6px; color:#f0c8c8; cursor:pointer; }
+.save-slot .del:hover{ background:#6a2a2a; }
+.slot-actions{ display:flex; gap:8px; margin-top:6px; flex-wrap:wrap; }
+.slot-actions button{ flex:1; padding:9px; font-size:.78rem; font-weight:700; color:#f4e8cc;
+  background:linear-gradient(180deg,#4a3a22,#2e2314); border:2px solid #6b5a34; border-radius:8px; cursor:pointer; }
+.slot-actions button:active{ filter:brightness(1.3); }
+
+/* ---------- Subida de nivel ---------- */
+#levelup{ background:rgba(8,6,4,.45); z-index:44; pointer-events:none; }
+#levelup .lu-box{ position:absolute; left:50%; top:18%; transform:translateX(-50%);
+  background:linear-gradient(180deg,#2e2410,#1a1408); border:2px solid #e8b23a; border-radius:14px;
+  padding:14px 30px; text-align:center; box-shadow:0 0 40px rgba(232,178,58,.35);
+  animation:luPop .4s ease-out; }
+@keyframes luPop{ from{ transform:translateX(-50%) scale(.6); opacity:0 } to{ transform:translateX(-50%) scale(1); opacity:1 } }
+#levelup .lu-lvl{ font-size:1.6rem; font-weight:900; color:#e8b23a; letter-spacing:2px; }
+#levelup .lu-abil{ font-size:.85rem; color:#ffe9b0; margin-top:4px; }
+#levelup .lu-skill{ font-size:.75rem; color:#9a8a68; margin-top:2px; }
+
+/* ---------- HUD: stamina y hambre ---------- */
+#stam-bar{ position:absolute; top:calc(34px + env(safe-area-inset-top)); left:calc(12px + env(safe-area-inset-left));
+  width:min(150px,34vw); height:5px; background:rgba(15,11,7,.75); border:1px solid rgba(107,90,52,.8);
+  border-radius:4px; overflow:hidden; }
+#stam-fill{ height:100%; width:100%; background:linear-gradient(90deg,#8ad04a,#c8e86a); }
+#hunger-bar{ position:absolute; top:calc(52px + env(safe-area-inset-top)); left:calc(12px + env(safe-area-inset-left));
+  width:min(150px,34vw); height:5px; background:rgba(15,11,7,.75); border:1px solid rgba(107,90,52,.8);
+  border-radius:4px; overflow:hidden; }
+#hunger-fill{ height:100%; width:100%; background:linear-gradient(90deg,#d8863a,#e8b23a); }
+#hud-biome{ position:absolute; left:50%; top:calc(10px + env(safe-area-inset-top)); transform:translateX(-50%);
+  font-size:.78rem; font-weight:700; color:#e8dcc8; background:rgba(15,11,7,.6); padding:4px 14px;
+  border-radius:12px; border:1px solid rgba(107,90,52,.6); opacity:0; transition:opacity .5s; pointer-events:none; }
+#hud-biome.show{ opacity:1; }
+#hud-fps{ position:absolute; bottom:calc(60px + env(safe-area-inset-bottom)); right:8px; font-size:.65rem;
+  color:rgba(200,190,160,.7); display:none; }
+
+/* Toast (mensajes flotantes) */
+#toasts{ position:fixed; left:50%; bottom:calc(78px + env(safe-area-inset-bottom)); transform:translateX(-50%);
+  z-index:60; display:flex; flex-direction:column; gap:6px; align-items:center; pointer-events:none;
+  width:max-content; max-width:88vw; }
+.toast{ background:rgba(20,15,8,.92); border:1px solid #6b5a34; color:#f0e4c8; padding:8px 18px;
+  border-radius:20px; font-size:.85rem; animation:toastIn .25s ease-out; white-space:nowrap; max-width:88vw;
+  overflow:hidden; text-overflow:ellipsis; }
+@keyframes toastIn{ from{opacity:0; transform:translateY(10px)} to{opacity:1; transform:none} }
+
+/* ============ HUD ============ */
+#hud{ position:fixed; inset:0; pointer-events:none; z-index:30; display:none; }
+#hud.on{ display:block; }
+/* Vida + nivel + monedas */
+#hud-top{ position:absolute; top:calc(8px + env(safe-area-inset-top)); left:calc(10px + env(safe-area-inset-left)); right:calc(10px + env(safe-area-inset-right));
+  display:flex; align-items:flex-start; gap:10px; flex-wrap:wrap; }
+.stat-chip{ background:rgba(15,11,7,.75); border:2px solid rgba(107,90,52,.8); border-radius:10px;
+  padding:6px 10px; display:flex; align-items:center; gap:8px; }
+#hearts{ display:flex; gap:3px; }
+.heart{ width:18px; height:18px; position:relative; }
+.heart svg{ width:100%; height:100%; display:block; }
+#lvl-chip{ font-weight:800; font-size:.9rem; color:#ffe9b0; }
+#lvl-chip small{ font-weight:600; color:#9a8a68; font-size:.7rem; margin-left:2px; }
+#xp-bar{ position:absolute; top:calc(58px + env(safe-area-inset-top)); left:calc(10px + env(safe-area-inset-left));
+  width:min(200px,45vw); height:6px; background:rgba(15,11,7,.75); border:1px solid rgba(107,90,52,.8); border-radius:4px; overflow:hidden; }
+#xp-fill{ height:100%; width:0%; background:linear-gradient(90deg,#7ac0ff,#a0e8ff); transition:width .25s; }
+#zone-chip{ margin-left:auto; font-size:.8rem; color:#cbbf9a; font-weight:700; }
+#coins-chip{ color:#ffd76a; font-weight:800; font-size:.9rem; }
+#coins-chip svg{ width:16px; height:16px; }
+/* Hotbar */
+#hotbar{ position:absolute; left:50%; bottom:calc(8px + env(safe-area-inset-bottom)); transform:translateX(-50%);
+  display:flex; gap:5px; z-index:31; pointer-events:auto; }
+.slot{ width:46px; height:46px; background:rgba(15,11,7,.8); border:2px solid #5a4a2c; border-radius:8px;
+  position:relative; display:flex; align-items:center; justify-content:center; cursor:pointer; }
+.slot.sel{ border-color:#e8b23a; box-shadow:0 0 10px rgba(232,178,58,.45), inset 0 0 8px rgba(232,178,58,.15); }
+.slot .ic{ font-size:22px; line-height:1; filter:drop-shadow(0 2px 2px rgba(0,0,0,.4)); }
+.slot .qty{ position:absolute; right:3px; bottom:1px; font-size:.68rem; font-weight:800; color:#fff;
+  text-shadow:0 1px 2px #000; }
+.slot .key{ position:absolute; left:4px; top:2px; font-size:.6rem; color:#8a7a5c; font-weight:700; }
+/* Botón pausa táctil */
+#btn-pause{ position:absolute; top:calc(8px + env(safe-area-inset-top)); right:calc(10px + env(safe-area-inset-right));
+  width:44px; height:44px; border-radius:10px; background:rgba(15,11,7,.8); border:2px solid #5a4a2c;
+  color:#cbbf9a; font-size:1.2rem; font-weight:900; cursor:pointer; pointer-events:auto; display:flex;
+  align-items:center; justify-content:center; }
+/* Crosshair de minado (escritorio) */
+#cursor-tile{ position:fixed; width:34px; height:34px; border:2px solid rgba(255,255,255,.75); border-radius:4px;
+  pointer-events:none; z-index:32; display:none; box-shadow:0 0 0 1px rgba(0,0,0,.6); }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<!-- Aviso de rotación -->
+<div id="rotate-overlay">
+  <svg class="phone" viewBox="0 0 64 100" fill="none">
+    <rect x="14" y="6" width="36" height="88" rx="6" stroke="#e8b23a" stroke-width="3" fill="rgba(232,178,58,.08)"/>
+    <circle cx="32" cy="14" r="2.5" fill="#e8b23a"/>
+    <path d="M40 88 h-16" stroke="#e8b23a" stroke-width="3" stroke-linecap="round"/>
+  </svg>
+  <h2>Gira tu dispositivo</h2>
+  <p>Rotten Empire solo se juega en horizontal. Por favor, rota el móvil o la tablet para continuar.</p>
+</div>
+
+<!-- Menú principal -->
+<div id="menu" class="layer">
+  <h1>ROTTEN EMPIRE<span class="sub">— EL DESTIERRO — (FASE 2)</span></h1>
+  <button class="btn primary" id="btn-continue">▶ Continuar partida</button>
+  <button class="btn" id="btn-slots">💾 Ranuras de guardado</button>
+  <div id="seed-row">
+    <input id="seed-input" placeholder="Semilla (opcional)" maxlength="16" autocomplete="off">
+    <button class="btn" id="btn-new">⚔ Nueva partida</button>
+  </div>
+  <button class="btn" id="btn-options">⚙ Opciones</button>
+  <div class="rec">Récord: <b id="menu-record">—</b></div>
+  <div class="hint">Eres el príncipe heredero, acusado de regicidio y desterrado sin nada. Sobrevive, craftea, equipa y crece: bosque, cavernas y desierto te esperan. (Fase 2: RPG + supervivencia.)</div>
+  <div class="hint">Escritorio: A/D mover · Espacio saltar · Click minar/atacar · Click der colocar · E acariciar/interactuar · F comer · 1-9 hotbar · Tab mochila · C crafteo · Q/Shift dash · Esc pausa</div>
+</div>
+
+<!-- Pausa -->
+<div id="pause" class="layer">
+  <div class="panel">
+    <h2>PAUSA</h2>
+    <div class="seed-info">Nivel <b id="p-lvl">1</b> · Zona <b id="p-zone">1</b> · Semilla <b id="p-seed">—</b></div>
+    <button class="btn" id="btn-resume">▶ Continuar</button>
+    <button class="btn" id="btn-save">💾 Guardar partida</button>
+    <button class="btn" id="btn-poptions">⚙ Opciones</button>
+    <button class="btn" id="btn-tomenu">🏠 Menú principal</button>
+  </div>
+</div>
+
+<!-- Mochila / Inventario -->
+<div id="bag" class="layer">
+  <div class="bag-panel">
+    <h2>🎒 MOCHILA</h2>
+    <div id="bag-equip">
+      <div><div class="eq-slot" id="eq-armor"></div><div class="eq-label">Armadura</div></div>
+      <div><div class="eq-slot" id="eq-amulet"></div><div class="eq-label">Amuleto</div></div>
+      <div style="flex:1; font-size:.72rem; color:#9a8a68; line-height:1.5;" id="bag-equip-hint">
+        Toca un objeto y luego otro para moverlo. Toca la armadura/amuleto de la mochila para equiparlo. Toca dos veces para usar comida.
+      </div>
+    </div>
+    <div id="bag-grid"></div>
+    <div id="bag-hotbar-row"></div>
+    <div id="bag-tip">Selecciona un objeto para ver sus detalles.</div>
+    <div id="bag-actions">
+      <button id="btn-bag-eat">🍽️ Comer seleccionado</button>
+      <button id="btn-bag-equip">✨ Equipar seleccionado</button>
+      <button id="btn-bag-close">Cerrar (Tab)</button>
+    </div>
+  </div>
+</div>
+
+<!-- Opciones -->
+<div id="options" class="layer">
+  <div class="opt-panel">
+    <h2>⚙ OPCIONES</h2>
+    <div class="opt-row"><label>🎵 Música</label><input type="range" id="opt-music" min="0" max="100" value="60"></div>
+    <div class="opt-row"><label>🔊 Efectos</label><input type="range" id="opt-sfx" min="0" max="100" value="90"></div>
+    <div class="opt-row"><label>🕹️ Sensibilidad joystick</label><input type="range" id="opt-joysens" min="50" max="200" value="100"></div>
+    <div class="opt-row"><label>🔘 Tamaño de botones</label>
+      <select id="opt-btnscale"><option value="0.8">Pequeño</option><option value="1" selected>Normal</option><option value="1.25">Grande</option></select>
+    </div>
+    <div class="opt-row"><label>🍖 Hambre (supervivencia)</label><div class="tog" id="opt-hunger"></div></div>
+    <div class="opt-row"><label>📊 Mostrar FPS</label><div class="tog" id="opt-fps"></div></div>
+    <button class="btn" id="btn-opt-close" style="margin-top:6px;">Hecho</button>
+  </div>
+</div>
+
+<!-- Ranuras de guardado -->
+<div id="slots" class="layer">
+  <div class="slot-panel">
+    <h2>💾 PARTIDAS GUARDADAS</h2>
+    <div id="slots-list"></div>
+    <div class="slot-actions">
+      <button id="btn-slots-close">Cerrar</button>
+      <button id="btn-slots-export">📤 Exportar ranura 1 (JSON)</button>
+      <button id="btn-slots-import">📥 Importar a ranura 1</button>
+    </div>
+  </div>
+</div>
+
+<!-- Subida de nivel -->
+<div id="levelup" class="layer">
+  <div class="lu-box">
+    <div class="lu-lvl" id="lu-lvl">¡Nivel 2!</div>
+    <div class="lu-abil" id="lu-abil"></div>
+    <div class="lu-skill" id="lu-skill"></div>
+  </div>
+</div>
+
+<!-- Game Over -->
+<div id="gameover" class="layer">
+  <div class="panel">
+    <h2>Has caído…</h2>
+    <div class="stats">El reino olvidado reclama otro desterrado.<br>Puntuación: <b id="go-score">0</b> · Nivel <b id="go-lvl">1</b></div>
+    <button class="btn" id="btn-respawn">Revivir en el punto de control</button>
+    <button class="btn" id="btn-gomenu">🏠 Menú principal</button>
+  </div>
+</div>
+
+<!-- Crafteo -->
+<div id="craft" class="layer">
+  <div class="craft-panel">
+    <h2>🛠️ CRAFTEO</h2>
+    <div id="craft-station"></div>
+    <div id="craft-list"></div>
+    <button id="btn-craft-close">Cerrar (C)</button>
+  </div>
+</div>
+
+<!-- HUD -->
+<div id="hud">
+  <div id="hud-top">
+    <div class="stat-chip"><div id="hearts"></div></div>
+    <div class="stat-chip" id="lvl-chip">Nv 1<small>+0</small></div>
+    <div class="stat-chip" id="coins-chip"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="#ffd76a" stroke="#a8720c" stroke-width="2"/></svg><span id="coins-num">0</span></div>
+    <div class="stat-chip" id="zone-chip">Bosque Marchito · Zona 1</div>
+  </div>
+  <div id="xp-bar"><div id="xp-fill"></div></div>
+  <div id="stam-bar"><div id="stam-fill"></div></div>
+  <div id="hunger-bar"><div id="hunger-fill"></div></div>
+  <div id="hud-biome">Bosque Marchito</div>
+  <div id="hud-fps">60 fps</div>
+  <div id="hotbar"></div>
+  <div id="btn-pause">II</div>
+</div>
+<div id="cursor-tile"></div>
+<div id="toasts"></div>
+
+<script type="module">
+// ====== utils.js ======
+// ============================================================
+// ROTTEN EMPIRE — Fase 2 · utils.js
+// RNG determinista, curva de XP, stats y habilidades
+// ============================================================
+
+// --- Hash de semilla (acepta cualquier string) ---
+function xmur3(str){
+  let h = 1779033703 ^ str.length;
+  for (let i = 0; i < str.length; i++){
+    h = Math.imul(h ^ str.charCodeAt(i), 3432918353);
+    h = (h << 13) | (h >>> 19);
+  }
+  return function(){
+    h = Math.imul(h ^ (h >>> 16), 2246822507);
+    h = Math.imul(h ^ (h >>> 13), 3266489909);
+    return (h ^= h >>> 16) >>> 0;
+  };
+}
+
+function mulberry32(a){
+  return function(){
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// RNG con seed para generación de mundo
+function makeRng(seedStr){
+  const h = xmur3(String(seedStr));
+  return mulberry32(h());
+}
+
+// Interpolación y utilidades matemáticas
+const clamp  = (v,a,b)=> v<a?a : v>b?b : v;
+const lerp   = (a,b,t)=> a+(b-a)*t;
+const dist2  = (x1,y1,x2,y2)=>{ const dx=x2-x1, dy=y2-y1; return dx*dx+dy*dy; };
+
+// Curva de XP: nivel 1..100. Suave, sin grinding puro.
+// Incremento por nivel ≈ 10 + 3·n^1.3 → total ~53k XP para llegar a 100.
+const XP_TABLE = (()=>{
+  const t = new Array(101).fill(0);
+  for (let n=2; n<=100; n++){
+    t[n] = t[n-1] + 10 + Math.floor(3 * Math.pow(n, 1.3));
+  }
+  return t; // XP acumulada necesaria para alcanzar nivel n
+})();
+function xpForLevel(l){ return XP_TABLE[clamp(l,1,100)] || 0; }
+
+// ---------------- STATS POR NIVEL ----------------
+// Pequeños incrementos automáticos: el jugador mejora con cada nivel.
+// Además: 1 punto de habilidad cada 5 niveles para repartir (fuerza/vitalidad/agilidad).
+function statsForLevel(level){
+  const l = clamp(level, 1, 100);
+  return {
+    maxhp: 100 + Math.floor((l-1) * 3),        // +3 vida por nivel → 397 en Nv 100
+    dmgBonus: Math.floor((l-1) * 0.6),          // daño añadido a golpes
+    defBonus: Math.floor((l-1) * 0.25),         // defensa pasiva
+    speedBonus: Math.min(30, Math.floor((l-1) * 0.4)), // velocidad máx extra (tope +30)
+  };
+}
+
+// ---------------- HABILIDADES DESBLOQUEABLES POR NIVEL ----------------
+const ABILITIES = [
+  { lvl:5,  id:'doubleJump', name:'Doble salto',   icon:'🪽', desc:'Salta una segunda vez en el aire.' },
+  { lvl:10, id:'dash',       name:'Dash',          icon:'💨', desc:'Impulso rápido (Shift/Q o botón).' },
+  { lvl:15, id:'shield',     name:'Escudo temporal', icon:'🛡️', desc:'Burbuja que absorbe el próximo golpe (recarga 12 s).' },
+  { lvl:20, id:'ironWill',   name:'Voluntad de hierro', icon:'✨', desc:'Al recibir daño letal, sobrevives con 1 de vida (1 vez por vida).' },
+  { lvl:30, id:'regen',      name:'Regeneración',  icon:'🌱', desc:'+1 vida cada 3 s fuera de combate.' },
+  { lvl:40, id:'wrath',      name:'Ira real',      icon:'🔥', desc:'+15% de daño con todo.' },
+];
+function abilitiesForLevel(level){
+  return ABILITIES.filter(a => level >= a.lvl).map(a => a.id);
+}
+
+// Formato compacto de números
+function fmt(n){ return n >= 1000 ? (n/1000).toFixed(1).replace('.0','')+'k' : String(n); }
+
+// Tiempo jugado legible
+function fmtTime(s){
+  s = Math.floor(s);
+  const h = Math.floor(s/3600), m = Math.floor((s%3600)/60);
+  return h > 0 ? `${h}h ${m}m` : `${m}m`;
+}
+
+// ====== data.js ======
+// ============================================================
+// ROTTEN EMPIRE — Fase 2 · data.js
+// Tiles, items, recetas, biomas, enemigos, loot y SFX (data-driven)
+// ============================================================
+
+// ---------------- TILES ----------------
+const T = {
+  AIR:0, GRASS:1, DIRT:2, STONE:3, WOOD:4, LEAF:5, PLANK:6, SAND:7,
+  COAL:8, IRON:9, GOLD:10, GEM:11, BEDROCK:12, TORCH:13, WORKBENCH:14, FURNACE:15,
+  CAVE_FLOWER:16, MUSHROOM:17, COBWEB:18, ANVIL:19, LAVA:20,
+  SANDSTONE:21, CACTUS:22, CAMPFIRE:23, GLASS:24,
+};
+
+const TILE_DEF = {
+  [T.AIR]:       { name:'Aire', solid:false },
+  [T.GRASS]:     { name:'Hierba',  solid:true,  col:'#3f7d2f', top:'#5a9e3f', hard:250, drop:'tile:2', hp:35, tool:0 },
+  [T.DIRT]:      { name:'Tierra',  solid:true,  col:'#6b4a2b', hard:200, drop:'tile:2', hp:30, tool:0 },
+  [T.STONE]:     { name:'Roca',    solid:true,  col:'#7a7a7f', hard:400, drop:'tile:3', hp:60, tool:1 },
+  [T.WOOD]:      { name:'Tronco',  solid:true,  col:'#6e4f2e', hard:300, drop:'tile:4', hp:45, tool:0 },
+  [T.LEAF]:      { name:'Hojas',   solid:false, col:'#2e6b2a', hard:80,  drop:'tile:5', hp:8, tool:0, chance:.4 },
+  [T.PLANK]:     { name:'Tablas',  solid:true,  col:'#a5793f', hard:220, drop:'tile:6', hp:30, tool:0 },
+  [T.SAND]:      { name:'Arena',   solid:true,  col:'#d9c07a', hard:150, drop:'tile:7', hp:22, tool:0 },
+  [T.COAL]:      { name:'Carbón',  solid:true,  col:'#3a3a40', spark:'#cfcfcf', hard:500, drop:'mat:coal', hp:70, tool:1, n:[1,2] },
+  [T.IRON]:      { name:'Hierro',  solid:true,  col:'#b0917a', spark:'#e8d8c8', hard:800, drop:'tile:9', hp:100, tool:2 },
+  [T.GOLD]:      { name:'Oro',     solid:true,  col:'#c9a227', spark:'#ffe9a0', hard:1100, drop:'tile:10', hp:130, tool:2 },
+  [T.GEM]:       { name:'Gema',    solid:true,  col:'#7a3ac9', spark:'#c9a0ff', hard:1400, drop:'mat:gem', hp:160, tool:2 },
+  [T.BEDROCK]:   { name:'Roca madre', solid:true, col:'#1c1a22', hard:Infinity, drop:null, hp:Infinity, tool:9 },
+  [T.TORCH]:     { name:'Antorcha', solid:false, col:'#ffcc55', light:true, hard:60, drop:'tile:13', hp:6, tool:0 },
+  [T.WORKBENCH]: { name:'Mesa de trabajo', solid:false, col:'#b5854a', station:'craft', hard:250, drop:'tile:14', hp:30, tool:0 },
+  [T.FURNACE]:   { name:'Horno',   solid:false, col:'#8a8a92', station:'smelt', light:true, hard:400, drop:'tile:15', hp:50, tool:1 },
+  [T.CAVE_FLOWER]:{name:'Flor de caverna', solid:false, col:'#8ad0ff', light:true, hard:40, drop:'tile:16', hp:4, tool:0 },
+  [T.MUSHROOM]:  { name:'Champiñón', solid:false, col:'#d96a6a', light:true, hard:40, drop:'tile:17', hp:4, tool:0 },
+  [T.COBWEB]:    { name:'Telaraña', solid:false, col:'#d8d8e8', hard:70, drop:'tile:18', hp:7, tool:0 },
+  [T.ANVIL]:     { name:'Yunque',  solid:false, col:'#5a5a66', station:'forge', light:true, hard:600, drop:'tile:19', hp:70, tool:1 },
+  [T.LAVA]:      { name:'Lava',    solid:false, col:'#ff6a1a', hazard:40, dmgType:'fire', hard:Infinity, drop:null, hp:Infinity, tool:9 },
+  [T.SANDSTONE]: { name:'Arenisca', solid:true,  col:'#c9a96a', hard:300, drop:'tile:21', hp:45, tool:1 },
+  [T.CACTUS]:    { name:'Cactus',  solid:true,  col:'#4a9e4a', hard:180, drop:'tile:22', hp:25, tool:0 },
+  [T.CAMPFIRE]:  { name:'Fogata',  solid:false, col:'#ff8a3a', light:true, checkpoint:true, hard:120, drop:'tile:23', hp:14, tool:0 },
+  [T.GLASS]:     { name:'Vidrio',  solid:true,  col:'rgba(180,220,240,.45)', hard:110, drop:'tile:24', hp:14, tool:0 },
+};
+
+// ---------------- BIOMAS ----------------
+// Regiones horizontales del mundo (en tiles). DESERT_X marca la transición bosque↔desierto.
+const DESERT_X = 170;
+const CAVE_Y_FRAC = 0.42; // debajo de esta fracción de altura (bajo superficie+4) se considera caverna
+
+const BIOMES = {
+  bosque: {
+    id:'bosque', name:'Bosque Marchito', zone:1,
+    sky:['#8fb8d8','#c9d8e2'],
+    parallax:['#5a7d9a','#3f5f7a','#2a4a5e'],
+    enemies:['slime','wolf','bandit'],
+    critters:['bunny','bird','squirrel'],
+    music:[220, 261.6, 293.7, 349.2, 392, 440, 523.2],
+    musicT:.65,
+  },
+  desierto: {
+    id:'desierto', name:'Desierto del Rey Muerto', zone:2,
+    sky:['#e8c898','#f0dcaa'],
+    parallax:['#d9b078','#c09058','#a87840'],
+    enemies:['scorpion','mummy','vulture'],
+    critters:['lizard','camel'],
+    music:[196, 233.1, 261.6, 311.1, 349.2, 392],
+    musicT:.8,
+  },
+  caverna: {
+    id:'caverna', name:'Cavernas Podridas', zone:3,
+    sky:['#141210','#0a0806'],
+    parallax:['#221d16','#2b241a','#1a1610'],
+    enemies:['bat','spider','golem'],
+    critters:['firefly','mouse'],
+    music:[110, 130.8, 146.8, 174.6, 196, 220],
+    musicT:.9,
+  },
+};
+
+// ---------------- ITEMS ----------------
+// Cada item: nombre, icono, tipo, stackable, rarity, stats, description
+const ITEMS = {
+  tile: {
+    2:  { name:'Tierra',  icon:'🟫', desc:'Suelo humilde del bosque.' },
+    3:  { name:'Roca',    icon:'⬜', desc:'Piedra gris, firme.' },
+    4:  { name:'Tronco',  icon:'🪵', desc:'Madera recién cortada.' },
+    5:  { name:'Hojas',   icon:'🍃', desc:'Follaje suave.' },
+    6:  { name:'Tablas',  icon:'🟧', desc:'Madera procesada.' },
+    7:  { name:'Arena',   icon:'🟨', desc:'Se funde en vidrio.' },
+    9:  { name:'Mena de hierro', icon:'🪨', desc:'Fundir en el horno.' },
+    10: { name:'Mena de oro', icon:'🥇', desc:'Fundir en el horno.' },
+    13: { name:'Antorcha', icon:'🕯️', desc:'Ahuyenta la oscuridad.' },
+    14: { name:'Mesa de trabajo', icon:'🛠️', desc:'Estación de crafteo básica.' },
+    15: { name:'Horno',   icon:'🔥', desc:'Fundir minerales.' },
+    16: { name:'Flor de caverna', icon:'💠', desc:'Luminosa y fibrosa.' },
+    17: { name:'Champiñón', icon:'🍄', desc:'Comestible asado.' },
+    18: { name:'Telaraña', icon:'🕸️', desc:'Pegajosa y fuerte.' },
+    19: { name:'Yunque',  icon:'⚒️', desc:'Forjar armas y armaduras.' },
+    21: { name:'Arenisca', icon:'🟫', desc:'Piedra calcárea del desierto.' },
+    22: { name:'Cactus',  icon:'🌵', desc:'Pinchona pero útil.' },
+    23: { name:'Fogata',  icon:'🏕️', desc:'Colócala: será tu punto de control.' },
+    24: { name:'Vidrio',  icon:'🔷', desc:'Transparente y frágil.' },
+  },
+  mat: {
+    coal:    { name:'Carbón',      icon:'⚫', desc:'Combustible básico.' },
+    rawIron: { name:'Hierro en bruto', icon:'🔗', desc:'Fundido del mineral.' },
+    rawGold: { name:'Oro en bruto', icon:'🪙', desc:'Metal codiciado.' },
+    gem:     { name:'Gema arcana', icon:'💎', rarity:'epic', desc:'Late con poder antiguo.' },
+    fiber:   { name:'Fibra',       icon:'🌿', desc:'De hierbas silvestres.' },
+    slime:   { name:'Gelatina',   icon:'🫧', desc:'Residuo elástico de limo.' },
+    arrow:   { name:'Flecha',      icon:'🪶', desc:'Munición para el arco.' },
+  },
+  tool: {
+    wood_pick:   { name:'Pico de madera',  icon:'⛏️', rarity:'common', dmg:5,  speed:1.0, range:3.6, desc:'Pica tierra y madera.' },
+    stone_pick:  { name:'Pico de piedra',  icon:'⛏️', rarity:'common', dmg:7,  speed:1.3, range:3.9, desc:'Pica piedra.' },
+    iron_pick:   { name:'Pico de hierro',  icon:'⛏️', rarity:'rare', dmg:10, speed:1.7, range:4.2, desc:'Pica oro y gemas.' },
+    steel_pick:  { name:'Pico de acero',   icon:'⛏️', rarity:'epic', dmg:16, speed:2.2, range:4.6, desc:'Devora la roca.' },
+    wood_sword:  { name:'Espada de madera', icon:'🗡️', rarity:'common', dmg:9,  kb:5, desc:'Mejor que las manos.' },
+    stone_sword: { name:'Espada de piedra', icon:'🗡️', rarity:'common', dmg:14, kb:6, desc:'Con filo tallado.' },
+    iron_sword:  { name:'Espada de hierro', icon:'⚔️', rarity:'rare', dmg:22, kb:7, desc:'Arma de soldado.' },
+    steel_sword: { name:'Espada de acero',  icon:'⚔️', rarity:'epic', dmg:32, kb:8, desc:'La hoja de un príncipe.' },
+    bow:         { name:'Arco',            icon:'🏹', rarity:'rare', dmg:11, ranged:true, desc:'Consume flechas del inventario.' },
+  },
+  armor: {
+    fiber_vest: { name:'Chaleco de fibra', icon:'🧥', rarity:'common', def:2, desc:'Abrigo humilde.' },
+    leather_vest:{name:'Armadura de cuero', icon:'🧥', rarity:'common', def:4, desc:'Cuero curtido.' },
+    iron_vest:  { name:'Coraza de hierro', icon:'🥼', rarity:'rare', def:7, desc:'Protección seria.' },
+  },
+  food: {
+    berry:  { name:'Bayas',  icon:'🫐', heal:10, desc:'Dulces y jugosas.' },
+    mushroom:{ name:'Champiñón asado', icon:'🍽️', heal:25, desc:'Caliente del horno.' },
+    bread:  { name:'Pan',    icon:'🍞', heal:20, desc:'Reconfortante.' },
+    cactus_fruit:{ name:'Fruta de cactus', icon:'🍐', heal:15, desc:'Refrescante del desierto.' },
+  },
+  power: {
+    heart_amulet: { name:'Amuleto de corazón', icon:'💗', rarity:'epic', maxhp:20, desc:'Llevado encima: +20 de vida máxima.' },
+  },
+};
+
+// Desglose de item key 'tipo:id' + valores por defecto
+function itemInfo(key){
+  if (!key || typeof key !== 'string' || !key.includes(':')) return null;
+  const [cat, id] = key.split(':');
+  const def = ITEMS[cat] && ITEMS[cat][id];
+  if (!def) return null;
+  return {
+    cat, id, ...def,
+    stackable: cat==='tile' || cat==='mat' || cat==='food',
+  };
+}
+const tileItem = (id)=> ITEMS.tile[id] || null;
+
+// ---------------- RECETAS ----------------
+// estación: null = a mano · craft = mesa · smelt = horno · forge = yunque
+// lvl: nivel mínimo del jugador para verla desbloqueada
+const RECIPES = [
+  { out:'tile:6',  n:2, need:{ 'tile:4':1 }, station:null, lvl:1 },
+  { out:'tile:14', n:1, need:{ 'tile:6':8 }, station:null, lvl:1 },
+  { out:'tile:23', n:1, need:{ 'tile:4':4, 'mat:coal':2 }, station:null, lvl:1 },   // fogata-checkpoint
+  { out:'mat:fiber', n:2, need:{ 'tile:16':1 }, station:null, lvl:1 },
+  { out:'food:berry', n:2, need:{ 'tile:16':2 }, station:null, lvl:1 },
+  { out:'tile:13', n:3, need:{ 'tile:4':1, 'mat:coal':1 }, station:'craft', lvl:1 },
+  { out:'tile:15', n:1, need:{ 'tile:3':12, 'mat:coal':3 }, station:'craft', lvl:1 },
+  { out:'tool:wood_pick', n:1, need:{ 'tile:4':6, 'tile:6':3 }, station:'craft', lvl:1 },
+  { out:'tool:wood_sword', n:1, need:{ 'tile:4':4, 'tile:6':2 }, station:'craft', lvl:1 },
+  { out:'tool:stone_pick', n:1, need:{ 'tile:3':8, 'tile:6':4 }, station:'craft', lvl:2 },
+  { out:'tool:stone_sword', n:1, need:{ 'tile:3':6, 'tile:6':3 }, station:'craft', lvl:3 },
+  { out:'armor:fiber_vest', n:1, need:{ 'mat:fiber':6 }, station:'craft', lvl:2 },
+  { out:'tool:bow', n:1, need:{ 'tile:4':3, 'mat:fiber':4 }, station:'craft', lvl:4 },
+  { out:'mat:arrow', n:4, need:{ 'tile:4':1, 'tile:3':1, 'mat:fiber':1 }, station:'craft', lvl:4 },
+  { out:'armor:leather_vest', n:1, need:{ 'mat:fiber':4, 'mat:slime':4 }, station:'craft', lvl:5 },
+  { out:'tile:19', n:1, need:{ 'mat:rawIron':5, 'tile:3':3 }, station:'smelt', lvl:6 },
+  { out:'mat:rawIron', n:1, need:{ 'tile:9':1 }, station:'smelt', lvl:1 },
+  { out:'mat:rawGold', n:1, need:{ 'tile:10':1 }, station:'smelt', lvl:1 },
+  { out:'tile:24', n:2, need:{ 'tile:7':2 }, station:'smelt', lvl:5 },              // vidrio
+  { out:'food:mushroom', n:1, need:{ 'tile:17':1 }, station:'smelt', lvl:1 },
+  { out:'food:bread', n:1, need:{ 'mat:fiber':3, 'mat:slime':1 }, station:'smelt', lvl:3 },
+  { out:'tool:iron_pick', n:1, need:{ 'mat:coal':4, 'mat:rawIron':6 }, station:'forge', lvl:7 },
+  { out:'tool:iron_sword', n:1, need:{ 'mat:coal':3, 'mat:rawIron':5 }, station:'forge', lvl:7 },
+  { out:'armor:iron_vest', n:1, need:{ 'mat:rawIron':8, 'mat:fiber':2 }, station:'forge', lvl:8 },
+  { out:'power:heart_amulet', n:1, need:{ 'mat:gem':2, 'mat:rawGold':3 }, station:'forge', lvl:12 },
+  { out:'tool:steel_pick', n:1, need:{ 'mat:gem':2, 'mat:rawIron':8, 'mat:coal':8 }, station:'forge', lvl:15 },
+  { out:'tool:steel_sword', n:1, need:{ 'mat:gem':3, 'mat:rawIron':10, 'mat:coal':6 }, station:'forge', lvl:15 },
+];
+
+// ---------------- ENEMIGOS ----------------
+// ai: patrol | runner | jumper | tank | ranged | flyer
+const ENEMY_DEF = {
+  slime:    { name:'Limo',       hp:22, dmg:8,  speed:28, xp:8,  coins:[1,3],  color:'#7ac96a', w:26, h:20, ai:'patrol', aggro:170, knockMul:1 },
+  wolf:     { name:'Lobo famélico', hp:34, dmg:11, speed:95, xp:16, coins:[2,5], color:'#8a8a92', w:28, h:20, ai:'runner', aggro:240, knockMul:1 },
+  bandit:   { name:'Bandido',    hp:26, dmg:9,  speed:60, xp:18, coins:[4,9],  color:'#9a5a4a', w:16, h:26, ai:'ranged', aggro:300, range:190, shootCd:1.7, knockMul:1 },
+  spider:   { name:'Araña de cueva', hp:20, dmg:7, speed:80, xp:12, coins:[1,4], color:'#4a3a5a', w:22, h:14, ai:'jumper', aggro:200, poison:true, knockMul:1.2 },
+  golem:    { name:'Golem pequeño', hp:75, dmg:16, speed:22, xp:42, coins:[6,12], color:'#6a6a5a', w:30, h:28, ai:'tank', aggro:160, knockMul:.35 },
+  bat:      { name:'Murciélago', hp:16, dmg:6, speed:46, xp:10, coins:[2,4], color:'#6a5a8a', w:22, h:18, ai:'flyer', aggro:150, knockMul:1 },
+  scorpion: { name:'Escorpión',  hp:24, dmg:9, speed:105, xp:15, coins:[2,6], color:'#b8862a', w:26, h:16, ai:'runner', aggro:230, poison:true, knockMul:1.1 },
+  mummy:    { name:'Momia real', hp:58, dmg:14, speed:26, xp:32, coins:[5,10], color:'#d8cba8', w:18, h:30, ai:'tank', aggro:170, knockMul:.5 },
+  vulture:  { name:'Buitre',      hp:18, dmg:8, speed:60, xp:12, coins:[2,5], color:'#7a5a4a', w:24, h:16, ai:'flyer', aggro:190, knockMul:1 },
+};
+
+// ---------------- LOOT TABLES ----------------
+// p = probabilidad de caer; n = [mín, máx]
+const LOOT = {
+  slime:    [ {key:'mat:slime', p:.7, n:[1,2]} ],
+  wolf:     [ {key:'mat:fiber', p:.5, n:[1,3]}, {key:'food:berry', p:.25, n:[1,2]} ],
+  bandit:   [ {key:'mat:arrow', p:.5, n:[2,4]}, {key:'food:bread', p:.2, n:[1,1]}, {key:'mat:rawGold', p:.12, n:[1,1]} ],
+  spider:   [ {key:'tile:18', p:.6, n:[1,3]}, {key:'mat:fiber', p:.3, n:[1,2]} ],
+  golem:    [ {key:'tile:9', p:.5, n:[1,2]}, {key:'mat:coal', p:.6, n:[1,3]}, {key:'mat:gem', p:.08, n:[1,1]} ],
+  bat:      [ {key:'mat:fiber', p:.2, n:[1,1]} ],
+  scorpion: [ {key:'food:cactus_fruit', p:.35, n:[1,2]}, {key:'mat:fiber', p:.25, n:[1,2]} ],
+  mummy:    [ {key:'tile:10', p:.4, n:[1,2]}, {key:'mat:fiber', p:.4, n:[1,3]}, {key:'power:heart_amulet', p:.02, n:[1,1]} ],
+  vulture:  [ {key:'mat:fiber', p:.35, n:[1,2]} ],
+};
+
+// ---------------- CRITTERS (fauna tierna acariciable) ----------------
+const CRITTER_DEF = {
+  bunny:   { name:'Conejito', color:'#e8d8c8', w:16, h:14, xp:1, kind:'hopper' },
+  bird:    { name:'Pajarillo', color:'#e8b23a', w:14, h:12, xp:1, kind:'bird' },
+  squirrel:{ name:'Ardilla',  color:'#b06a3a', w:14, h:12, xp:1, kind:'hopper' },
+  lizard:  { name:'Lagartija', color:'#9ac96a', w:16, h:10, xp:1, kind:'hopper' },
+  camel:   { name:'Camejito', color:'#d8b88a', w:26, h:20, xp:1, kind:'hopper' },
+  firefly: { name:'Luciérnaga', color:'#ffe98a', w:8, h:8, xp:1, kind:'bird', glow:true },
+  mouse:   { name:'Ratoncito', color:'#a8a8b8', w:12, h:10, xp:1, kind:'hopper' },
+};
+
+// ---------------- AUDIO (síntesis WebAudio, sin assets) ----------------
+const SFX = {
+  jump:   { f:420, slide:180, dur:.12, type:'square', vol:.18 },
+  land:   { f:150, slide:60,  dur:.08, type:'triangle', vol:.15 },
+  mine:   { f:220, slide:160, dur:.05, type:'square', vol:.10 },
+  break:  { f:320, slide:80,  dur:.10, type:'sawtooth', vol:.14 },
+  place:  { f:500, slide:380, dur:.07, type:'triangle', vol:.12 },
+  coin:   { f:880, slide:1320, dur:.12, type:'sine', vol:.16 },
+  hit:    { f:200, slide:90,  dur:.10, type:'sawtooth', vol:.18 },
+  hurt:   { f:300, slide:120, dur:.16, type:'square', vol:.2 },
+  kill:   { f:520, slide:130, dur:.18, type:'triangle', vol:.15 },
+  dash:   { f:640, slide:220, dur:.14, type:'sawtooth', vol:.14 },
+  shot:   { f:900, slide:300, dur:.09, type:'sine', vol:.12 },
+  pet:    { f:700, seq:[700,880], dur:.09, type:'sine', vol:.14 },
+  eat:    { f:350, seq:[300,380,320], dur:.07, type:'triangle', vol:.15 },
+  error:  { f:180, slide:120, dur:.14, type:'square', vol:.12 },
+  level:  { f:523, seq:[523,659,784,1046], dur:.1, type:'triangle', vol:.2 },
+  ui:     { f:600, slide:640, dur:.05, type:'sine', vol:.1 },
+  craft:  { f:392, seq:[392,494,587], dur:.09, type:'triangle', vol:.16 },
+};
+
+const RARITY_COLORS = { common:'#cbbf9a', rare:'#7ab0d8', epic:'#b07ad8', legendary:'#e8b23a' };
+
+// ====== world.js ======
+// ============================================================
+// ROTTEN EMPIRE — Fase 2 · world.js
+// Mundo tile-based procedural con seed · 3 biomas horizontales:
+// bosque (izq) → desierto (der) y cavernas bajo la superficie
+// ============================================================
+
+const TILE = 16;              // px por tile
+const WORLD_W = 400;          // ancho en tiles
+const WORLD_H = 96;           // alto en tiles
+
+// Ruido 1D suave (value noise con interpolación)
+function noise1D(rng, n){
+  const pts = [];
+  for (let i = 0; i <= n; i++) pts.push(rng());
+  return (x)=>{
+    const i = Math.floor(x), f = x - i;
+    const a = pts[clamp(i,0,n)], b = pts[clamp(i+1,0,n)];
+    const t = f*f*(3-2*f); // smoothstep
+    return a + (b-a)*t;
+  };
+}
+
+class World {
+  constructor(seedStr){
+    this.seed = String(seedStr);
+    this.w = WORLD_W; this.h = WORLD_H;
+    this.tiles = new Uint8Array(this.w * this.h);
+    this.edits = null;              // Map lazy: idx → tile (solo ediciones del jugador)
+    this.spawnX = 0; this.spawnY = 0;
+    this.checkpoint = { x:0, y:0 };
+    this.generate();
+  }
+  idx(x,y){ return y * this.w + x; }
+  inBounds(x,y){ return x>=0 && y>=0 && x<this.w && y<this.h; }
+  get(x,y){ return this.inBounds(x,y) ? this.tiles[this.idx(x,y)] : T.BEDROCK; }
+  set(x,y,t){ if (this.inBounds(x,y)) this.tiles[this.idx(x,y)] = t; }
+
+  solid(x,y){ return TILE_DEF[this.get(x,y)].solid; }
+  light(x,y){ return !!TILE_DEF[this.get(x,y)].light; }
+
+  // Bioma según posición (x en tiles, y en tiles)
+  biomeAt(tx, ty){
+    if (ty !== undefined && this.isUnderground(tx,ty)) return 'caverna';
+    return tx >= DESERT_X ? 'desierto' : 'bosque';
+  }
+
+  // ---------------- GENERACIÓN ----------------
+  generate(){
+    const rng = makeRng(this.seed);
+    const baseNoise  = noise1D(rng, 64);
+    const detailNoise= noise1D(rng, 128);
+    const duneNoise  = noise1D(makeRng(this.seed+':dunes'), 48);
+
+    const surface = new Array(this.w);
+    for (let x = 0; x < this.w; x++){
+      // dunas más suaves en el desierto (transición suave de 40 tiles)
+      const desertFrac = clamp((x - DESERT_X + 20) / 40, 0, 1); // 0=bosque 1=desierto
+      const nForest = baseNoise(x/28)*14 + detailNoise(x/9)*6;
+      const nDune   = duneNoise(x/34)*8 + detailNoise(x/13)*3;
+      surface[x] = Math.floor(this.h*0.28 + nForest*(1-desertFrac) + nDune*desertFrac);
+    }
+    this.surface = surface;
+
+    // --- Relleno vertical ---
+    for (let x = 0; x < this.w; x++){
+      const s = surface[x];
+      const isDesert = x >= DESERT_X;
+      for (let y = 0; y < this.h; y++){
+        let t = T.AIR;
+        if (y === s)        t = isDesert ? T.SAND : T.GRASS;
+        else if (y > s && y <= s+3) t = isDesert ? T.SANDSTONE : T.DIRT;
+        else if (y > s+3)   t = T.STONE;
+        if (y >= this.h-2)  t = T.BEDROCK;
+        if (x < 1 || x >= this.w-1) t = (y>=s) ? T.BEDROCK : T.AIR;
+        this.set(x,y,t);
+      }
+    }
+    // franja de transición: arena se filtra en el borde del bosque
+    for (let x = DESERT_X-8; x < DESERT_X; x++){
+      const s = surface[x];
+      for (let y = s; y <= s+1; y++) if (this.get(x,y)===T.GRASS) this.set(x,y,T.SAND);
+    }
+
+    // --- Cavernas (random walk + blobs) ---
+    const caveRng = makeRng(this.seed + ':caves');
+    for (let c = 0; c < 30; c++){
+      let cx = Math.floor(caveRng()*this.w);
+      let cy = Math.floor(surface[clamp(cx,0,this.w-1)] + 4 + caveRng()*(this.h - surface[clamp(cx,0,this.w-1)] - 8));
+      let vx = caveRng() < .5 ? 1 : -1;
+      const steps = 30 + Math.floor(caveRng()*70);
+      for (let i = 0; i < steps; i++){
+        const r = 1.6 + caveRng()*2.2;
+        this.blob(cx, cy, r, T.AIR, (t)=> t!==T.BEDROCK);
+        cx = clamp(cx + (caveRng()<.7 ? vx : -vx), 2, this.w-3);
+        if (caveRng() < .15) vx = -vx;
+        cy = clamp(cy + Math.floor(caveRng()*3)-1, surface[clamp(cx,0,this.w-1)]+3, this.h-4);
+      }
+    }
+
+    // --- Menas (vetas). depthFrac = fracción de altura donde empiezan ---
+    this.veins(makeRng(this.seed+':coal'), T.COAL, 44, 5, 9, 0.40);
+    this.veins(makeRng(this.seed+':iron'), T.IRON, 26, 4, 6, 0.45);
+    this.veins(makeRng(this.seed+':gold'), T.GOLD, 16, 3, 5, 0.55);
+    this.veins(makeRng(this.seed+':gem'),  T.GEM,   8, 2, 4, 0.70);
+
+    // --- Playa inicial (arena en el bosque del principio) ---
+    for (let x = 0; x < 14; x++){
+      const s = surface[x];
+      for (let y = s; y <= s+2; y++){
+        const cur = this.get(x,y);
+        if (cur===T.GRASS || cur===T.DIRT) this.set(x,y,T.SAND);
+      }
+    }
+
+    // --- Árboles del bosque (no en desierto) ---
+    const treeRng = makeRng(this.seed+':trees');
+    for (let x = 6; x < DESERT_X-4; x++){
+      if (treeRng() < 0.16 && Math.abs(surface[x]-surface[x+1]) <= 1){
+        const h = 4 + Math.floor(treeRng()*4);
+        const s = surface[x];
+        if (this.get(x,s) !== T.GRASS) continue;
+        for (let i = 1; i <= h; i++) this.set(x, s-i, T.WOOD);
+        for (let lx = x-2; lx <= x+2; lx++)
+          for (let ly = s-h-2; ly <= s-h+1; ly++){
+            const dx=Math.abs(lx-x), dy=ly-(s-h);
+            if (dx+Math.abs(dy) <= 3 && this.get(lx,ly)===T.AIR && treeRng() < .92) this.set(lx,ly,T.LEAF);
+          }
+        x += 2;
+      }
+    }
+
+    // --- Cactus del desierto ---
+    const cactusRng = makeRng(this.seed+':cactus');
+    for (let x = DESERT_X+6; x < this.w-6; x++){
+      if (cactusRng() < 0.10 && Math.abs(surface[x]-surface[x+1]) <= 1){
+        const h = 2 + Math.floor(cactusRng()*2);
+        const s = surface[x];
+        if (this.get(x,s) !== T.SAND) continue;
+        for (let i = 1; i <= h; i++) if (this.get(x,s-i)===T.AIR) this.set(x, s-i, T.CACTUS);
+        x += 3;
+      }
+    }
+
+    // --- Decoración de cavernas ---
+    const decoRng = makeRng(this.seed+':deco');
+    for (let i = 0; i < 220; i++){
+      const x = 2 + Math.floor(decoRng()*(this.w-4));
+      const y = 2 + Math.floor(decoRng()*(this.h-4));
+      if (this.get(x,y)===T.AIR && this.solid(x,y+1) && y > surface[clamp(x,0,this.w-1)]+4){
+        const r = decoRng();
+        this.set(x,y, r<.5 ? T.CAVE_FLOWER : r<.85 ? T.MUSHROOM : T.COBWEB);
+      }
+    }
+
+    // --- Lava en las profundidades ---
+    const lavaRng = makeRng(this.seed+':lava');
+    for (let i = 0; i < 18; i++){
+      const x = 3 + Math.floor(lavaRng()*(this.w-6));
+      const y = this.h - 6 + Math.floor(lavaRng()*3);
+      if (this.get(x,y)===T.AIR || this.get(x,y)===T.STONE)
+        this.blob(x, y, 1.2+lavaRng()*1.6, T.LAVA, (t)=> t!==T.BEDROCK && (t===T.AIR||t===T.STONE||t===T.DIRT));
+    }
+
+    // --- Spawn del jugador (zona plana cercana al inicio) ---
+    let sx = 20;
+    for (let x = 15; x < 60; x++){
+      if (Math.abs(surface[x]-surface[x+1])===0 && this.get(x, surface[x]-1)===T.AIR){ sx = x; break; }
+    }
+    this.spawnX = sx * TILE; this.spawnY = (surface[sx]-3) * TILE;
+    this.checkpoint = { x: this.spawnX, y: this.spawnY };
+  }
+
+  // Blob circular
+  blob(cx, cy, r, tile, filterFn){
+    const ri = Math.ceil(r);
+    for (let dy=-ri; dy<=ri; dy++) for (let dx=-ri; dx<=ri; dx++){
+      if (dx*dx+dy*dy <= r*r){
+        const x=cx+dx, y=cy+dy;
+        if (this.inBounds(x,y)){
+          const cur = this.get(x,y);
+          if (!filterFn || filterFn(cur)) this.set(x,y,tile);
+        }
+      }
+    }
+  }
+
+  // Veta mineral: random walk que reemplaza piedra
+  veins(rng, tile, count, minLen, maxLen, depthFrac){
+    for (let i = 0; i < count; i++){
+      let x = 2 + Math.floor(rng()*(this.w-4));
+      let y = Math.floor(this.h*depthFrac + rng()*(this.h*(1-depthFrac) - 4));
+      const len = minLen + Math.floor(rng()*(maxLen-minLen+1));
+      for (let s = 0; s < len; s++){
+        if (this.inBounds(x,y) && this.get(x,y)===T.STONE) this.set(x,y,tile);
+        x += Math.floor(rng()*3)-1;
+        y += Math.floor(rng()*3)-1;
+      }
+    }
+  }
+
+  // Altura de superficie (primer tile sólido desde arriba) — para spawns
+  surfaceY(x){
+    x = clamp(Math.floor(x), 0, this.w-1);
+    for (let y = 0; y < this.h; y++) if (this.solid(x,y)) return y;
+    return this.h-1;
+  }
+
+  // ¿Punto bajo tierra? (para luz de cueva y música)
+  isUnderground(x,y){
+    const s = this.surface ? this.surface[clamp(Math.floor(x),0,this.w-1)] : Math.floor(this.h*0.28);
+    return y > s + 1;
+  }
+
+  // Ediciones del jugador (diff vs regeneración)
+  editsMap(){ return this.edits ?? (this.edits = new Map()); }
+  recordEdit(x,y,t){ this.editsMap().set(this.idx(x,y), t); }
+  applyEdits(map){
+    this.edits = map;
+    for (const [idx, t] of map){
+      const x = idx % this.w, y = Math.floor(idx / this.w);
+      this.set(x, y, t);
+    }
+  }
+}
+
+// ====== entities.js ======
+// ============================================================
+// ROTTEN EMPIRE — Fase 2 · entities.js
+// Jugador (stamina/hambre/veneno/habilidades), 9 enemigos con IA,
+// critters acariciables, números flotantes y partículas
+// ============================================================
+
+// ---------- Colisión AABB entidad-tiles ----------
+function moveCollide(ent, world, dt){
+  ent.onGround = false;
+  // Eje X
+  ent.x += ent.vx * dt;
+  let c = collideAxis(ent, world, 'x');
+  if (c) { ent.x = c; ent.vx = 0; ent.hitWall = true; } else ent.hitWall = false;
+  // Eje Y
+  ent.y += ent.vy * dt;
+  c = collideAxis(ent, world, 'y');
+  if (c !== null) {
+    if (ent.vy > 0) ent.onGround = true;
+    ent.y = c; ent.vy = 0;
+  }
+}
+
+function collideAxis(ent, world, axis){
+  const hw = ent.w/2, hh = ent.h/2;
+  const x0 = Math.floor((ent.x-hw)/TILE), x1 = Math.floor((ent.x+hw-0.01)/TILE);
+  const y0 = Math.floor((ent.y-hh)/TILE), y1 = Math.floor((ent.y+hh-0.01)/TILE);
+  for (let ty = y0; ty <= y1; ty++){
+    for (let tx = x0; tx <= x1; tx++){
+      if (!world.solid(tx,ty)) continue;
+      if (axis === 'x'){
+        if (ent.vx > 0) return tx*TILE - hw;
+        if (ent.vx < 0) return (tx+1)*TILE + hw;
+      } else {
+        if (ent.vy > 0) return ty*TILE - hh;
+        if (ent.vy < 0) return (ty+1)*TILE + hh;
+      }
+    }
+  }
+  return null;
+}
+
+// ---------- Números de daño flotantes ----------
+class FloatTexts {
+  constructor(){ this.list = []; }
+  add(x, y, text, color='#fff'){
+    this.list.push({ x, y, text, color, t: 0, vy: -42 });
+  }
+  update(dt){
+    for (const f of this.list){ f.t += dt; f.y += f.vy*dt; f.vy *= 0.94; }
+    this.list = this.list.filter(f => f.t < 0.9);
+  }
+  draw(ctx, cam){
+    for (const f of this.list){
+      const a = 1 - f.t/0.9;
+      ctx.globalAlpha = a;
+      ctx.font = 'bold 11px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#000';
+      ctx.fillText(f.text, f.x-cam.x+1, f.y-cam.y+1);
+      ctx.fillStyle = f.color;
+      ctx.fillText(f.text, f.x-cam.x, f.y-cam.y);
+      ctx.globalAlpha = 1;
+    }
+  }
+}
+
+// ============================================================
+// JUGADOR
+// ============================================================
+class Player {
+  constructor(x,y){
+    this.x=x; this.y=y; this.vx=0; this.vy=0;
+    this.w=14; this.h=26;
+    this.face=1; this.onGround=false; this.hitWall=false;
+    this.maxhp=100; this.hp=100;
+    this.maxstam=100; this.stam=100;     // stamina: dash (y sprint futuro)
+    this.hunger=100;                      // saciedad (opcional)
+    this.inv=0;                 // i-frames
+    this.coyote=0; this.jumpBuf=0;
+    this.usedDouble=false;
+    this.dashT=0; this.dashCd=0;
+    this.attackCd=0; this.mineT=0;
+    this.walkAnim=0; this.hurtT=0;
+    this.dead=false;
+    this.coins=0;
+    this.fallStartY=null;       // daño por caída
+    this.combatT=0;             // tiempo desde el último combate (regen)
+    this.poisonT=0; this.poisonSrc=0;
+    this.shieldCd=0;            // escudo temporal (Nv 15)
+    this.ironWillUsed=false;    // voluntad de hierro (Nv 20)
+    this.regenT=0;             // regeneración (Nv 30)
+    this.eatCd=0;
+    this.def=0; this.dmgBonus=0; this.speedBonus=0;
+    this.power = {};            // habilidades activas
+    this.petT=0;
+  }
+
+  // Aplicar stats de nivel + puntos de habilidad + equipo
+  applyStats(level, skillPts, equippedArmor, heartAmulet){
+    const base = { maxhp: 100 + Math.floor((level-1)*3) };
+    base.maxhp += (skillPts?.vitalidad||0) * 5;                   // +5 hp por punto de vitalidad
+    if (heartAmulet) base.maxhp += 20;
+    this.maxhp = base.maxhp;
+    this.dmgBonus = Math.floor((level-1)*0.6) + (skillPts?.fuerza||0) * 2;   // +2 dmg por fuerza
+    this.def = Math.floor((level-1)*0.25) + (equippedArmor?.def || 0);
+    this.speedBonus = Math.min(30, Math.floor((level-1)*0.4)) + (skillPts?.agilidad||0);
+    if (this.hp > this.maxhp) this.hp = this.maxhp;
+  }
+
+  update(dt, input, world, game){
+    if (this.inv > 0) this.inv -= dt;
+    if (this.hurtT > 0) this.hurtT -= dt;
+    if (this.dashCd > 0) this.dashCd -= dt;
+    if (this.attackCd > 0) this.attackCd -= dt;
+    if (this.eatCd > 0) this.eatCd -= dt;
+    if (this.shieldCd > 0) this.shieldCd -= dt;
+    if (this.combatT < 10) this.combatT += dt;
+    this.stam = Math.min(this.maxstam, this.stam + 22*dt); // regen de stamina
+
+    const accel = 900, maxSpd = 145 + this.speedBonus, frict = 1700;
+
+    // --- Dash (Nv 10, consume stamina) ---
+    if (this.power.dash && input.dash && this.dashCd <= 0 && this.dashT <= 0 && this.stam >= 25){
+      this.dashT = 0.16; this.dashCd = 0.9; this.stam -= 25;
+      this.vx = this.face * 420;
+      game.sfx('dash'); game.particles.burst(this.x, this.y+8, 8, '#cfe8ff', 60);
+    }
+    if (this.dashT > 0){ this.dashT -= dt; this.vy = 0; }
+
+    // --- Movimiento horizontal ---
+    if (this.dashT <= 0){
+      if (input.left)  { this.vx -= accel*dt; this.face=-1; }
+      if (input.right) { this.vx += accel*dt; this.face=1;  }
+      if (!input.left && !input.right){
+        const f = frict*dt;
+        this.vx = Math.abs(this.vx) < f ? 0 : this.vx - Math.sign(this.vx)*f;
+      }
+      this.vx = clamp(this.vx, -maxSpd, maxSpd);
+    }
+
+    // --- Coyote time + buffer de salto ---
+    if (this.onGround) { this.coyote = 0.1; this.usedDouble = false; }
+    else this.coyote -= dt;
+    if (input.jumpPressed) this.jumpBuf = 0.12; else this.jumpBuf -= dt;
+
+    if (this.jumpBuf > 0 && this.dashT <= 0){
+      if (this.coyote > 0){
+        this.vy = -335; this.coyote = 0; this.jumpBuf = 0;
+        game.sfx('jump'); game.particles.burst(this.x, this.y+this.h/2, 5, '#b0a080', 40);
+      } else if (this.power.doubleJump && !this.usedDouble){
+        this.vy = -300; this.usedDouble = true; this.jumpBuf = 0;
+        game.sfx('jump'); game.particles.burst(this.x, this.y+this.h/2, 8, '#cfe8ff', 70);
+      }
+    }
+    if (!input.jump && this.vy < -120) this.vy *= 0.86;
+
+    // --- Gravedad + registro de caída ---
+    if (this.dashT <= 0){
+      if (this.vy > 0 && this.fallStartY === null) this.fallStartY = this.y;
+      this.vy += 830 * dt;
+      this.vy = Math.min(this.vy, 560);
+    }
+
+    // --- Peligros de tiles (lava, cactus) ---
+    const ptx = Math.floor(this.x/TILE), pty = Math.floor(this.y/TILE);
+    for (const [dx,dy] of [[0,0],[0,1],[1,0],[-1,0]]){ // cuerpo y alrededores
+      const td = TILE_DEF[world.get(ptx+dx, pty+dy)];
+      if (td && td.hazard){
+        this.damage(td.hazard, game, this.x + (dx||0.5), this.y, td.dmgType || 'fire');
+      }
+    }
+
+    const wasGround = this.onGround;
+    const prevY = this.y;
+    moveCollide(this, world, dt);
+    // aterrizaje: daño por caída si supera ~6 tiles
+    if (!wasGround && this.onGround && this.fallStartY !== null){
+      const fallPx = prevY - this.fallStartY;
+      game.sfx('land');
+      game.particles.burst(this.x, this.y+this.h/2, 6, '#b0a080', 50);
+      if (fallPx > TILE*6){
+        const dmg = Math.floor((fallPx - TILE*6) * 0.35);
+        if (dmg > 0) this.damage(dmg, game, this.x, this.y+10, 'fall', true); // sin knockback
+      }
+      this.fallStartY = null;
+    }
+    if (this.y > (world.h+6)*TILE) this.damage(9999, game, this.x, this.y, 'fall');
+
+    // --- Veneno (dot) ---
+    if (this.poisonT > 0){
+      this.poisonT -= dt;
+      this.poisonSrc += dt;
+      if (this.poisonSrc >= 1.2){ // tick cada 1.2s
+        this.poisonSrc = 0;
+        this.hp = Math.max(0, this.hp - 3);
+        game.floatTexts.add(this.x, this.y-14, '-3', '#8ad04a');
+        game.particles.burst(this.x, this.y, 3, '#8ad04a', 40);
+        game.updateHearts();
+        if (this.hp <= 0 && !this.dead) game.onPlayerDeath();
+      }
+    }
+
+    // --- Hambre opcional ---
+    if (game.options.hunger){
+      this.hunger = Math.max(0, this.hunger - dt * 0.14); // ~12 min de 100 a 0
+      if (this.hunger <= 0){
+        this.regenT += dt;
+        if (this.regenT > 4){ this.regenT = 0; this.hp = Math.max(1, this.hp - 2); game.updateHearts(); }
+      }
+    }
+
+    // --- Regeneración fuera de combate ---
+    if (this.combatT > 6 && this.hp < this.maxhp){
+      this._regenAcc = (this._regenAcc || 0) + dt;
+      if (this._regenAcc >= 2.5){
+        this._regenAcc = 0;
+        const rate = this.power.regen ? 3 : 2; // Nv 30 regenera más rápido
+        this.hp = Math.min(this.maxhp, this.hp + rate);
+        game.updateHearts();
+      }
+    }
+    // regeneración pasiva Nv 30 (siempre activa fuera de combate)
+    if (this.power.regen && this.combatT > 3 && this.hp < this.maxhp){
+      this._passiveRegen = (this._passiveRegen||0) + dt;
+      if (this._passiveRegen >= 3){ this._passiveRegen = 0; this.hp = Math.min(this.maxhp, this.hp+1); game.updateHearts(); }
+    }
+
+    this.walkAnim += Math.abs(this.vx)*dt*0.11;
+  }
+
+  // n = cantidad, fromX/fromY = origen del golpe, type = físico/fuego/veneno/caída
+  damage(n, game, fromX, fromY, type='phys', noKb=false){
+    if (this.inv > 0 || this.dead) return;
+    // escudo temporal (Nv 15): absorbe el golpe y entra en recarga
+    if (this.power.shield && this.shieldCd <= 0){
+      this.shieldCd = 12;
+      game.sfx('ui');
+      game.floatTexts.add(this.x, this.y-18, '¡Bloqueado!', '#7ac0ff');
+      game.particles.burst(this.x, this.y, 10, '#7ac0ff', 80);
+      this.combatT = 0;
+      return;
+    }
+    let dmg = Math.max(1, n - this.def);
+    if (type === 'fire') dmg = Math.max(1, Math.floor(dmg * 1.25)); // el fuego atraviesa algo de la armadura
+    this.hp -= dmg;
+    this.combatT = 0;
+    this.hurtT = 0.25; this.inv = 0.8;
+    // voluntad de hierro (Nv 20): sobrevivir un golpe letal
+    if (this.hp <= 0 && this.power.ironWill && !this.ironWillUsed){
+      this.ironWillUsed = true;
+      this.hp = 1;
+      game.floatTexts.add(this.x, this.y-20, '¡Voluntad de hierro!', '#ffe98a');
+      game.particles.burst(this.x, this.y, 14, '#ffe98a', 100);
+    }
+    if (!noKb){
+      const dir = Math.sign(this.x - (fromX ?? this.x)) || 1;
+      this.vx = dir * 170; this.vy = -160;
+    }
+    game.sfx('hurt');
+    game.floatTexts.add(this.x, this.y-14, '-'+dmg, type==='fire'?'#ff9a3a':type==='poison'?'#8ad04a':'#ff6a5a');
+    game.particles.burst(this.x, this.y, 10, type==='fire'?'#ff9a3a':'#e05a3a', 90);
+    game.updateHearts();
+    if (this.hp <= 0){ this.hp = 0; this.dead = true; game.onPlayerDeath(); }
+  }
+
+  heal(n, game){
+    this.hp = clamp(this.hp + n, 0, this.maxhp);
+    game.updateHearts();
+  }
+  eat(foodInfo, game){
+    this.heal(foodInfo.heal, game);
+    if (game.options.hunger) this.hunger = clamp(this.hunger + 35, 0, 100);
+  }
+
+  draw(ctx, cam, game){
+    const x = this.x - cam.x, y = this.y - cam.y;
+    if (this.inv > 0 && Math.floor(this.inv*12)%2===0) return; // parpadeo i-frames
+    ctx.save();
+    ctx.translate(x, y);
+    const f = this.face;
+    ctx.fillStyle='rgba(0,0,0,.25)';
+    ctx.beginPath(); ctx.ellipse(0, this.h/2+2, 9, 3, 0, 0, Math.PI*2); ctx.fill();
+
+    const bob = this.onGround && Math.abs(this.vx)>10 ? Math.sin(this.walkAnim*6)*2 : 0;
+    const air = !this.onGround;
+    // Piernas
+    ctx.fillStyle='#3a2c1c';
+    const lg = air?3: Math.sin(this.walkAnim*6)*4;
+    ctx.fillRect(-5, 8+bob, 4, 6 - Math.abs(lg)*0.3 + (air?2:0));
+    ctx.fillRect( 1, 8-bob, 4, 6 + (air?2:0));
+    // Túnica (príncipe desterrado) — más lujosa con armadura equipada
+    const hasArmor = game?.equippedArmor;
+    ctx.fillStyle = this.hurtT>0 ? '#e05a3a' : (hasArmor ? hasArmor.color : '#5a4a7a');
+    ctx.fillRect(-7, -4+bob*0.5, 14, 13);
+    ctx.fillStyle = hasArmor ? '#4a4a5a' : '#4a3c68';
+    ctx.fillRect(-7, 4+bob*0.5, 14, 3);
+    // Cabeza
+    ctx.fillStyle='#e8c8a8';
+    ctx.fillRect(-5, -13+bob*0.5, 10, 9);
+    // Pelo
+    ctx.fillStyle='#3a2c1c';
+    ctx.fillRect(-5, -14+bob*0.5, 10, 4);
+    ctx.fillRect(f>0?-6:3, -13+bob*0.5, 3, 6);
+    // Ojos
+    ctx.fillStyle='#1a1a1a';
+    ctx.fillRect(f>0?1:-3, -9+bob*0.5, 2, 2);
+    // Corona pequeña
+    ctx.fillStyle='#e8b23a';
+    ctx.fillRect(-4, -16+bob*0.5, 8, 2);
+    ctx.fillRect(-4, -18+bob*0.5, 2, 2); ctx.fillRect(2, -18+bob*0.5, 2, 2);
+    // Herramienta en mano
+    const sel = game?.inv ? game.inv.items[game.selSlot] : null;
+    if (sel && this.attackCd > 0.05){
+      const info = itemInfo(sel.key);
+      ctx.save();
+      ctx.translate(f*8, -2+bob*0.5);
+      ctx.rotate(f * (this.attackCd*10));
+      ctx.strokeStyle='#8a6a3a'; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(f*7,-5); ctx.stroke();
+      ctx.fillStyle='#b8b8c0';
+      if (info && info.cat==='tool') { ctx.beginPath(); ctx.arc(f*7,-6,3,0,Math.PI*2); ctx.fill(); }
+      ctx.restore();
+    }
+    // Escudo activo (Nv 15)
+    if (this.power.shield && this.shieldCd <= 0){
+      ctx.strokeStyle='rgba(120,200,255,.45)'; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.arc(0, -2, 16, 0, Math.PI*2); ctx.stroke();
+    }
+    // aura de veneno
+    if (this.poisonT > 0){
+      ctx.fillStyle='rgba(138,208,74,.25)';
+      ctx.beginPath(); ctx.arc(0,-2, 14, 0, Math.PI*2); ctx.fill();
+    }
+    ctx.restore();
+  }
+}
+
+// ============================================================
+// ENEMIGO — IA: patrol | runner | jumper | tank | ranged | flyer
+// ============================================================
+class Enemy {
+  constructor(type, x, y){
+    const d = ENEMY_DEF[type];
+    this.type=type; this.def=d;
+    this.x=x; this.y=y; this.vx=0; this.vy=0;
+    this.w=d.w; this.h=d.h;
+    this.hp=d.hp; this.maxhp=d.hp;
+    this.dir = Math.random()<.5?-1:1;
+    this.state='patrol';
+    this.hurtT=0; this.onGround=false; this.hitWall=false;
+    this.jumpCd = 0; this.animT = Math.random()*10;
+    this.shootCd = 1 + Math.random();
+    this.xp = d.xp; this.coins = d.coins;
+    this.knockMul = d.knockMul ?? 1;
+  }
+
+  update(dt, world, game){
+    this.animT += dt;
+    if (this.hurtT>0) this.hurtT -= dt;
+    if (this.shootCd>0) this.shootCd -= dt;
+    const p = game.player;
+    const dd = Math.hypot(p.x-this.x, p.y-this.y);
+    const ai = this.def.ai;
+
+    if (ai === 'flyer'){
+      if (dd < this.def.aggro && !p.dead){
+        const ang = Math.atan2(p.y-this.y, p.x-this.x);
+        this.vx = Math.cos(ang)*this.def.speed;
+        this.vy = Math.sin(ang)*this.def.speed*0.7;
+        this.state='chase';
+      } else {
+        this.state='patrol';
+        this.vx = Math.sin(this.animT*1.2)*this.def.speed*0.7;
+        this.vy = Math.sin(this.animT*2.6)*30;
+      }
+      this.x += this.vx*dt; this.y += this.vy*dt;
+      if (world.solid(Math.floor(this.x/TILE), Math.floor(this.y/TILE))){ this.x -= this.vx*dt; this.y -= this.vy*dt; this.vx*=-1; this.vy*=-1; }
+      this.x = clamp(this.x, TILE, (world.w-1)*TILE);
+    }
+    else if (ai === 'ranged'){
+      // bandido: mantiene distancia y dispara piedras
+      if (dd < this.def.aggro && !p.dead){
+        this.state='chase';
+        this.dir = Math.sign(p.x-this.x)||1;
+        if (dd > this.def.range*0.7){
+          this.vx = this.dir*this.def.speed*0.6; // acercarse
+        } else if (dd < this.def.range*0.35){
+          this.vx = -this.dir*this.def.speed*0.8; // alejarse
+        } else this.vx = 0;
+        if (this.shootCd <= 0 && dd < this.def.range){
+          this.shootCd = this.def.shootCd;
+          const ang = Math.atan2(p.y-this.y-6, p.x-this.x);
+          game.spawnEnemyShot(this.x, this.y-4, Math.cos(ang)*220, Math.sin(ang)*220, this.def.dmg, this.type);
+          game.sfx('shot');
+        }
+      } else {
+        this.state='patrol';
+        this.vx = this.dir*this.def.speed*0.5;
+        if (this.hitWall) this.dir*=-1;
+      }
+      this.vy += 830*dt; this.vy = Math.min(this.vy,560);
+      moveCollide(this, world, dt);
+    }
+    else if (ai === 'runner'){
+      // lobo/escorpión: carrera rápida hacia el jugador
+      if (dd < this.def.aggro && !p.dead){
+        this.state='chase';
+        this.dir = Math.sign(p.x-this.x)||1;
+        this.vx = this.dir*this.def.speed;
+        // saltar obstáculos de 1 tile
+        if (this.onGround && this.hitWall) this.vy = -260;
+      } else {
+        this.state='patrol';
+        this.vx = this.dir*this.def.speed*0.4;
+        if (this.hitWall || (this.onGround && world.solid(Math.floor((this.x+this.dir*14)/TILE), Math.floor(this.y/TILE)))) this.dir*=-1;
+      }
+      this.vy += 830*dt; this.vy = Math.min(this.vy,560);
+      moveCollide(this, world, dt);
+    }
+    else if (ai === 'jumper'){
+      // araña: saltos rápidos hacia el jugador
+      if (this.jumpCd>0) this.jumpCd -= dt;
+      if (dd < this.def.aggro && !p.dead){
+        this.state='chase';
+        this.dir = Math.sign(p.x-this.x)||1;
+        if (this.onGround && this.jumpCd<=0){
+          this.vy = -280; this.vx = this.dir*this.def.speed*1.6;
+          this.jumpCd = 0.5 + Math.random()*0.4;
+        }
+      } else {
+        this.state='patrol';
+        if (this.onGround && this.jumpCd<=0){
+          this.vy=-180; this.vx=this.dir*this.def.speed;
+          this.jumpCd = 0.8+Math.random();
+          if (Math.random()<.4) this.dir*=-1;
+        }
+        if (this.hitWall) this.dir*=-1;
+      }
+      this.vy += 830*dt; this.vy = Math.min(this.vy,560);
+      moveCollide(this, world, dt);
+    }
+    else if (ai === 'tank'){
+      // golem/momia: lento, mucho knockback resistente
+      if (dd < this.def.aggro && !p.dead){
+        this.state='chase';
+        this.dir = Math.sign(p.x-this.x)||1;
+        this.vx = this.dir*this.def.speed;
+      } else {
+        this.state='patrol';
+        this.vx = this.dir*this.def.speed*0.5;
+        if (this.hitWall) this.dir*=-1;
+      }
+      this.vy += 830*dt; this.vy = Math.min(this.vy,560);
+      moveCollide(this, world, dt);
+    }
+    else { // patrol (slime)
+      if (this.jumpCd>0) this.jumpCd -= dt;
+      if (dd < this.def.aggro && !p.dead){
+        this.state='chase';
+        this.dir = Math.sign(p.x-this.x)||1;
+        if (this.onGround && this.jumpCd<=0){
+          this.vy = -230; this.vx = this.dir*this.def.speed*2.4;
+          this.jumpCd = 0.8 + Math.random()*0.5;
+        }
+        else if (this.onGround) this.vx = this.dir*this.def.speed;
+      } else {
+        this.state='patrol';
+        this.vx = this.dir*this.def.speed*0.6;
+        if (this.hitWall || this.onGround && world.solid(Math.floor((this.x+this.dir*14)/TILE), Math.floor((this.y)/TILE))){
+          if (this.onGround){ this.vy=-200; }
+          else this.dir *= -1;
+        }
+      }
+      this.vy += 830*dt; this.vy = Math.min(this.vy,560);
+      moveCollide(this, world, dt);
+    }
+    if (this.y > (world.h+6)*TILE) this.hp = 0; // caída al vacío (sin loot)
+
+    // Contacto con jugador
+    if (!p.dead && Math.abs(p.x-this.x) < (p.w+this.w)/2 && Math.abs(p.y-this.y) < (p.h+this.h)/2){
+      p.damage(this.def.dmg, game, this.x, this.y, this.def.poison ? 'poison' : 'phys');
+      if (this.def.poison) p.poisonT = 3.5; // aplica veneno por contacto
+    }
+  }
+
+  hurt(dmg, kb, fromX, game){
+    this.hp -= dmg;
+    this.hurtT = 0.2;
+    this.vx = Math.sign(this.x-fromX)*kb*30*this.knockMul;
+    if (this.def.ai !== 'flyer') this.vy = -120*this.knockMul;
+    game.sfx('hit');
+    game.floatTexts.add(this.x, this.y - this.h/2 - 4, '-'+dmg, '#ffe9b0');
+    game.particles.burst(this.x, this.y, 8, this.def.color, 80);
+    if (this.hp <= 0) this.die(game);
+  }
+
+  die(game){
+    this.dead = true;
+    game.sfx('kill');
+    game.particles.burst(this.x, this.y, 16, this.def.color, 110);
+    game.gainXP(this.xp);
+    const coins = this.coins[0] + Math.floor(Math.random()*(this.coins[1]-this.coins[0]+1));
+    game.spawnCoins(this.x, this.y, coins);
+    // loot según tabla
+    for (const l of (LOOT[this.type]||[])){
+      if (Math.random() < l.p){
+        const n = l.n[0] + Math.floor(Math.random()*(l.n[1]-l.n[0]+1));
+        if (n > 0) game.spawnDrop(this.x, this.y, l.key, n);
+      }
+    }
+  }
+
+  draw(ctx, cam, game){
+    const x = this.x-cam.x, y = this.y-cam.y;
+    ctx.save(); ctx.translate(x,y);
+    const sq = this.hurtT>0;
+    const chase = this.state==='chase';
+    const t = this.type;
+    if (t==='slime'){
+      const wob = Math.sin(this.animT*6)*0.12 + (this.onGround?0:0.18);
+      const w = this.w*(1+wob), h = this.h*(1-wob*0.6);
+      ctx.fillStyle = sq?'#fff':this.def.color;
+      ctx.beginPath();
+      ctx.moveTo(-w/2, h/2);
+      ctx.quadraticCurveTo(-w/2, -h*0.9, 0, -h/2);
+      ctx.quadraticCurveTo(w/2, -h*0.9, w/2, h/2);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle='rgba(255,255,255,.35)';
+      ctx.beginPath(); ctx.ellipse(-w*0.2,-h*0.25, w*0.14,h*0.12, -.4, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle='#1a1a1a';
+      const ed = chase ? (Math.sign((game?.player?.x ?? this.x) - this.x)||this.dir) : this.dir;
+      ctx.fillRect(-4+ed*2, -h*0.3, 3, 3); ctx.fillRect(3+ed*2, -h*0.3, 3, 3);
+    }
+    else if (t==='bat' || t==='vulture'){
+      const flap = Math.sin(this.animT*16)*10;
+      ctx.fillStyle = sq?'#fff':this.def.color;
+      const wing = t==='vulture' ? 1.3 : 1;
+      ctx.beginPath();
+      ctx.moveTo(0,0);
+      ctx.quadraticCurveTo(-14*wing, -4-flap, -20*wing, 2-flap*0.5);
+      ctx.quadraticCurveTo(-12*wing, 6, 0, 5); ctx.closePath(); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(0,0);
+      ctx.quadraticCurveTo(14*wing, -4-flap, 20*wing, 2-flap*0.5);
+      ctx.quadraticCurveTo(12*wing, 6, 0, 5); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(0,0, 6,7, 0, 0, Math.PI*2); ctx.fill();
+      if (t==='bat'){
+        ctx.fillStyle='#ffd76a';
+        ctx.fillRect(-3,-2,2,2); ctx.fillRect(1,-2,2,2);
+      } else {
+        ctx.fillStyle='#e8a030'; // pico buitre
+        ctx.beginPath(); ctx.moveTo(5,0); ctx.lineTo(9,2); ctx.lineTo(5,3); ctx.closePath(); ctx.fill();
+        ctx.fillStyle='#fff';
+        ctx.beginPath(); ctx.arc(2,-2, 1.6, 0, Math.PI*2); ctx.fill();
+      }
+    }
+    else if (t==='wolf'){
+      const run = Math.sin(this.animT*14)*3;
+      ctx.fillStyle = sq?'#fff':this.def.color;
+      ctx.beginPath(); ctx.ellipse(0, 0, this.w/2, this.h/2+2, 0, 0, Math.PI*2); ctx.fill(); // cuerpo
+      const hx = this.dir*this.w/2;
+      ctx.beginPath(); ctx.ellipse(hx, -3, 7, 6, 0, 0, Math.PI*2); ctx.fill(); // cabeza
+      ctx.beginPath(); // orejas
+      ctx.moveTo(hx-5,-8); ctx.lineTo(hx-2,-14); ctx.lineTo(hx+1,-8); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(hx+2,-8); ctx.lineTo(hx+5,-13); ctx.lineTo(hx+7,-7); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = chase ? '#e0483a' : '#1a1a1a'; // ojos rojos al perseguir
+      ctx.fillRect(hx+this.dir*3, -4, 2, 2);
+      ctx.fillStyle='#e8e8e8'; // colmillos
+      ctx.fillRect(hx+this.dir*6, 1, 2, 3);
+      ctx.fillStyle='#5a5a62'; // patas
+      ctx.fillRect(-9+run, 8, 3, 4); ctx.fillRect(5-run, 8, 3, 4);
+    }
+    else if (t==='bandit'){
+      const c = sq?'#fff':this.def.color;
+      ctx.fillStyle=c;
+      ctx.fillRect(-7, -6, 14, 15);   // torso
+      ctx.fillRect(-5, -14, 10, 9);   // cabeza
+      ctx.fillStyle='#2a2a30';       // capucha
+      ctx.fillRect(-6, -15, 12, 5);
+      ctx.fillRect(-6, -12, 2, 7); ctx.fillRect(4, -12, 2, 7);
+      ctx.fillStyle= chase?'#e0483a':'#1a1a1a';
+      ctx.fillRect(this.dir*2-1, -10, 2, 2);
+      // tirachinas
+      ctx.strokeStyle='#8a6a3a'; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.arc(this.dir*9, -2, 4, -1.2, 1.2); ctx.stroke();
+      ctx.fillStyle='#3a2c1c';
+      const lg2 = Math.sin(this.animT*10)*2;
+      ctx.fillRect(-5, 9+lg2, 3, 5); ctx.fillRect(2, 9-lg2, 3, 5);
+    }
+    else if (t==='spider'){
+      ctx.fillStyle = sq?'#fff':this.def.color;
+      ctx.beginPath(); ctx.ellipse(0, 2, this.w/2, this.h/2, 0, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(this.dir*6, -1, 4, 3.5, 0, 0, Math.PI*2); ctx.fill();
+      // patas
+      ctx.strokeStyle=this.def.color; ctx.lineWidth=1.5;
+      const legPhase = this.onGround ? Math.sin(this.animT*16)*3 : 4;
+      for (let i=0;i<3;i++){
+        const ly = 2 + i*2.5;
+        ctx.beginPath(); ctx.moveTo(-4, ly); ctx.lineTo(-11, ly-3+legPhase); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(4, ly); ctx.lineTo(11, ly-3-legPhase); ctx.stroke();
+      }
+      ctx.fillStyle= chase?'#e0483a':'#ffd76a';
+      ctx.fillRect(this.dir*6-2, -3, 2, 2); ctx.fillRect(this.dir*6+1, -3, 2, 2);
+    }
+    else if (t==='golem'){
+      ctx.fillStyle = sq?'#fff':this.def.color;
+      ctx.fillRect(-this.w/2, -this.h/2, this.w, this.h);       // cuerpo rocoso
+      ctx.fillStyle='rgba(0,0,0,.25)';
+      ctx.fillRect(-this.w/2+3, -this.h/2+4, 5, 4);
+      ctx.fillRect(this.w/2-8, 2, 5, 5);
+      ctx.fillStyle='rgba(255,255,255,.12)';
+      ctx.fillRect(-this.w/2+8, this.h/2-8, 6, 4);
+      // ojos brillantes
+      ctx.fillStyle= chase?'#ffb23a':'#7a5a2a';
+      ctx.fillRect(-5+this.dir, -4, 3, 3); ctx.fillRect(3+this.dir, -4, 3, 3);
+      // brazos de piedra
+      ctx.fillStyle=this.def.color;
+      const arm = Math.sin(this.animT*3)*1.5;
+      ctx.fillRect(-this.w/2-4, -4+arm, 4, 10);
+      ctx.fillRect(this.w/2, -4-arm, 4, 10);
+    }
+    else if (t==='scorpion'){
+      ctx.fillStyle = sq?'#fff':this.def.color;
+      ctx.beginPath(); ctx.ellipse(0, 2, this.w/2, 5, 0, 0, Math.PI*2); ctx.fill(); // cuerpo
+      // cola con pincho
+      ctx.strokeStyle=this.def.color; ctx.lineWidth=2.5;
+      const tailW = Math.sin(this.animT*6)*2;
+      ctx.beginPath();
+      ctx.moveTo(-this.dir*this.w/2, 0);
+      ctx.quadraticCurveTo(-this.dir*(this.w/2+8), -6+tailW, -this.dir*(this.w/2+6), -12+tailW);
+      ctx.stroke();
+      ctx.fillStyle='#6a4a1a';
+      ctx.beginPath(); ctx.arc(-this.dir*(this.w/2+6), -12+tailW, 2.5, 0, Math.PI*2); ctx.fill();
+      // pinzas
+      ctx.fillStyle=this.def.color;
+      ctx.beginPath(); ctx.ellipse(this.dir*this.w/2+this.dir*3, 2, 4, 2.5, 0, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle= chase?'#e0483a':'#1a1a1a';
+      ctx.fillRect(this.dir*5-1, -1, 2, 2);
+      // patitas
+      const lp = Math.sin(this.animT*18)*2;
+      ctx.strokeStyle=this.def.color; ctx.lineWidth=1.2;
+      for (let i=-1;i<=1;i++){
+        ctx.beginPath(); ctx.moveTo(i*5, 4); ctx.lineTo(i*5-3, 8+((i+2)%2)*lp); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(i*5, 4); ctx.lineTo(i*5+3, 8+((i+1)%2)*lp); ctx.stroke();
+      }
+    }
+    else if (t==='mummy'){
+      const c = sq?'#fff':this.def.color;
+      // vendas
+      ctx.fillStyle=c;
+      ctx.fillRect(-8, -14, 16, 27);
+      ctx.fillStyle='rgba(120,100,70,.5)';
+      for (let i=0;i<5;i++) ctx.fillRect(-8, -12+i*5.5, 16, 1.5);
+      ctx.fillStyle=c;
+      // corona faraónica (fue realeza)
+      ctx.fillStyle='#c9a227';
+      ctx.fillRect(-6, -18, 12, 3);
+      ctx.fillStyle= chase?'#e0483a':'#2a2a30';
+      ctx.fillRect(this.dir*3-2, -10, 2, 2); ctx.fillRect(this.dir*3+2, -10, 2, 2);
+      // brazos extendidos
+      ctx.fillStyle=c;
+      const reach = chase ? Math.sin(this.animT*4)*2+4 : 0;
+      ctx.fillRect(this.dir>0? 7 : -12-reach, -6, 5+reach, 4);
+    }
+    ctx.restore();
+
+    // barra de vida sobre enemigos dañados
+    if (this.hp < this.maxhp){
+      const bw = Math.max(20, this.w);
+      ctx.fillStyle='rgba(0,0,0,.5)';
+      ctx.fillRect(x-bw/2, y-this.h/2-8, bw, 3);
+      ctx.fillStyle= this.hp > this.maxhp*0.4 ? '#7ac96a' : '#e05a3a';
+      ctx.fillRect(x-bw/2, y-this.h/2-8, bw*(this.hp/this.maxhp), 3);
+    }
+  }
+}
+
+// ============================================================
+// CRITTER (fauna pasiva tierna, acariciable)
+// ============================================================
+class Critter {
+  constructor(type, x, y){
+    const d = CRITTER_DEF[type];
+    this.type=type; this.def=d; this.x=x; this.y=y;
+    this.vx=0; this.vy=0; this.w=d.w; this.h=d.h;
+    this.dir = Math.random()<.5?-1:1;
+    this.animT=Math.random()*10; this.hopCd=Math.random()*2;
+    this.onGround=false; this.hitWall=false;
+    this.flying = d.kind==='bird';
+    this.petted=false; this.petCd=0;
+  }
+  update(dt, world, game){
+    this.animT += dt;
+    if (this.hopCd>0) this.hopCd -= dt;
+    if (this.petCd>0) this.petCd -= dt;
+    if (this.flying){
+      const sy = world.surfaceY(this.x/TILE);
+      const targetY = sy*TILE - 40 - Math.sin(this.animT*2)*14;
+      this.vx = this.dir*this.def.speed || this.dir*40;
+      this.vy = clamp((targetY - this.y)*1.4, -50, 50);
+      this.x += this.vx*dt; this.y += this.vy*dt;
+      if (world.solid(Math.floor((this.x+this.dir*12)/TILE), Math.floor(this.y/TILE))) this.dir*=-1;
+      if (this.x<TILE*2 || this.x>(world.w-2)*TILE) this.dir*=-1;
+    } else {
+      if (this.onGround && this.hopCd<=0){
+        this.vy=-170; this.vx=this.dir*(this.def.speed||40);
+        this.hopCd = 0.6+Math.random()*1.6;
+        if (Math.random()<.3) this.dir*=-1;
+      }
+      this.vy += 830*dt;
+      moveCollide(this, world, dt);
+      if (this.hitWall) this.dir*=-1;
+      if (this.y > (world.h+6)*TILE) this.dead=true;
+    }
+    // huir del jugador si se acerca (tiernos pero asustadizos)
+    const p = game.player;
+    if (!this.flying && Math.hypot(p.x-this.x, p.y-this.y) < 55 && this.petCd<=0){
+      this.dir = Math.sign(this.x-p.x)||1;
+      if (this.onGround) this.hopCd = Math.min(this.hopCd, 0.08);
+    }
+  }
+  // acariciar: devuelve XP una vez por animalito y muestra corazoncitos
+  pet(game){
+    if (this.petted || this.petCd>0) return false;
+    this.petted = true; this.petCd = 1.5;
+    game.sfx('pet');
+    game.gainXP(3);
+    game.floatTexts.add(this.x, this.y-16, '♥', '#ff8aa0');
+    game.particles.burst(this.x, this.y-6, 6, '#ff8aa0', 40);
+    game.toast(`¡${this.def.name} te quiere! ♥ (+3 XP)`, 1600);
+    return true;
+  }
+  draw(ctx, cam){
+    const x=this.x-cam.x, y=this.y-cam.y;
+    ctx.save(); ctx.translate(x,y);
+    const d = this.def;
+    if (this.type==='bunny' || this.type==='mouse' || this.type==='squirrel'){
+      const scale = this.type==='mouse' ? .8 : 1;
+      const c = Math.sin(this.animT*8)*1.5;
+      ctx.fillStyle=d.color;
+      ctx.beginPath(); ctx.ellipse(0, 2, 7*scale, 5*scale, 0, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(this.dir*5*scale, -2, 4*scale, 4*scale, 0, 0, Math.PI*2); ctx.fill();
+      if (this.type==='squirrel'){ // cola esponjosa
+        ctx.beginPath(); ctx.ellipse(-this.dir*8, -2, 3.5, 5, this.dir*0.5, 0, Math.PI*2); ctx.fill();
+      } else {
+        ctx.beginPath(); ctx.ellipse(this.dir*5-1, -8+c, 1.5, 4+c*0.4, 0, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(this.dir*5+2, -7-c, 1.5, 3.5, 0, 0, Math.PI*2); ctx.fill();
+      }
+      if (this.type==='mouse'){ // cola fina
+        ctx.strokeStyle=d.color; ctx.lineWidth=1;
+        ctx.beginPath(); ctx.moveTo(-this.dir*7,2); ctx.quadraticCurveTo(-this.dir*12,-2,-this.dir*10,-6); ctx.stroke();
+      }
+      ctx.fillStyle='#fff';
+      ctx.beginPath(); ctx.arc(this.dir*6, -3, 1.2, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle='#e8a0a0';
+      ctx.beginPath(); ctx.arc(-this.dir*7, 3, 2, 0, Math.PI*2); ctx.fill();
+    }
+    else if (this.type==='bird' || this.type==='firefly'){
+      if (this.type==='firefly'){
+        const tw = (Math.sin(this.animT*5)+1)/2;
+        ctx.fillStyle=`rgba(255,233,138,${.3+tw*.7})`;
+        ctx.beginPath(); ctx.arc(0, 0, 2.5, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle=`rgba(255,233,138,${tw*.25})`;
+        ctx.beginPath(); ctx.arc(0, 0, 6, 0, Math.PI*2); ctx.fill();
+      } else {
+        const flap = Math.sin(this.animT*14)*6;
+        ctx.fillStyle=d.color;
+        ctx.beginPath(); ctx.ellipse(0,0, 6, 4, 0, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(-2,-3, 3, 2.5, 0, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(-2,-2); ctx.quadraticCurveTo(-10, -4-flap, -13, -1-flap); ctx.quadraticCurveTo(-8, 2, -2, 1); ctx.closePath(); ctx.fill();
+        ctx.fillStyle='#1a1a1a'; ctx.beginPath(); ctx.arc(0,-4, 1, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle='#e88030'; ctx.beginPath(); ctx.moveTo(4, -3); ctx.lineTo(7,-2); ctx.lineTo(4,-1); ctx.closePath(); ctx.fill();
+      }
+    }
+    else if (this.type==='lizard'){
+      const wig = Math.sin(this.animT*12)*2;
+      ctx.fillStyle=d.color;
+      ctx.beginPath(); ctx.ellipse(0, 2, 6, 3, 0, 0, Math.PI*2); ctx.fill();
+      ctx.strokeStyle=d.color; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.moveTo(-6,2); ctx.quadraticCurveTo(-11, 2+wig, -13, wig); ctx.stroke();
+      ctx.beginPath(); ctx.arc(this.dir*6, 1, 2.2, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle='#1a1a1a'; ctx.fillRect(this.dir*6, 0, 1.5, 1.5);
+    }
+    else if (this.type==='camel'){
+      ctx.fillStyle=d.color;
+      ctx.beginPath(); ctx.ellipse(0, 0, 12, 7, 0, 0, Math.PI*2); ctx.fill();   // cuerpo
+      ctx.beginPath(); ctx.ellipse(this.dir*9, -9, 4, 5, 0, 0, Math.PI*2); ctx.fill(); // joroba... cabeza arriba
+      ctx.beginPath(); ctx.ellipse(this.dir*11, -8, 3.5, 4, 0, 0, Math.PI*2); ctx.fill();
+      ctx.fillRect(-9, 5, 3, 7); ctx.fillRect(2, 5, 3, 7); ctx.fillRect(-4, 5, 3, 6); ctx.fillRect(7, 5, 3, 7);
+      ctx.fillStyle='#1a1a1a'; ctx.fillRect(this.dir*11, -9, 1.5, 1.5);
+      ctx.fillStyle='rgba(200,160,120,.5)'; // manta
+      ctx.fillRect(-6, -6, 10, 4);
+    }
+    // corazoncito si ya fue acariciado
+    if (this.petted){
+      ctx.fillStyle='rgba(255,138,160,.8)';
+      ctx.font='8px sans-serif'; ctx.textAlign='center';
+      ctx.fillText('♥', 0, -14);
+    }
+    ctx.restore();
+  }
+}
+
+// ============================================================
+// PARTÍCULAS
+// ============================================================
+class Particles {
+  constructor(){ this.list = []; }
+  burst(x, y, n, color, spd=80){
+    for (let i=0;i<n;i++){
+      const a = Math.random()*Math.PI*2, s = spd*(0.3+Math.random()*0.7);
+      this.list.push({ x, y, vx:Math.cos(a)*s, vy:Math.sin(a)*s - 30, life:0.4+Math.random()*0.4, t:0, color, size:1.5+Math.random()*2 });
+    }
+  }
+  update(dt){
+    for (const p of this.list){
+      p.t += dt; p.vy += 200*dt; p.x += p.vx*dt; p.y += p.vy*dt;
+    }
+    this.list = this.list.filter(p => p.t < p.life);
+  }
+  draw(ctx, cam){
+    for (const p of this.list){
+      const a = 1 - p.t/p.life;
+      ctx.globalAlpha = a;
+      ctx.fillStyle = p.color;
+      ctx.fillRect(p.x-cam.x-p.size/2, p.y-cam.y-p.size/2, p.size, p.size);
+    }
+    ctx.globalAlpha = 1;
+  }
+}
+
+// ====== systems.js ======
+// ============================================================
+// ROTTEN EMPIRE — Fase 2 · systems.js
+// Inventario (equipo + no-apilables), crafteo (nivel + múltiple),
+// guardado (3 slots + export/import) y audio (WebAudio)
+// ============================================================
+
+// ============================================================
+// INVENTARIO — 9 hotbar + 27 mochila + 2 equipo (armadura, amuleto)
+// ============================================================
+class Inventory {
+  constructor(hotbarN=9, bagN=27){
+    this.hotbarN = hotbarN;
+    this.slots = hotbarN + bagN;
+    this.items = new Array(this.slots).fill(null); // {key, n}
+    this.armor = null;      // key de armadura equipada ('armor:iron_vest')
+    this.amulet = null;     // key de amuleto equipado ('power:heart_amulet')
+  }
+  maxStack(key){
+    const info = itemInfo(key);
+    return info && info.stackable ? 99 : 1;   // herramientas/armas/amuletos no se apilan
+  }
+  add(key, n=1){
+    const stack = this.maxStack(key);
+    // 1) apilar en existentes
+    if (stack > 1){
+      for (const s of this.items){
+        if (s && s.key===key && s.n < stack){ const take=Math.min(n, stack-s.n); s.n+=take; n-=take; if(n<=0) return true; }
+      }
+    }
+    // 2) hueco libre
+    for (let i=0;i<this.items.length;i++){
+      if (!this.items[i]){ this.items[i]={key, n:Math.min(n, stack)}; n-=Math.min(n,stack); if(n<=0) return true; }
+    }
+    return n<=0; // inventario lleno → se pierde el resto
+  }
+  count(key){
+    let c=0; for (const s of this.items) if (s && s.key===key) c+=s.n;
+    return c;
+  }
+  take(key, n=1){
+    if (this.count(key) < n) return false;
+    for (const s of this.items){
+      if (s && s.key===key){ const take=Math.min(n, s.n); s.n-=take; n-=take; if(n<=0) break; }
+    }
+    this.items = this.items.map(s => (s && s.n<=0) ? null : s);
+    return true;
+  }
+  // Mover/intercambiar slots (drag & drop en escritorio = clic origen, clic destino)
+  move(from, to){
+    if (from===to) return;
+    const a = this.items[from], b = this.items[to];
+    if (a && b && a.key===b.key && this.maxStack(a.key)>1){
+      // fusionar stacks
+      const space = this.maxStack(a.key) - b.n;
+      const take = Math.min(space, a.n);
+      b.n += take; a.n -= take;
+      if (a.n<=0) this.items[from]=null;
+    } else {
+      [this.items[from], this.items[to]] = [b, a];
+    }
+  }
+  // Equipar desde un slot (armadura o amuleto)
+  equip(slotIdx){
+    const it = this.items[slotIdx];
+    if (!it) return false;
+    const info = itemInfo(it.key);
+    if (!info) return false;
+    if (info.cat==='armor'){
+      const prev = this.armor;
+      this.armor = it.key;
+      this.items[slotIdx] = null;
+      if (prev) this.add(prev, 1);
+      return 'armor';
+    }
+    if (info.cat==='power' && info.maxhp){
+      const prev = this.amulet;
+      this.amulet = it.key;
+      this.items[slotIdx] = null;
+      if (prev) this.add(prev, 1);
+      return 'amulet';
+    }
+    return false;
+  }
+  equippedArmorInfo(){ return this.armor ? itemInfo(this.armor) : null; }
+  equippedAmuletInfo(){ return this.amulet ? itemInfo(this.amulet) : null; }
+  serialize(){
+    return {
+      items: this.items.filter(Boolean),
+      armor: this.armor, amulet: this.amulet,
+    };
+  }
+  load(data){
+    this.items = new Array(this.slots).fill(null);
+    if (Array.isArray(data)) data = { items: data };   // compat con F1
+    (data.items||[]).forEach((s,i)=>{ if(s && i<this.slots) this.items[i]={key:s.key, n:s.n}; });
+    this.armor = data.armor || null;
+    this.amulet = data.amulet || null;
+  }
+}
+
+// ============================================================
+// CRAFTEO — estaciones + desbloqueo por nivel + múltiple
+// ============================================================
+class Crafting {
+  constructor(inventory){ this.inv = inventory; this.station = null; this.level = 1; }
+  setStation(s){ this.station = s; }
+  setLevel(l){ this.level = l; }
+  available(){
+    return RECIPES.map((r,i)=>{
+      const levelOk = (r.lvl||1) <= this.level;
+      const stationOk = r.station===null || r.station===this.station;
+      const matsOk = Object.entries(r.need).every(([k,n]) => this.inv.count(k) >= n);
+      return { ...r, idx:i, levelOk, stationOk, matsOk,
+               ok: levelOk && stationOk && matsOk };
+    });
+  }
+  craft(idx){
+    const r = RECIPES[idx];
+    if (!r) return false;
+    if ((r.lvl||1) > this.level) return false;
+    if (r.station!==null && r.station!==this.station) return false;
+    if (!Object.entries(r.need).every(([k,n]) => this.inv.count(k) >= n)) return false;
+    for (const [k,n] of Object.entries(r.need)) this.inv.take(k, n);
+    this.inv.add(r.out, r.n);
+    return true;
+  }
+  // craftea todo lo posible (shift-click / long-press)
+  craftAll(idx){
+    let made = 0;
+    while (this.craft(idx)) made++;
+    return made;
+  }
+}
+
+// ============================================================
+// GUARDADO — 3 ranuras + saveVersion + export/import
+// ============================================================
+const SAVE_PREFIX = 'rotten_empire_v2_slot';
+const OPTIONS_KEY = 'rotten_empire_v2_options';
+const RECORD_KEY  = 'rotten_empire_v2_record';
+const SAVE_VERSION = 2;
+
+const Save = {
+  key(slot){ return `${SAVE_PREFIX}${slot}`; },
+  has(slot=1){
+    try { return !!localStorage.getItem(this.key(slot)); } catch { return false; }
+  },
+  anySlot(){
+    for (let s=1;s<=3;s++) if (this.has(s)) return s;
+    return 0;
+  },
+  // preview para el menú de ranuras
+  preview(slot){
+    try {
+      const s = JSON.parse(localStorage.getItem(this.key(slot)));
+      if (!s) return null;
+      return { level: s.level||1, seed: s.seed, playedTime: s.playedTime||0,
+               biome: s.zoneName || 'Bosque Marchito', hp: s.hp, maxhp: s.maxhp,
+               saveVersion: s.saveVersion||1 };
+    } catch { return null; }
+  },
+  write(slot, state){
+    try {
+      state.saveVersion = SAVE_VERSION;
+      localStorage.setItem(this.key(slot), JSON.stringify(state));
+      return true;
+    } catch { return false; }
+  },
+  read(slot){
+    try { return JSON.parse(localStorage.getItem(this.key(slot))); } catch { return null; }
+  },
+  clear(slot){ try { localStorage.removeItem(this.key(slot)); } catch {} },
+  // exportar como string JSON (compartir/debug)
+  exportSlot(slot){
+    const s = this.read(slot);
+    return s ? JSON.stringify(s) : null;
+  },
+  importSlot(slot, jsonStr){
+    try {
+      const s = JSON.parse(jsonStr);
+      if (!s || typeof s.seed !== 'string') return false;
+      this.write(slot, s);
+      return true;
+    } catch { return false; }
+  },
+  record(){ try { return JSON.parse(localStorage.getItem(RECORD_KEY)) || { score:0, level:1 }; } catch { return { score:0, level:1 }; } },
+  setRecord(score, level){
+    try {
+      const cur = this.record();
+      if (score > (cur.score||0)) localStorage.setItem(RECORD_KEY, JSON.stringify({ score, level }));
+    } catch {}
+  },
+};
+
+// ============================================================
+// OPCIONES (persisten entre sesiones)
+// ============================================================
+const DEFAULT_OPTIONS = {
+  musicVol: 0.6, sfxVol: 0.9,
+  joySens: 1.0,          // sensibilidad del joystick
+  btnScale: 1.0,         // tamaño de botones móviles
+  hunger: true,          // toggle de hambre
+  showFps: false,
+};
+class Options {
+  constructor(){
+    this.data = { ...DEFAULT_OPTIONS };
+    try {
+      const s = JSON.parse(localStorage.getItem(OPTIONS_KEY));
+      if (s) Object.assign(this.data, s);
+    } catch {}
+  }
+  get(k){ return this.data[k]; }
+  set(k,v){ this.data[k]=v; this.save(); }
+  save(){
+    try { localStorage.setItem(OPTIONS_KEY, JSON.stringify(this.data)); } catch {}
+  }
+}
+
+// ============================================================
+// AUDIO — síntesis WebAudio (sin assets) + volúmenes
+// ============================================================
+class AudioSys {
+  constructor(options){
+    this.ctx=null; this.enabled=true; this.musicT=0;
+    this.options = options; // {musicVol, sfxVol}
+    this.musicOn = true;
+  }
+  ensure(){
+    if (!this.ctx){
+      try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); }
+      catch { this.enabled=false; }
+    }
+    if (this.ctx && this.ctx.state==='suspended') this.ctx.resume();
+    return this.ctx;
+  }
+  tone(f0, f1, dur, type='square', vol=.15, when=0){
+    const ctx = this.ensure(); if (!ctx) return;
+    const t0 = ctx.currentTime + when;
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type=type;
+    o.frequency.setValueAtTime(f0, t0);
+    if (f1 && f1!==f0) o.frequency.exponentialRampToValueAtTime(Math.max(30,f1), t0+dur);
+    g.gain.setValueAtTime(vol, t0);
+    g.gain.exponentialRampToValueAtTime(0.001, t0+dur);
+    o.connect(g); g.connect(ctx.destination);
+    o.start(t0); o.stop(t0+dur+.02);
+  }
+  play(def){
+    if (!this.enabled || !def) return;
+    const vol = (this.options?.get?.('sfxVol') ?? 1);
+    if (def.seq){ def.seq.forEach((f,i)=> this.tone(f, f, def.dur, def.type, def.vol*vol, i*def.dur*0.9)); }
+    else this.tone(def.f, def.slide ?? def.f, def.dur, def.type, def.vol*vol);
+  }
+  // Música ambiente procedural por bioma (escala pentatónica)
+  music(dt, biome){
+    if (!this.enabled || !this.musicOn || !this.ctx) return;
+    const mvol = this.options?.get?.('musicVol') ?? 0.6;
+    if (mvol <= 0) return;
+    const b = BIOME_MUSIC[biome] || BIOME_MUSIC.bosque;
+    this.musicT -= dt;
+    if (this.musicT <= 0){
+      this.musicT = b.t;
+      const f = b.scale[Math.floor(Math.random()*b.scale.length)];
+      this.tone(f, f, .5, 'sine', .05*mvol);
+      if (Math.random()<.4) this.tone(f*2, f*2, .35, 'sine', .025*mvol, .12);
+    }
+  }
+}
+// escalas por bioma (duplicado mínimo de data para no crear dependencia circular)
+const BIOME_MUSIC = {
+  bosque:  { scale:[220, 261.6, 293.7, 349.2, 392, 440, 523.2], t:.65 },
+  desierto:{ scale:[196, 233.1, 261.6, 311.1, 349.2, 392], t:.8 },
+  caverna: { scale:[110, 130.8, 146.8, 174.6, 196, 220], t:.9 },
+};
+
+// ============================================================
+// TOASTS
+// ============================================================
+function toast(msg, ms=2200){
+  const box = document.getElementById('toasts');
+  if (!box) return;
+  const el = document.createElement('div');
+  el.className='toast'; el.textContent = msg;
+  box.appendChild(el);
+  setTimeout(()=>{ el.style.opacity='0'; el.style.transition='opacity .3s'; setTimeout(()=>el.remove(), 320); }, ms);
+  while (box.children.length > 4) box.firstChild.remove();
+}
+
+// ====== input.js ======
+// ============================================================
+// ROTTEN EMPIRE — Fase 2 · input.js
+// Teclado + ratón (escritorio) y joystick virtual + botones (móvil)
+// ============================================================
+
+class Input {
+  constructor(canvas, game){
+    this.canvas = canvas; this.game = game;
+    this.keys = {};
+    this.jumpPressed = false;   // edge (se consume)
+    this.dashPressed = false;
+    // ratón
+    this.mouseX=0; this.mouseY=0; this.mouseDown=false; this.rightDown=false; this.mouseActive=false;
+    // táctil
+    this.touchUI = { moveX:0, jump:false, jumpEdge:false, dash:false };
+    this.isMobile = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+    this.joy = { active:false, id:null, baseX:0, baseY:0, dx:0, dy:0, x:0, y:0 };
+    this.btns = {};       // id → estado
+    this._bind();
+    this._setupMobile();
+  }
+
+  _bind(){
+    addEventListener('keydown', e=>{
+      if (e.repeat) return;
+      this.keys[e.code] = true;
+      if (['Space','ArrowUp','KeyW'].includes(e.code)) { this.jumpPressed = true; e.preventDefault(); }
+      if (['ShiftLeft','ShiftRight','KeyQ'].includes(e.code)) this.dashPressed = true;
+      if (['Tab','KeyI'].includes(e.code)) {
+        // Tab = mochila · I = crafteo alternativo no; I también mochila
+        this.game.toggleBag(); e.preventDefault();
+      }
+      if (e.code==='KeyC') this.game.toggleCraft();
+      if (e.code==='Escape'){
+        // cerrar en cascada: opciones > mochila > crafteo > pausa
+        const g = this.game;
+        if (g.state==='craft'){ g.toggleCraft(); }
+        else if (g.state==='bag'){ g.toggleBag(); }
+        else if (g.state==='options'){ g.toggleOptions(); }
+        else g.togglePause();
+      }
+      if (e.code==='KeyM') this.game.toggleMobileUI();
+      if (e.code==='KeyE') this.game.interact();   // acariciar / recoger
+      if (e.code==='KeyF') this.game.eatSelected(); // comer de la hotbar
+      // hotbar 1-9
+      if (/^Digit[1-9]$/.test(e.code)) this.game.selectSlot(parseInt(e.code[5])-1);
+    });
+    addEventListener('keyup', e=>{ this.keys[e.code] = false; });
+    // Ratón
+    this.canvas.addEventListener('mousemove', e=>{
+      const r = this.canvas.getBoundingClientRect();
+      this.mouseX = e.clientX - r.left; this.mouseY = e.clientY - r.top;
+      this.mouseActive = true;
+    });
+    this.canvas.addEventListener('mousedown', e=>{
+      this.game.audio.ensure(); // desbloquear audio con gesto
+      if (e.button===0) this.mouseDown = true;
+      if (e.button===2) this.rightDown = true;
+    });
+    addEventListener('mouseup', e=>{
+      if (e.button===0) this.mouseDown = false;
+      if (e.button===2) this.rightDown = false;
+    });
+    this.canvas.addEventListener('contextmenu', e=> e.preventDefault());
+    // Rueda: cambiar slot
+    addEventListener('wheel', e=>{
+      if (this.game.state==='play') this.game.scrollSlot(Math.sign(e.deltaY));
+    }, { passive:true });
+  }
+
+  // Estado consolidado para el jugador
+  poll(){
+    const k = this.keys;
+    const mv = (k['KeyA']||k['ArrowLeft']?-1:0) + (k['KeyD']||k['ArrowRight']?1:0) + this.joyMove();
+    const jumpHeld = !!(k['Space']||k['KeyW']||k['ArrowUp']) || this.touchUI.jump;
+    const inp = {
+      left: mv < -0.3, right: mv > 0.3,
+      jump: jumpHeld,
+      jumpPressed: this.jumpPressed || this.touchUI.jumpEdge,
+      dash: (k['ShiftLeft']||k['ShiftRight']||k['KeyQ']) || this.touchUI.dash,
+      attack: this.mouseDown || this.btns.attack,
+      interactPressed: false,
+    };
+    this.jumpPressed = false; this.touchUI.jumpEdge = false;
+    return inp;
+  }
+
+  joyMove(){
+    if (!this.joy.active) return 0;
+    const sens = this.game?.options?.get('joySens') ?? 1;
+    return clamp((this.joy.dx / 44) * sens, -1, 1);
+  }
+
+  // ---------- MÓVIL ----------
+  _setupMobile(){
+    const c = this.canvas;
+    // Joystick: mitad izquierda de la pantalla
+    c.addEventListener('touchstart', e=>{
+      this.game.audio.ensure();
+      for (const t of e.changedTouches){
+        if (t.clientX < innerWidth*0.45 && !this.joy.active){
+          this.joy.active=true; this.joy.id=t.identifier;
+          this.joy.baseX=t.clientX; this.joy.baseY=t.clientY;
+          this.joy.x=t.clientX; this.joy.y=t.clientY; this.joy.dx=0; this.joy.dy=0;
+        }
+      }
+    }, { passive:true });
+    c.addEventListener('touchmove', e=>{
+      for (const t of e.changedTouches){
+        if (this.joy.active && t.identifier===this.joy.id){
+          this.joy.x=t.clientX; this.joy.y=t.clientY;
+          this.joy.dx = clamp(t.clientX - this.joy.baseX, -60, 60);
+          this.joy.dy = clamp(t.clientY - this.joy.baseY, -60, 60);
+        }
+      }
+      e.preventDefault();
+    }, { passive:false });
+    const joyEnd = e=>{
+      for (const t of e.changedTouches){
+        if (this.joy.active && t.identifier===this.joy.id){
+          this.joy.active=false; this.joy.dx=0; this.joy.dy=0;
+        }
+      }
+    };
+    c.addEventListener('touchend', joyEnd, { passive:true });
+    c.addEventListener('touchcancel', joyEnd, { passive:true });
+
+    // Botones virtuales DOM (creados por main.js)
+    this._bindBtn('btn-jump', ()=>{ this.touchUI.jump=true; this.touchUI.jumpEdge=true; },
+                          ()=>{ this.touchUI.jump=false; });
+    this._bindBtn('btn-attack', ()=>{ this.btns.attack=true; this.game.mobileAttack(); },
+                          ()=>{ this.btns.attack=false; });
+    this._bindBtn('btn-dash',  ()=>{ this.touchUI.dash=true; },
+                          ()=>{ this.touchUI.dash=false; });
+    this._bindBtn('btn-craft', ()=>{ this.game.toggleCraft(); },
+                          ()=>{});
+    this._bindBtn('btn-bag',   ()=>{ this.game.toggleBag(); },
+                          ()=>{});
+    this._bindBtn('btn-pet',   ()=>{ this.game.interact(); },
+                          ()=>{});
+  }
+
+  _bindBtn(id, downFn, upFn){
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('touchstart', e=>{ e.preventDefault(); this.game.audio.ensure(); downFn(); }, { passive:false });
+    el.addEventListener('touchend',   e=>{ e.preventDefault(); upFn(); }, { passive:false });
+    // soporte ratón también (pruebas)
+    el.addEventListener('mousedown', e=>{ e.preventDefault(); downFn(); });
+    el.addEventListener('mouseup',   e=>{ e.preventDefault(); upFn(); });
+  }
+}
+
+// ====== render.js ======
+// ============================================================
+// ROTTEN EMPIRE — Fase 2 · render.js
+// Dibujo del mundo, parallax por bioma e iluminación de cavernas
+// ============================================================
+
+const DPR = Math.min(devicePixelRatio || 1, 2);
+
+class Renderer {
+  constructor(canvas){
+    this.cv = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.resize();
+    addEventListener('resize', ()=> this.resize());
+    // patrón de puntitos (detalle de tiles) pre-generado
+    this.noisePat = this._makeNoise();
+  }
+  resize(){
+    this.w = innerWidth; this.h = innerHeight;
+    this.cv.width = this.w * DPR; this.cv.height = this.h * DPR;
+    this.cv.style.width = this.w + 'px'; this.cv.style.height = this.h + 'px';
+    this.ctx.setTransform(DPR,0,0,DPR,0,0);
+    this.ctx.imageSmoothingEnabled = false;
+  }
+  _makeNoise(){
+    const c = document.createElement('canvas'); c.width = c.height = 32;
+    const x = c.getContext('2d');
+    x.fillStyle = 'rgba(0,0,0,.08)';
+    for (let i=0;i<26;i++) x.fillRect(Math.random()*32|0, Math.random()*32|0, 1, 1);
+    x.fillStyle = 'rgba(255,255,255,.05)';
+    for (let i=0;i<18;i++) x.fillRect(Math.random()*32|0, Math.random()*32|0, 1, 1);
+    return this.ctx.createPattern(c, 'repeat');
+  }
+
+  // ---------------- FONDO / PARALLAX ----------------
+  // biome: 'bosque' | 'desierto' | 'caverna' (lo decide el juego según el centro de cámara)
+  drawBackground(ctx, cam, biome){
+    const b = BIOMES[biome] || BIOMES.bosque;
+    if (biome === 'caverna'){
+      const g = ctx.createLinearGradient(0,0,0,this.h);
+      g.addColorStop(0,'#141210'); g.addColorStop(1,'#0a0806');
+      ctx.fillStyle = g; ctx.fillRect(0,0,this.w,this.h);
+      ctx.fillStyle = '#221d16';
+      this._parallaxShapes(ctx, cam, 0.25, 90, this.h*0.55, 'rock');
+      ctx.fillStyle = '#2b241a';
+      this._parallaxShapes(ctx, cam, 0.45, 70, this.h*0.75, 'rock');
+    } else {
+      // cielo
+      const g = ctx.createLinearGradient(0,0,0,this.h);
+      g.addColorStop(0, b.sky[0]); g.addColorStop(1, b.sky[1]);
+      ctx.fillStyle = g; ctx.fillRect(0,0,this.w,this.h);
+      // sol / luna del desierto
+      ctx.fillStyle = biome==='desierto' ? 'rgba(255,250,230,.95)' : 'rgba(255,240,200,.9)';
+      ctx.beginPath(); ctx.arc(this.w*0.78, this.h*0.2, biome==='desierto' ? 42 : 34, 0, Math.PI*2); ctx.fill();
+      // capas de montañas (3 profundidades) con siluetas según bioma
+      ctx.fillStyle = b.parallax[0];
+      this._parallaxShapes(ctx, cam, 0.08, 130, this.h*0.62, biome==='desierto' ? 'dune' : 'hill');
+      ctx.fillStyle = b.parallax[1];
+      this._parallaxShapes(ctx, cam, 0.18, 100, this.h*0.72, biome==='desierto' ? 'dune' : 'hill');
+      ctx.fillStyle = b.parallax[2];
+      this._parallaxShapes(ctx, cam, 0.32, 70, this.h*0.84, biome==='desierto' ? 'cactus' : 'forest');
+    }
+  }
+
+  // Siluetas repetidas según scroll (determinista por índice)
+  _parallaxShapes(ctx, cam, factor, size, baseY, kind){
+    const spacing = size * 1.4;
+    const off = cam.x * factor;
+    const i0 = Math.floor(off/spacing) - 1;
+    const n = Math.ceil(this.w/spacing) + 3;
+    for (let i=i0; i<i0+n; i++){
+      const x = i*spacing - off;
+      const r = Math.abs(Math.sin(i*127.1)*43758.545) % 1;  // pseudo-hash estable
+      const s = size * (0.7 + r*0.6);
+      const y = baseY - s*0.4 + Math.sin(i*3.7)*10;
+      if (kind==='hill'){
+        ctx.beginPath();
+        ctx.moveTo(x-s, baseY+s);
+        ctx.quadraticCurveTo(x, y-s*0.9, x+s, baseY+s);
+        ctx.closePath(); ctx.fill();
+      } else if (kind==='dune'){
+        // duna asimétrica (cresta desplazada, viento)
+        ctx.beginPath();
+        ctx.moveTo(x-s, baseY+s);
+        ctx.quadraticCurveTo(x-s*0.3, y-s*0.5, x+s*0.25, y);
+        ctx.quadraticCurveTo(x+s*0.6, y+s*0.3, x+s, baseY+s);
+        ctx.closePath(); ctx.fill();
+      } else if (kind==='cactus'){
+        // cardón del desierto
+        const th = s*1.2;
+        ctx.fillRect(x-2.5, baseY-th, 5, th);
+        ctx.fillRect(x-9, baseY-th*0.7, 4, 4);
+        ctx.fillRect(x-9, baseY-th*0.7-8, 4, 9);
+        ctx.fillRect(x+5, baseY-th*0.55, 4, 4);
+        ctx.fillRect(x+5, baseY-th*0.55-6, 4, 7);
+      } else if (kind==='forest'){
+        for (let k=-1;k<=1;k++){
+          const tx = x + k*s*0.5;
+          const th = s*(0.9 + Math.sin(i*7.3+k)*0.25);
+          ctx.beginPath();
+          ctx.moveTo(tx-6, baseY+20); ctx.lineTo(tx, baseY-th); ctx.lineTo(tx+6, baseY+20);
+          ctx.closePath(); ctx.fill();
+        }
+      } else { // rock
+        ctx.beginPath();
+        ctx.ellipse(x, y, s*0.6, s*0.4, 0, 0, Math.PI*2); ctx.fill();
+      }
+    }
+  }
+
+  // ---------------- TILES ----------------
+  drawTiles(ctx, world, cam, game){
+    const x0 = Math.max(0, Math.floor(cam.x/TILE) - 1);
+    const x1 = Math.min(world.w-1, Math.ceil((cam.x+this.w)/TILE));
+    const y0 = Math.max(0, Math.floor(cam.y/TILE) - 1);
+    const y1 = Math.min(world.h-1, Math.ceil((cam.y+this.h)/TILE));
+    const px = TILE; // tamaño en pantalla (1:1)
+
+    // Buffer del progreso de minado (grieta)
+    const mineKey = game.mineTile ? game.mineTile.x+','+game.mineTile.y : null;
+
+    for (let ty=y0; ty<=y1; ty++){
+      for (let tx=x0; tx<=x1; tx++){
+        const t = world.get(tx,ty);
+        if (t===T.AIR) continue;
+        const sx = tx*px - cam.x, sy = ty*px - cam.y;
+        const d = TILE_DEF[t];
+        if (!d) continue;
+
+        // Base
+        ctx.fillStyle = d.col;
+        ctx.fillRect(sx, sy, px, px);
+
+        // Detalles por tipo
+        switch(t){
+          case T.GRASS: {
+            ctx.fillStyle = d.top;
+            ctx.fillRect(sx, sy, px, 4);
+            const hash = (tx*73+ty*151)%7;
+            if (hash<3) ctx.fillRect(sx+hash*4, sy+4, 2, 3);
+            ctx.fillStyle='rgba(0,0,0,.12)';
+            if ((tx+ty)%3===0) ctx.fillRect(sx+9, sy+10, 4, 4);
+            break;
+          }
+          case T.DIRT: case T.SAND: {
+            ctx.fillStyle='rgba(0,0,0,.10)';
+            if ((tx*7+ty*13)%5===0) ctx.fillRect(sx+3, sy+6, 4, 3);
+            if ((tx*3+ty*11)%7===0) ctx.fillRect(sx+10, sy+2, 3, 4);
+            break;
+          }
+          case T.STONE: {
+            ctx.fillStyle='rgba(255,255,255,.10)';
+            ctx.fillRect(sx+2, sy+2, 5, 3);
+            ctx.fillStyle='rgba(0,0,0,.18)';
+            ctx.fillRect(sx+9, sy+9, 5, 4);
+            ctx.strokeStyle='rgba(0,0,0,.15)'; ctx.lineWidth=1;
+            ctx.strokeRect(sx+.5, sy+.5, px-1, px-1);
+            break;
+          }
+          case T.COAL: case T.IRON: case T.GOLD: case T.GEM: {
+            // base roca + vetas
+            ctx.fillStyle = '#6e6e73'; ctx.fillRect(sx, sy, px, px);
+            const c = d.spark;
+            ctx.fillStyle = c;
+            const h1 = (tx*31+ty*57)%13;
+            ctx.fillRect(sx+2+h1%3, sy+3, 4, 4);
+            ctx.fillRect(sx+9-h1%4, sy+9, 4, 4);
+            if (t===T.GEM){ ctx.globalAlpha=.5; ctx.fillRect(sx+6, sy+2, 3, 3); ctx.globalAlpha=1; }
+            break;
+          }
+          case T.WOOD: {
+            ctx.fillStyle='rgba(0,0,0,.22)';
+            ctx.fillRect(sx+3, sy, 2, px); ctx.fillRect(sx+11, sy, 2, px);
+            ctx.fillStyle='rgba(255,255,255,.08)';
+            ctx.fillRect(sx+7, sy, 2, px);
+            break;
+          }
+          case T.LEAF: {
+            ctx.fillStyle = 'rgba(0,0,0,.12)';
+            ctx.fillRect(sx+2, sy+2, 4, 4); ctx.fillRect(sx+9, sy+8, 4, 4);
+            ctx.fillStyle='rgba(120,200,90,.35)';
+            ctx.fillRect(sx+8, sy+1, 4, 3);
+            break;
+          }
+          case T.PLANK: {
+            ctx.strokeStyle='rgba(0,0,0,.2)'; ctx.lineWidth=1;
+            ctx.strokeRect(sx+.5, sy+.5, px-1, px-1);
+            ctx.fillStyle='rgba(0,0,0,.15)';
+            ctx.fillRect(sx, sy+7, px, 1);
+            break;
+          }
+          case T.BEDROCK: {
+            ctx.fillStyle='rgba(255,255,255,.05)';
+            ctx.fillRect(sx+3, sy+3, 3, 3); ctx.fillRect(sx+10, sy+9, 3, 3);
+            ctx.fillStyle='rgba(0,0,0,.4)';
+            ctx.fillRect(sx+8, sy+2, 5, 3);
+            break;
+          }
+          case T.TORCH: {
+            const flick = Math.sin(game.time*10 + tx*3)*1.5;
+            ctx.fillStyle='#7a5a2a'; ctx.fillRect(sx+7, sy+6, 2, 8);
+            ctx.fillStyle='#ffcc55';
+            ctx.beginPath(); ctx.arc(sx+8, sy+5+flick*.4, 3, 0, Math.PI*2); ctx.fill();
+            ctx.fillStyle='rgba(255,220,120,.25)';
+            ctx.beginPath(); ctx.arc(sx+8, sy+5+flick*.4, 6, 0, Math.PI*2); ctx.fill();
+            break;
+          }
+          case T.WORKBENCH: {
+            ctx.fillStyle='#8a6a3a'; ctx.fillRect(sx+1, sy+5, 14, 3);
+            ctx.fillStyle='#6a4a2a'; ctx.fillRect(sx+2, sy+8, 2, 7); ctx.fillRect(sx+12, sy+8, 2, 7);
+            ctx.fillStyle='#c0c0c8'; ctx.fillRect(sx+4, sy+3, 4, 2);
+            break;
+          }
+          case T.FURNACE: {
+            const flick = Math.sin(game.time*8+tx)*2;
+            ctx.fillStyle='#55555c'; ctx.fillRect(sx, sy+2, px, 12);
+            ctx.fillStyle=`rgb(${200+flick*10|0},${90+flick*15|0},30)`;
+            ctx.fillRect(sx+4, sy+7, 8, 5);
+            ctx.fillStyle='#333338'; ctx.fillRect(sx, sy+2, px, 2);
+            break;
+          }
+          case T.ANVIL: {
+            ctx.fillStyle='#4a4a54'; ctx.fillRect(sx+2, sy+6, 12, 4); ctx.fillRect(sx+6, sy+10, 4, 4);
+            ctx.fillStyle='#6a6a76'; ctx.fillRect(sx+1, sy+4, 14, 3);
+            break;
+          }
+          case T.CAVE_FLOWER: {
+            const sway = Math.sin(game.time*2+tx)*1.5;
+            ctx.strokeStyle='#4a7a5a'; ctx.lineWidth=1;
+            ctx.beginPath(); ctx.moveTo(sx+8, sy+14); ctx.quadraticCurveTo(sx+8+sway, sy+8, sx+8+sway, sy+5); ctx.stroke();
+            ctx.fillStyle='#8ad0ff';
+            ctx.beginPath(); ctx.arc(sx+8+sway, sy+4, 3, 0, Math.PI*2); ctx.fill();
+            break;
+          }
+          case T.MUSHROOM: {
+            ctx.fillStyle='#e8e0d0'; ctx.fillRect(sx+7, sy+9, 2, 5);
+            ctx.fillStyle='#d96a6a';
+            ctx.beginPath(); ctx.ellipse(sx+8, sy+9, 5, 3.5, 0, Math.PI, 0); ctx.fill();
+            ctx.fillStyle='rgba(255,255,255,.5)'; ctx.fillRect(sx+6, sy+7, 2, 1);
+            break;
+          }
+          case T.COBWEB: {
+            ctx.strokeStyle='rgba(220,220,235,.7)'; ctx.lineWidth=1;
+            ctx.beginPath();
+            ctx.moveTo(sx,sy); ctx.lineTo(sx+8,sy+8);
+            ctx.moveTo(sx+16,sy); ctx.lineTo(sx+8,sy+8);
+            ctx.moveTo(sx,sy+16); ctx.lineTo(sx+8,sy+8);
+            ctx.moveTo(sx+16,sy+16); ctx.lineTo(sx+8,sy+8);
+            ctx.moveTo(sx+3,sy+2); ctx.lineTo(sx+13,sy+2);
+            ctx.stroke();
+            break;
+          }
+          case T.LAVA: {
+            const w = Math.sin(game.time*3 + tx*2)*2;
+            ctx.fillStyle='#ff8a2a'; ctx.fillRect(sx, sy+3+w, px, px-3-w);
+            ctx.fillStyle='rgba(255,220,80,.5)';
+            ctx.fillRect(sx+2, sy+4+w, 5, 2); ctx.fillRect(sx+9, sy+6, 4, 2);
+            break;
+          }
+          case T.SANDSTONE: {
+            ctx.fillStyle='rgba(0,0,0,.10)';
+            ctx.fillRect(sx, sy+5, px, 1); ctx.fillRect(sx, sy+11, px, 1);
+            ctx.fillStyle='rgba(255,255,255,.08)';
+            ctx.fillRect(sx+2, sy+2, 4, 2); ctx.fillRect(sx+10, sy+8, 3, 2);
+            break;
+          }
+          case T.CACTUS: {
+            ctx.fillStyle='#3d8a3d';
+            ctx.fillRect(sx+6, sy, 4, px);
+            ctx.fillRect(sx+2, sy+6, 4, 3); ctx.fillRect(sx+2, sy+2, 3, 6);
+            ctx.fillRect(sx+10, sy+8, 4, 3); ctx.fillRect(sx+11, sy+4, 3, 6);
+            ctx.fillStyle='rgba(255,255,255,.15)';
+            ctx.fillRect(sx+7, sy, 1, px);
+            // espinas
+            ctx.fillStyle='#e8e8c8';
+            ctx.fillRect(sx+6, sy+4, 1, 1); ctx.fillRect(sx+9, sy+10, 1, 1); ctx.fillRect(sx+7, sy+13, 1, 1);
+            break;
+          }
+          case T.CAMPFIRE: {
+            const flick = Math.sin(game.time*9 + tx*7)*2;
+            // troncos cruzados
+            ctx.fillStyle='#6a4a2a';
+            ctx.save(); ctx.translate(sx+8, sy+12); ctx.rotate(.4); ctx.fillRect(-7,-1.5,14,3); ctx.restore();
+            ctx.save(); ctx.translate(sx+8, sy+12); ctx.rotate(-.4); ctx.fillRect(-7,-1.5,14,3); ctx.restore();
+            // llama
+            ctx.fillStyle='#ff9a3a';
+            ctx.beginPath();
+            ctx.moveTo(sx+8, sy+2+flick*.4);
+            ctx.quadraticCurveTo(sx+12, sy+7+flick, sx+8, sy+12);
+            ctx.quadraticCurveTo(sx+4, sy+7+flick, sx+8, sy+2+flick*.4);
+            ctx.fill();
+            ctx.fillStyle='#ffe070';
+            ctx.beginPath();
+            ctx.moveTo(sx+8, sy+5+flick*.3);
+            ctx.quadraticCurveTo(sx+10, sy+8, sx+8, sy+11);
+            ctx.quadraticCurveTo(sx+6, sy+8, sx+8, sy+5+flick*.3);
+            ctx.fill();
+            // resplandor
+            ctx.fillStyle='rgba(255,170,80,.15)';
+            ctx.beginPath(); ctx.arc(sx+8, sy+9, 12+flick, 0, Math.PI*2); ctx.fill();
+            break;
+          }
+          case T.GLASS: {
+            ctx.fillStyle = 'rgba(180,220,240,.25)';
+            ctx.fillRect(sx, sy, px, px);
+            ctx.strokeStyle='rgba(220,240,255,.55)'; ctx.lineWidth=1;
+            ctx.strokeRect(sx+.5, sy+.5, px-1, px-1);
+            ctx.fillStyle='rgba(255,255,255,.35)';
+            ctx.fillRect(sx+3, sy+2, 2, 8); // reflejo diagonal
+            break;
+          }
+        }
+
+        // Sombreado de borde superior (dar volumen)
+        if (d.solid && world.get(tx, ty-1)===T.AIR){
+          ctx.fillStyle='rgba(255,255,255,.14)';
+          ctx.fillRect(sx, sy, px, 2);
+        }
+        if (d.solid && world.get(tx, ty+1)===T.AIR){
+          ctx.fillStyle='rgba(0,0,0,.22)';
+          ctx.fillRect(sx, sy+px-2, px, 2);
+        }
+
+        // Grieta de minado
+        if (mineKey === tx+','+ty && game.mineTile){
+          const p = game.mineTile.progress;
+          ctx.strokeStyle='rgba(20,15,10,.85)'; ctx.lineWidth = 1 + p*2;
+          ctx.beginPath();
+          ctx.moveTo(sx+3, sy+3); ctx.lineTo(sx+8, sy+8+p*4);
+          ctx.lineTo(sx+13, sy+6);
+          ctx.moveTo(sx+8, sy+8+p*4); ctx.lineTo(sx+5, sy+13);
+          ctx.stroke();
+        }
+      }
+    }
+  }
+
+  // ---------------- LUZ DE CAVERNA ----------------
+  // Modo: calcular "oscuridad" por área cerca de la cámara con luces de tiles emisores
+  drawLighting(ctx, world, cam, game){
+    // ¿Hay zonas subterráneas visibles?
+    const x0 = Math.floor(cam.x/TILE), x1 = Math.ceil((cam.x+this.w)/TILE);
+    const y0 = Math.floor(cam.y/TILE), y1 = Math.ceil((cam.y+this.h)/TILE);
+    let undergroundVisible = false;
+    const lights = [];
+    for (let ty=y0; ty<=y1; ty++) for (let tx=x0; tx<=x1; tx++){
+      if (world.isUnderground(tx,ty)){ undergroundVisible = true; }
+      if (world.get(tx,ty)!==T.AIR && TILE_DEF[world.get(tx,ty)].light){
+        lights.push({ x: tx*TILE+8, y: ty*TILE+8, r: 90 });
+      }
+    }
+    if (!undergroundVisible) return;
+
+    // Capa de oscuridad con agujeros radiales (composite)
+    const dark = ctx.createLinearGradient(0,0,0,this.h);
+    dark.addColorStop(0,'rgba(4,3,8,.62)');
+    dark.addColorStop(1,'rgba(2,1,4,.82)');
+    ctx.save();
+    ctx.fillStyle = dark;
+    ctx.beginPath(); ctx.rect(0,0,this.w,this.h);
+    for (const L of lights){
+      const sx = L.x - cam.x, sy = L.y - cam.y;
+      if (sx<-L.r || sx>this.w+L.r || sy<-L.r || sy>this.h+L.r) continue;
+      ctx.moveTo(sx + L.r, sy);
+      ctx.arc(sx, sy, L.r, 0, Math.PI*2, true); // agujero (sentido antihorario con evenodd no; usamos 'destination-out' luego)
+    }
+    // Usar 'evenodd' para recortar los agujeros
+    ctx.fill('evenodd');
+    // Resplandor cálido adicional sobre antorchas
+    for (const L of lights){
+      const sx = L.x - cam.x, sy = L.y - cam.y;
+      if (sx<-L.r || sx>this.w+L.r || sy<-L.r || sy>this.h+L.r) continue;
+      const g = ctx.createRadialGradient(sx, sy, 2, sx, sy, L.r*0.9);
+      g.addColorStop(0, 'rgba(255,190,90,.16)');
+      g.addColorStop(1, 'rgba(255,190,90,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(sx, sy, L.r*0.9, 0, Math.PI*2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // ---------------- RESPLANDOR DEL JUGADOR (linterna suave) ----------------
+  drawPlayerGlow(ctx, cam, player, world){
+    if (!world.isUnderground(player.x/TILE, player.y/TILE)) return;
+    const sx = player.x - cam.x, sy = player.y - cam.y;
+    const g = ctx.createRadialGradient(sx, sy, 8, sx, sy, 130);
+    g.addColorStop(0,'rgba(255,230,170,.14)');
+    g.addColorStop(1,'rgba(255,230,170,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(sx, sy, 130, 0, Math.PI*2); ctx.fill();
+    // reblandecer la oscuridad alrededor del jugador (agujero en la sombra)
+    ctx.save();
+    ctx.globalCompositeOperation='destination-out';
+    const g2 = ctx.createRadialGradient(sx, sy, 10, sx, sy, 110);
+    g2.addColorStop(0,'rgba(0,0,0,.55)');
+    g2.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle = g2;
+    ctx.beginPath(); ctx.arc(sx, sy, 110, 0, Math.PI*2); ctx.fill();
+    ctx.restore();
+  }
+}
+
+// ====== main.js ======
+// ============================================================
+// ROTTEN EMPIRE — Fase 2 · main.js
+// Bucle principal, estado, HUD, paneles (mochila/crafteo/opciones/slots),
+// stats de nivel, biomas, spawn y guardado multirranura
+// ============================================================
+
+// ---------- DOM ----------
+const $ = id => document.getElementById(id);
+const canvas = $('game');
+
+// ---------- MÓVIL: UI táctil ----------
+const touchHTML = `
+  <div id="touch-ui">
+    <div id="btn-jump" class="tbtn big"><svg viewBox="0 0 24 24"><path d="M12 4 L20 14 H15 V20 H9 V14 H4 Z" fill="#f0e4c8"/></svg></div>
+    <div id="btn-attack" class="tbtn"><svg viewBox="0 0 24 24"><path d="M4 20 L14 10 M13 5 l6 6 -4 4 -6-6 z M16 16 l4 4" stroke="#f0e4c8" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg></div>
+    <div id="btn-dash" class="tbtn"><svg viewBox="0 0 24 24"><path d="M3 12 h8 M9 6 l6 6 -6 6 M14 6 l6 6 -6 6" stroke="#cfe8ff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <div id="btn-craft" class="tbtn small"><svg viewBox="0 0 24 24"><path d="M14 4 l6 6 -4 4 -6-6 z M4 20 l6-6 M10 14 l4 4" stroke="#f0e4c8" stroke-width="2" fill="none" stroke-linecap="round"/></svg></div>
+    <div id="btn-bag" class="tbtn small"><svg viewBox="0 0 24 24"><path d="M6 8 h12 l-2 12 H8 z M9 8 V6 a3 3 0 0 1 6 0 v2" stroke="#f0e4c8" stroke-width="2" fill="none" stroke-linecap="round"/></svg></div>
+    <div id="btn-pet" class="tbtn small"><svg viewBox="0 0 24 24"><path d="M12 21 C5 17 3 12 5.5 9 C8 6.5 11 8 12 10 C13 8 16 6.5 18.5 9 C21 12 19 17 12 21 Z" fill="#ff8aa0"/></svg></div>
+  </div>
+  <style>
+    #touch-ui{ position:fixed; inset:0; pointer-events:none; z-index:35; display:none; }
+    #touch-ui.on{ display:block; }
+    .tbtn{ position:absolute; width:64px; height:64px; border-radius:50%;
+      background:rgba(20,15,8,.55); border:2px solid rgba(150,120,60,.6);
+      display:flex; align-items:center; justify-content:center; pointer-events:auto;
+      touch-action:none; }
+    .tbtn svg{ width:30px; height:30px; }
+    .tbtn.small{ width:44px; height:44px; } .tbtn.small svg{ width:20px; height:20px; }
+    .tbtn:active{ background:rgba(80,60,20,.7); }
+    #btn-jump{ right:calc(18px + env(safe-area-inset-right)); bottom:calc(16px + env(safe-area-inset-bottom)); width:76px; height:76px; }
+    #btn-attack{ right:calc(104px + env(safe-area-inset-right)); bottom:calc(38px + env(safe-area-inset-bottom)); }
+    #btn-dash{ right:calc(30px + env(safe-area-inset-right)); bottom:calc(104px + env(safe-area-inset-bottom)); width:52px; height:52px; }
+    #btn-craft{ right:calc(150px + env(safe-area-inset-right)); bottom:calc(10px + env(safe-area-inset-bottom)); }
+    #btn-bag{ right:calc(150px + env(safe-area-inset-right)); bottom:calc(62px + env(safe-area-inset-bottom)); }
+    #btn-pet{ right:calc(200px + env(safe-area-inset-right)); bottom:calc(10px + env(safe-area-inset-bottom)); }
+    #joy-indicator{ position:fixed; width:92px; height:92px; border-radius:50%; border:2px solid rgba(150,120,60,.5);
+      background:rgba(20,15,8,.35); pointer-events:none; z-index:34; display:none; }
+    #joy-knob{ position:fixed; width:40px; height:40px; border-radius:50%; background:rgba(240,228,200,.8);
+      border:2px solid rgba(120,90,40,.8); pointer-events:none; z-index:34; display:none; }
+  </style>`;
+document.body.insertAdjacentHTML('beforeend', touchHTML);
+
+// ---------- GAME ----------
+class Game {
+  constructor(){
+    this.renderer = new Renderer(canvas);
+    this.options = new Options();
+    this.audio = new AudioSys(this.options);
+    this.input = new Input(canvas, this);
+    this.state = 'menu';   // menu | play | pause | dead | bag | craft | options | slots
+    this.time = 0; this.playedTime = 0;
+    this.autosaveT = 0;
+    this.particles = new Particles();
+    this.floatTexts = new FloatTexts();
+    this.curSlot = 1;
+    this.seed = null;
+    this.biome = 'bosque';
+    this.zoneName = 'Bosque Marchito';
+    this.buildHotbarDOM();
+    this.bindUI();
+    this.applyBtnScale();
+    this.updateRecordLabel();
+    this.checkOrientation();
+    addEventListener('resize', ()=>{ this.checkOrientation(); });
+  }
+
+  // ---------- ORIENTACIÓN MÓVIL ----------
+  checkOrientation(){
+    const vertical = innerHeight > innerWidth && innerWidth < 820;
+    $('rotate-overlay').style.display = vertical ? 'flex' : 'none';
+  }
+
+  applyBtnScale(){
+    const s = this.options.get('btnScale') || 1;
+    document.getElementById('touch-ui')?.style.setProperty('--btn-scale', s);
+    // aplicar escala con transform a cada botón
+    for (const id of ['btn-jump','btn-attack','btn-dash','btn-craft','btn-bag','btn-pet']){
+      const el = document.getElementById(id);
+      if (el) el.style.transform = `scale(${s})`;
+    }
+  }
+
+  // ---------- FLUJO DE PARTIDA ----------
+  newGame(seedStr, slot=1){
+    this.curSlot = slot;
+    this.seed = seedStr || String(Math.floor(Math.random()*1e9));
+    this.world = new World(this.seed);
+    this.player = new Player(this.world.spawnX, this.world.spawnY);
+    this.inv = new Inventory(9, 27);
+    this.crafting = new Crafting(this.inv);
+    this.enemies = []; this.critters = []; this.coinsList = []; this.drops = [];
+    this.projectiles = []; this.enemyShots = [];
+    this.score = 0;
+    this.level = 1; this.xp = 0;
+    this.selSlot = 0;
+    this.skillPts = { fuerza:0, vitalidad:0, agilidad:0 };
+    this.availSkillPts = 0;
+    this.playedTime = 0;
+    this.cam = { x:0, y:0 };
+    this.mineTile = null;
+    this.applyLevelStats();
+    this.startPlay(true);
+  }
+
+  startPlay(fresh=false){
+    this.state = 'play';
+    $('menu').classList.remove('on');
+    $('hud').classList.add('on');
+    $('pause').classList.remove('on');
+    $('gameover').classList.remove('on');
+    $('bag').classList.remove('on');
+    $('craft').classList.remove('on');
+    this.updateHearts(); this.updateXpBar(); this.updateHotbar(); this.updateBars();
+    this.populateAround(this.player.x, true);
+    if (this.input.isMobile) $('touch-ui').classList.add('on');
+    $('hunger-bar').style.display = this.options.get('hunger') ? 'block' : 'none';
+    $('hud-fps').style.display = this.options.get('showFps') ? 'block' : 'none';
+    if (fresh) toast('Despiertas en el Bosque Marchito… Pica árboles (click) para empezar.', 3200);
+  }
+
+  loadGame(slot){
+    const s = Save.read(slot);
+    if (!s) return false;
+    this.curSlot = slot;
+    this.seed = s.seed;
+    this.world = new World(this.seed);
+    this.world.applyEdits(new Map(Object.entries(s.edits || {}).map(([k,v])=>[+k, v])));
+    this.player = new Player(s.px, s.py);
+    Object.assign(this.player, { hp:s.hp, maxhp:s.maxhp, coins:s.coins||0, hunger:s.hunger??100, stam:s.stam??100 });
+    this.inv = new Inventory(9, 27);
+    this.inv.load(s.inv);
+    this.crafting = new Crafting(this.inv);
+    this.enemies=[]; this.critters=[]; this.coinsList=[]; this.drops=[];
+    this.projectiles=[]; this.enemyShots=[];
+    this.score = s.score||0;
+    this.level = s.level||1; this.xp = s.xp||0;
+    this.selSlot = s.sel ?? 0;
+    this.skillPts = s.skillPts || { fuerza:0, vitalidad:0, agilidad:0 };
+    this.availSkillPts = s.availSkillPts || 0;
+    this.playedTime = s.playedTime || 0;
+    this.cam = { x:s.camx||0, y:s.camy||0 };
+    this.mineTile = null;
+    this.applyLevelStats();
+    this.world.checkpoint = s.checkpoint || { x:this.world.spawnX, y:this.world.spawnY };
+    this.startPlay();
+    toast('Partida cargada', 1600);
+    return true;
+  }
+
+  saveGame(silent=false){
+    if (!this.world || !this.player) return;
+    const state = {
+      saveVersion: SAVE_VERSION,
+      seed: this.seed,
+      edits: this.world.edits ? Object.fromEntries(this.world.edits) : {},
+      px: this.player.x, py: this.player.y,
+      hp: this.player.hp, maxhp: this.player.maxhp,
+      coins: this.player.coins, stam: this.player.stam, hunger: this.player.hunger,
+      inv: this.inv.serialize(),
+      score: this.score, level: this.level, xp: this.xp,
+      sel: this.selSlot, camx:this.cam.x, camy:this.cam.y,
+      skillPts: this.skillPts, availSkillPts: this.availSkillPts,
+      playedTime: this.playedTime,
+      checkpoint: this.world.checkpoint,
+      zoneName: this.zoneName,
+    };
+    const ok = Save.write(this.curSlot, state);
+    if (!silent){
+      if (ok) toast('✔ Partida guardada', 1400);
+      else toast('⚠ No se pudo guardar', 2200);
+    }
+    return ok;
+  }
+
+  // ---------- MONEDAS / DROPS ----------
+  spawnCoins(x,y,n){
+    for (let i=0;i<n;i++) this.coinsList.push({ x, y, vx:(Math.random()-.5)*120, vy:-120-Math.random()*80, t:0 });
+  }
+  spawnDrop(x,y,key,n=1){
+    this.drops.push({ x, y, vx:(Math.random()-.5)*60, vy:-100, key, n, t:0 });
+  }
+
+  // ---------- STATS DE NIVEL ----------
+  applyLevelStats(){
+    const p = this.player;
+    p.power = {};
+    for (const ab of abilitiesForLevel(this.level)) p.power[ab] = true;
+    // amuleto: +vida máxima
+    const amulet = this.inv?.equippedAmuletInfo();
+    p.applyStats(this.level, this.skillPts, this.inv?.equippedArmorInfo(), !!amulet);
+    this.crafting.setLevel(this.level);
+  }
+
+  // ---------- HUD ----------
+  buildHotbarDOM(){
+    const hb = $('hotbar');
+    hb.innerHTML = '';
+    for (let i=0;i<9;i++){
+      const s = document.createElement('div');
+      s.className='slot'; s.dataset.i=i;
+      s.innerHTML = `<span class="key">${i+1}</span><span class="ic"></span><span class="qty"></span>`;
+      s.addEventListener('pointerdown', e=>{ e.stopPropagation(); this.selectSlot(i); });
+      hb.appendChild(s);
+    }
+  }
+  selectSlot(i){
+    this.selSlot = clamp(i,0,8);
+    this.updateHotbar(); this.audio.play(SFX.ui);
+  }
+  scrollSlot(d){ this.selectSlot((this.selSlot + d + 9) % 9); }
+  updateHotbar(){
+    const hb = $('hotbar').children;
+    for (let i=0;i<9;i++){
+      const el = hb[i], it = this.inv.items[i];
+      el.classList.toggle('sel', i===this.selSlot);
+      const ic = el.querySelector('.ic'), qty = el.querySelector('.qty');
+      if (it){
+        const info = itemInfo(it.key);
+        ic.textContent = info ? info.icon : '?';
+        qty.textContent = it.n > 1 ? it.n : '';
+      } else { ic.textContent=''; qty.textContent=''; }
+    }
+  }
+  updateHearts(){
+    const box = $('hearts');
+    const hp4 = Math.ceil(this.player.hp / (this.player.maxhp/5));
+    let html = '';
+    for (let i=0;i<5;i++){
+      const full = i < hp4;
+      html += `<svg viewBox="0 0 18 18" class="heart"><path d="M9 16 C2 11 1 6.5 3.5 4 C5.5 2 8 3 9 5 C10 3 12.5 2 14.5 4 C17 6.5 16 11 9 16 Z"
+        fill="${full?'#e0483a':'#3a2a26'}" stroke="#1a0f0d" stroke-width="1"/></svg>`;
+    }
+    box.innerHTML = html;
+  }
+  updateXpBar(){
+    const prev = this.level>1 ? xpForLevel(this.level) : 0;
+    const cur = xpForLevel(this.level+1);
+    const pct = clamp((this.xp - prev) / (cur - prev) * 100, 0, 100);
+    $('xp-fill').style.width = pct + '%';
+    $('lvl-chip').innerHTML = `Nv ${this.level}<small>+${this.player?.def||0}</small>`;
+  }
+  updateBars(){
+    $('stam-fill').style.width = (this.player.stam / this.player.maxstam * 100) + '%';
+    if (this.options.get('hunger')) $('hunger-fill').style.width = this.player.hunger + '%';
+    $('coins-num').textContent = fmt(this.player?.coins||0);
+  }
+  updateBiomeChip(){
+    const b = BIOMES[this.biome];
+    $('zone-chip').textContent = `${b.name} · Zona ${b.zone}`;
+    $('hud-biome').textContent = b.name;
+    $('hud-biome').classList.add('show');
+    clearTimeout(this._biomeT);
+    this._biomeT = setTimeout(()=> $('hud-biome').classList.remove('show'), 2600);
+  }
+
+  // ---------- XP / NIVEL ----------
+  gainXP(n){
+    if (this.level >= 100){ this.xp += n; return; }
+    this.xp += n;
+    this.score += n * 2;
+    let leveled = false;
+    while (this.level < 100 && this.xp >= xpForLevel(this.level+1)){
+      this.level++;
+      leveled = true;
+      this.showLevelUp();
+      // punto de habilidad cada 5 niveles
+      if (this.level % 5 === 0) this.availSkillPts++;
+    }
+    if (leveled){
+      this.applyLevelStats();
+      this.audio.play(SFX.level);
+      this.updateHearts();
+    }
+    this.updateXpBar();
+  }
+
+  showLevelUp(){
+    const ab = ABILITIES.find(a => a.lvl === this.level);
+    $('lu-lvl').textContent = `¡Nivel ${this.level}!`;
+    $('lu-abil').textContent = ab ? `${ab.icon} Desbloqueado: ${ab.name} — ${ab.desc}` : '';
+    $('lu-skill').textContent = (this.level % 5 === 0)
+      ? `+1 punto de habilidad (total: ${this.availSkillPts+1}) — gástalo en la mochila`
+      : '';
+    $('levelup').classList.add('on');
+    clearTimeout(this._luT);
+    this._luT = setTimeout(()=> $('levelup').classList.remove('on'), ab ? 3200 : 1800);
+  }
+
+  spendSkillPoint(stat){
+    if (this.availSkillPts <= 0) return false;
+    if (!['fuerza','vitalidad','agilidad'].includes(stat)) return false;
+    this.skillPts[stat]++;
+    this.availSkillPts--;
+    this.applyLevelStats();
+    this.updateHearts(); this.updateXpBar();
+    this.audio.play(SFX.craft);
+    toast(`+1 ${stat} (total ${this.skillPts[stat]})`, 1600);
+    return true;
+  }
+
+  // ---------- SPAWN POR BIOMA ----------
+  populateAround(px, initial=false){
+    const range = initial ? 900 : 480;
+    const ptx = Math.floor(px/TILE);
+    // bioma del punto de spawn (cada enemigo nace en su bioma)
+    const curBiome = this.world.biomeAt(ptx, Math.floor(this.player.y/TILE));
+    const bDef = BIOMES[curBiome];
+
+    this.enemies = this.enemies.filter(e=>!e.dead && Math.abs(e.x-px)<range*1.8);
+    const pUnderground = this.world.isUnderground(px/TILE, Math.floor(this.player.y/TILE));
+    const wantEnemies = pUnderground ? 5 : 6;
+    if (this.enemies.length < wantEnemies){
+      for (let i=this.enemies.length; i<wantEnemies; i++){
+        const side = Math.random()<.5?-1:1;
+        const ex = px + side * (280 + Math.random()*(range-280));
+        const tx = clamp(Math.floor(ex/TILE), 2, this.world.w-3);
+        if (Math.abs(tx - px/TILE) < 12) continue;
+        // 1) calcular posición de spawn según entorno (cueva vs superficie)
+        let sx2 = null, sy2 = null;
+        if (pUnderground){
+          if (Math.random()<.3){ // volador de cueva
+            sx2 = tx; sy2 = Math.floor(this.world.h*0.5 + Math.random()*this.world.h*0.25);
+            if (this.world.get(sx2,sy2)!==T.AIR) { sx2=null; }
+          } else {
+            for (let k=0;k<24;k++){
+              const cy = Math.floor(this.world.h*0.45 + Math.random()*this.world.h*0.4);
+              if (this.world.get(tx,cy)===T.AIR && this.world.solid(tx,cy+1)){ sx2=tx; sy2=cy; break; }
+            }
+          }
+        } else {
+          const srf = this.world.surfaceY(tx);
+          if (this.world.get(tx, srf-1)===T.AIR){ sx2=tx; sy2=srf-1; }
+        }
+        if (sx2===null) continue;
+        // 2) el bioma lo decide el punto de spawn real
+        const spawnBiome = this.world.biomeAt(sx2, sy2);
+        const poolHere = BIOMES[spawnBiome]?.enemies || BIOMES.bosque.enemies;
+        const typeHere = poolHere[Math.floor(Math.random()*poolHere.length)];
+        const defHere = ENEMY_DEF[typeHere];
+        // voladores (murciélago/buitre) flotan 2 tiles sobre la posición
+        const ey = defHere.ai==='flyer' ? (sy2-2)*TILE : sy2*TILE;
+        this.enemies.push(new Enemy(typeHere, sx2*TILE, ey));
+      }
+    }
+    // critters del bioma
+    this.critters = this.critters.filter(c=>!c.dead && Math.abs(c.x-px)<range*1.8);
+    if (this.critters.length < 3 && Math.random()<.6){
+      const pool = bDef.critters;
+      const type = pool[Math.floor(Math.random()*pool.length)];
+      const side = Math.random()<.5?-1:1;
+      const cx = clamp(Math.floor((px + side*(200+Math.random()*range))/TILE), 2, this.world.w-3);
+      const sy = this.world.surfaceY(cx);
+      if (!pUnderground && this.world.get(cx,sy-1)===T.AIR)
+        this.critters.push(new Critter(type, cx*TILE, (sy-1)*TILE));
+      else if (pUnderground && this.world.get(cx,sy)===T.AIR)
+        this.critters.push(new Critter(type, cx*TILE, sy*TILE));
+    }
+  }
+
+  // ---------- APUNTADO ----------
+  targetTile(){
+    const p = this.player;
+    let wx, wy;
+    if (this.input.isMobile || !this.input.mouseActive){
+      wx = p.x + p.face*22; wy = p.y + 4;
+    } else {
+      const r = canvas.getBoundingClientRect();
+      wx = this.input.mouseX * (this.renderer.w / r.width) + this.cam.x;
+      wy = this.input.mouseY * (this.renderer.h / r.height) + this.cam.y;
+    }
+    const tool = this.selectedTool();
+    const reach = ((tool?.range ?? 3) * TILE) * 1.15;
+    const d = Math.hypot(wx-p.x, wy-p.y);
+    if (d > reach){
+      const a = Math.atan2(wy-p.y, wx-p.x);
+      wx = p.x + Math.cos(a)*reach; wy = p.y + Math.sin(a)*reach;
+    }
+    return { tx: Math.floor(wx/TILE), ty: Math.floor(wy/TILE), wx, wy };
+  }
+  selectedTool(){
+    const it = this.inv.items[this.selSlot];
+    if (!it) return null;
+    const info = itemInfo(it.key);
+    return info && info.cat==='tool' ? info : null;
+  }
+  selectedItem(){ return this.inv.items[this.selSlot]; }
+
+  // ---------- MINAR ----------
+  mine(dt){
+    const p = this.player;
+    const {tx,ty} = this.targetTile();
+    if (!this.world.inBounds(tx,ty)) return;
+    const t = this.world.get(tx,ty);
+    const d = TILE_DEF[t];
+    if (t===T.AIR || d.hard===Infinity){ this.mineTile = null; return; }
+    const tool = this.selectedTool();
+    const isPick = tool ? tool.icon==='⛏️' : false;
+    const toolTier = tool && isPick ? tool.tier ?? 0 : 0;
+    if ((d.tool||0) > toolTier){
+      if (!this._toolWarnT || this.time - this._toolWarnT > 3){
+        this._toolWarnT = this.time;
+        toast(`⚠ Necesitas un pico de ${['','piedra','hierro','hierro',''][Math.min(d.tool,4)]||'mejor'} para ${d.name}`);
+        this.audio.play(SFX.error);
+      }
+      return;
+    }
+    const speed = (isPick ? tool.speed : 0.8) * (p.power.wrath ? 1.15 : 1);
+    if (!this.mineTile || this.mineTile.x!==tx || this.mineTile.y!==ty){
+      this.mineTile = { x:tx, y:ty, progress:0, hp: d.hp };
+    }
+    this.mineTile.hp -= 26 * speed * dt;
+    this.player.attackCd = Math.max(this.player.attackCd, 0.15);
+    if (Math.random()<.3){
+      this.audio.play(SFX.mine);
+      this.particles.burst(tx*TILE+8, ty*TILE+8, 2, d.spark || '#a89878', 50);
+    }
+    this.mineTile.progress = 1 - this.mineTile.hp / d.hp;
+    if (this.mineTile.hp <= 0){
+      this.breakTile(tx,ty);
+      this.mineTile = null;
+      this.gainXP(1); // XP por minar
+    }
+  }
+
+  breakTile(tx,ty){
+    const t = this.world.get(tx,ty);
+    const d = TILE_DEF[t];
+    if (t===T.AIR) return;
+    this.world.set(tx,ty,T.AIR);
+    this.world.recordEdit(tx,ty,T.AIR);
+    this.audio.play(SFX.break);
+    this.particles.burst(tx*TILE+8, ty*TILE+8, 10, d.spark || d.col, 90);
+    if (d.drop && (d.chance===undefined || Math.random() < d.chance)){
+      let n = 1;
+      if (d.n) n = d.n[0] + Math.floor(Math.random()*(d.n[1]-d.n[0]+1));
+      this.spawnDrop(tx*TILE+8, ty*TILE+8, d.drop, n);
+    }
+    this.updateStationNear();
+  }
+
+  place(){
+    const it = this.selectedItem();
+    if (!it) return;
+    const info = itemInfo(it.key);
+    if (!info || info.cat!=='tile') return;
+    const p = this.player;
+    const {tx,ty} = this.targetTile();
+    if (!this.world.inBounds(tx,ty)) return;
+    if (this.world.get(tx,ty)!==T.AIR) return;
+    const px0=p.x-p.w/2, px1=p.x+p.w/2, py0=p.y-p.h/2, py1=p.y+p.h/2;
+    const tileId = parseInt(info.id);
+    const tileDefHere = TILE_DEF[tileId];
+    if (tx*TILE < px1 && (tx+1)*TILE > px0 && ty*TILE < py1 && (ty+1)*TILE > py0 && tileDefHere && tileDefHere.solid) return;
+    this.world.set(tx,ty,tileId);
+    this.world.recordEdit(tx,ty,tileId);
+    this.inv.take(it.key, 1);
+    this.audio.play(SFX.place);
+    this.particles.burst(tx*TILE+8, ty*TILE+8, 3, '#fff', 30);
+    this.updateHotbar();
+    // fogata colocada → checkpoint
+    if (tileDefHere && tileDefHere.checkpoint){
+      this.world.checkpoint = { x: tx*TILE+8, y: ty*TILE-14 };
+      toast('🏕️ Punto de control establecido', 1800);
+    }
+    this.updateStationNear();
+  }
+
+  // ---------- ESTACIONES ----------
+  updateStationNear(){
+    const p = this.player;
+    let station = null;
+    const r = 3;
+    const ptx = Math.floor(p.x/TILE), pty = Math.floor(p.y/TILE);
+    for (let dy=-r; dy<=r; dy++) for (let dx=-r; dx<=r; dx++){
+      const st = TILE_DEF[this.world.get(ptx+dx, pty+dy)]?.station;
+      if (st) station = st;
+    }
+    this.crafting.setStation(station);
+    if (station && station!==this._lastStation){
+      this._lastStation = station;
+      const names = { craft:'Mesa de trabajo', smelt:'Horno', forge:'Yunque' };
+      toast(`🛠️ ${names[station]} disponible (C)`, 1800);
+    } else if (!station) this._lastStation = null;
+  }
+
+  // ---------- COMBATE ----------
+  attack(){
+    const p = this.player;
+    if (p.attackCd > 0) return;
+    const it = this.selectedItem();
+    const info = it ? itemInfo(it.key) : null;
+    const isWeapon = info && info.cat==='tool' && info.kb;
+    const wrathMul = p.power.wrath ? 1.15 : 1;
+    if (info && info.ranged){
+      // arco: consume flechas
+      if (this.inv.count('mat:arrow') <= 0){
+        if (!this._arrowWarnT || this.time - this._arrowWarnT > 2){ this._arrowWarnT = this.time; toast('⚠ Sin flechas'); this.audio.play(SFX.error); }
+        return;
+      }
+      p.attackCd = 0.5;
+      this.inv.take('mat:arrow', 1);
+      this.updateHotbar();
+      this.audio.play(SFX.shot);
+      this.projectiles.push({ x:p.x, y:p.y-4, vx:p.face*320, vy:-40, t:0, dmg:Math.round((info.dmg + p.dmgBonus)*wrathMul) });
+      return;
+    }
+    p.attackCd = 0.35;
+    const baseDmg = isWeapon ? info.dmg : (info && info.cat==='tool' ? info.dmg : 4);
+    const dmg = Math.round((baseDmg + p.dmgBonus) * wrathMul);
+    const kb = isWeapon ? info.kb : 3;
+    const hx = p.x + p.face*14, hy = p.y;
+    let hitAny = false;
+    for (const e of this.enemies){
+      if (e.dead) continue;
+      if (Math.hypot(e.x-hx, e.y-hy) < 26){
+        e.hurt(dmg, kb, p.x, this);
+        hitAny = true;
+      }
+    }
+    if (hitAny) this.audio.play(SFX.hit);
+    this.swingT = 0.18;
+  }
+
+  mobileAttack(){
+    const p = this.player;
+    const near = this.enemies.some(e=>!e.dead && Math.hypot(e.x-p.x,e.y-p.y) < 42);
+    if (near) this.attack();
+  }
+
+  spawnEnemyShot(x, y, vx, vy, dmg, fromType){
+    this.enemyShots.push({ x, y, vx, vy, t:0, dmg, from:fromType });
+  }
+
+  // ---------- INTERACCIÓN (acariciar / recoger) ----------
+  interact(){
+    const p = this.player;
+    // 1) acariciar critter cercano
+    for (const c of this.critters){
+      if (!c.dead && Math.hypot(c.x-p.x, c.y-p.y) < 30){
+        c.pet(this);
+        return;
+      }
+    }
+    // 2) recoger drops cercanos
+    let took = false;
+    for (const dr of this.drops){
+      if (Math.hypot(dr.x-p.x, dr.y-p.y) < 34){
+        if (this.inv.add(dr.key, dr.n)){
+          dr.dead = true;
+          this.audio.play(SFX.coin);
+          this.updateHotbar();
+          toast(`+${dr.n} ${itemInfo(dr.key)?.name||''}`, 1200);
+          took = true;
+        }
+      }
+    }
+    if (took) this.drops = this.drops.filter(d=>!d.dead);
+  }
+
+  // comer desde la hotbar (F)
+  eatSelected(){
+    const it = this.selectedItem();
+    if (!it) return;
+    const info = itemInfo(it.key);
+    if (!info || info.cat!=='food'){ toast('Eso no se puede comer 🤢', 1400); return; }
+    if (this.player.eatCd > 0) return;
+    this.player.eatCd = 0.8;
+    this.inv.take(it.key, 1);
+    this.player.eat(info, this);
+    this.audio.play(SFX.eat);
+    this.floatTexts.add(this.player.x, this.player.y-18, `+${info.heal}♥`, '#8ad04a');
+    this.updateHotbar(); this.updateBars();
+  }
+
+  // ---------- MUERTE / RESPAWN ----------
+  onPlayerDeath(){
+    Save.setRecord(this.score, this.level);
+    $('go-score').textContent = fmt(this.score);
+    $('go-lvl').textContent = this.level;
+    this.state = 'dead';
+    this.saveGame(true); // guardar al morir (F2.7)
+    setTimeout(()=>{
+      if (this.state==='dead') $('gameover').classList.add('on');
+    }, 600);
+  }
+  respawn(){
+    const cp = this.world.checkpoint;
+    this.player.x = cp.x; this.player.y = cp.y;
+    this.player.vx = this.player.vy = 0;
+    this.player.hp = this.player.maxhp;
+    this.player.dead = false; this.player.inv = 1.2;
+    this.player.ironWillUsed = false;
+    this.player.poisonT = 0;
+    this.player.stam = this.player.maxstam;
+    if (this.options.get('hunger')) this.player.hunger = Math.max(this.player.hunger, 40);
+    this.state = 'play';
+    $('gameover').classList.remove('on');
+    this.updateHearts(); this.updateBars();
+    this.enemies = this.enemies.filter(e=>Math.hypot(e.x-cp.x,e.y-cp.y) > 220);
+    toast('Regresas al último punto de control', 2000);
+  }
+
+  // ---------- PANELES ----------
+  togglePause(){
+    const from = this.state;
+    if (from==='play' || from==='bag' || from==='craft'){
+      if (from==='bag') $('bag').classList.remove('on');
+      if (from==='craft') $('craft').classList.remove('on');
+      this.state='pause';
+      $('p-lvl').textContent = this.level;
+      $('p-zone').textContent = `${BIOMES[this.biome].zone} · ${BIOMES[this.biome].name}`;
+      $('p-seed').textContent = this.seed;
+      $('pause').classList.add('on');
+      this.saveGame(); // guardar al pausar
+    } else if (from==='pause'){
+      this.state='play';
+      $('pause').classList.remove('on');
+    }
+  }
+
+  // ----- Mochila -----
+  toggleBag(){
+    if (this.state==='play'){
+      this.state='bag';
+      this.bagSel = null;   // slot seleccionado para mover
+      this.renderBag();
+      $('bag').classList.add('on');
+      this.sfx('ui');
+    } else if (this.state==='bag'){
+      this.state='play';
+      $('bag').classList.remove('on');
+      this.updateHotbar();
+      this.sfx('ui');
+    }
+  }
+  renderBag(){
+    const grid = $('bag-grid'), hbRow = $('bag-hotbar-row');
+    grid.innerHTML=''; hbRow.innerHTML='';
+    // mochila (slots 9..35)
+    for (let i=this.inv.hotbarN; i<this.inv.slots; i++) grid.appendChild(this._bagSlot(i, false));
+    // hotbar (0..8)
+    for (let i=0; i<this.inv.hotbarN; i++) hbRow.appendChild(this._bagSlot(i, true));
+    // equipo
+    const armor = this.inv.equippedArmorInfo(), amulet = this.inv.equippedAmuletInfo();
+    const ea = $('eq-armor'), em = $('eq-amulet');
+    ea.innerHTML = armor ? armor.icon : ''; ea.classList.toggle('filled', !!armor);
+    em.innerHTML = amulet ? amulet.icon : ''; em.classList.toggle('filled', !!amulet);
+    // puntos de habilidad
+    const hint = $('bag-equip-hint');
+    hint.innerHTML = this.availSkillPts > 0
+      ? `<b style="color:#e8b23a;">${this.availSkillPts} punto(s) de habilidad:</b> `
+        + `<a href="#" data-skill="fuerza" style="color:#ff9a8a;">+Fuerza</a> · `
+        + `<a href="#" data-skill="vitalidad" style="color:#8ad04a;">+Vitalidad</a> · `
+        + `<a href="#" data-skill="agilidad" style="color:#7ac0ff;">+Agilidad</a>`
+      : `Fuerza ${this.skillPts.fuerza} · Vitalidad ${this.skillPts.vitalidad} · Agilidad ${this.skillPts.agilidad}`;
+    hint.querySelectorAll('[data-skill]').forEach(a=>{
+      a.addEventListener('click', e=>{ e.preventDefault(); if (this.spendSkillPoint(a.dataset.skill)) this.renderBag(); });
+    });
+  }
+  _bagSlot(i, isHotbar){
+    const it = this.inv.items[i];
+    const el = document.createElement('div');
+    el.className='bag-slot';
+    if (this.bagSel === i) el.classList.add('sel-src');
+    if (it){
+      const info = itemInfo(it.key);
+      el.innerHTML = `${info?.icon||'?'}${it.n>1?`<span class="qty">${it.n}</span>`:''}`;
+      if (info?.rarity) el.style.borderColor = RARITY_COLORS[info.rarity];
+    }
+    el.addEventListener('pointerdown', e=>{
+      e.stopPropagation();
+      this.bagTap(i);
+    });
+    return el;
+  }
+  bagTap(i){
+    // tap en slot origen → tap destino = mover; tap en item equipable = equipar con doble tap
+    if (this.bagSel === null){
+      if (this.inv.items[i]){
+        this.bagSel = i;
+        this._bagTip(i);
+      } else this._bagTip(null);
+    } else {
+      if (this.bagSel === i){
+        // doble tap: usar/equipar según tipo
+        this._bagUse(i);
+        this.bagSel = null;
+      } else {
+        this.inv.move(this.bagSel, i);
+        this.bagSel = null;
+        this.sfx('ui');
+      }
+    }
+    this.renderBag();
+    this.updateHotbar();
+  }
+  _bagUse(i){
+    const it = this.inv.items[i];
+    if (!it) return;
+    const info = itemInfo(it.key);
+    if (!info) return;
+    if (info.cat==='food'){
+      this.inv.take(it.key, 1);
+      this.player.eat(info, this);
+      this.sfx('eat');
+      this.floatTexts.add(this.player.x, this.player.y-18, `+${info.heal}♥`, '#8ad04a');
+      this.updateBars();
+    } else if (info.cat==='armor' || (info.cat==='power' && info.maxhp)){
+      const kind = this.inv.equip(i);
+      if (kind){
+        this.applyLevelStats();
+        this.updateHearts();
+        this.sfx('craft');
+        toast(`Equipado: ${info.name}`, 1500);
+      }
+    } else {
+      // mover a hotbar si está en mochila (acceso rápido)
+      if (i >= this.inv.hotbarN){
+        for (let h=0; h<this.inv.hotbarN; h++){
+          if (!this.inv.items[h]){ this.inv.move(i, h); this.sfx('ui'); break; }
+        }
+      } else this.selectSlot(i);
+    }
+  }
+  _bagTip(i){
+    const tip = $('bag-tip');
+    if (i===null || !this.inv.items[i]){ tip.textContent = 'Selecciona un objeto para ver sus detalles.'; return; }
+    const it = this.inv.items[i];
+    const info = itemInfo(it.key);
+    if (!info){ tip.textContent='???'; return; }
+    const rar = info.rarity ? `<span class="rar" style="color:${RARITY_COLORS[info.rarity]};">[${info.rarity}]</span>` : '';
+    let stats = '';
+    if (info.dmg) stats += ` · Daño ${info.dmg}`;
+    if (info.kb) stats += ` · Empuje ${info.kb}`;
+    if (info.def) stats += ` · Defensa ${info.def}`;
+    if (info.heal) stats += ` · Cura ${info.heal}♥`;
+    if (info.maxhp) stats += ` · +${info.maxhp} vida máx.`;
+    if (info.speed) stats += ` · Vel. minado ×${info.speed}`;
+    tip.innerHTML = `<b>${info.icon} ${info.name}</b> ${rar} ×${it.n}${stats}<br><span style="color:#9a8a68;">${info.desc||''}</span>`;
+  }
+
+  // ----- Crafteo -----
+  toggleCraft(){
+    if (this.state==='play' || this.state==='craft'){
+      if (this.state==='play'){
+        this.state='craft';
+        this.renderCraftPanel();
+        $('craft').classList.add('on');
+        this.sfx('ui');
+      } else {
+        this.state='play';
+        $('craft').classList.remove('on');
+        this.sfx('ui');
+      }
+    }
+  }
+  renderCraftPanel(){
+    const list = $('craft-list');
+    const stationNames = { craft:'🛠️ Mesa de trabajo', smelt:'🔥 Horno', forge:'⚒️ Yunque' };
+    $('craft-station').innerHTML = `Estación: <b>${this.crafting.station ? stationNames[this.crafting.station] : '✋ A mano'}</b> · Nivel <b>${this.level}</b> — recetas grises necesitan estación o nivel.`;
+    list.innerHTML = '';
+    const avail = this.crafting.available();
+    for (const r of avail){
+      const stationBlocked = !r.stationOk;
+      const levelBlocked = !r.levelOk;
+      const ing = Object.entries(r.need).map(([k,n])=>{
+        const have = this.inv.count(k);
+        const info = itemInfo(k);
+        return `${info?.icon||''} <span class="${have>=n?'have':'miss'}">${info?.name||k} ${have}/${n}</span>`;
+      }).join(' + ');
+      const outInfo = itemInfo(r.out);
+      const row = document.createElement('div');
+      row.className='recipe';
+      row.style.opacity = (stationBlocked||levelBlocked) ? .55 : 1;
+      row.innerHTML = `
+        <span class="out">${outInfo?.icon||'❔'}</span>
+        <span class="name">${outInfo?.name||r.out}${r.n>1?` ×${r.n}`:''}</span>
+        <span class="ing">${ing}${stationBlocked?` <span class="miss">· ${stationNames[r.station]}</span>`:''}${levelBlocked?` <span class="miss">· Nv ${r.lvl}</span>`:''}</span>
+        <button ${(!r.ok||stationBlocked||levelBlocked)?'disabled':''} data-idx="${r.idx}">Crear</button>`;
+      const btn = row.querySelector('button');
+      btn.addEventListener('click', ()=>{
+        const made = this.crafting.craft(r.idx);
+        if (made){
+          this.sfx('craft');
+          this.gainXP(2); // XP por craftear
+          toast(`✔ ${outInfo?.name} creado`, 1200);
+          this.updateHotbar();
+          this.renderCraftPanel();
+        }
+      });
+      // long-press / shift-click: craftear todo
+      let lpT = null;
+      btn.addEventListener('pointerdown', e=>{
+        if (btn.disabled) return;
+        if (e.shiftKey){ const m = this.crafting.craftAll(r.idx); if (m>0){ toast(`✔ ${m}× ${outInfo?.name}`, 1400); this.gainXP(2*m); this.updateHotbar(); this.renderCraftPanel(); } return; }
+        lpT = setTimeout(()=>{
+          const m = this.crafting.craftAll(r.idx);
+          if (m>0){ this.sfx('craft'); toast(`✔ ${m}× ${outInfo?.name}`, 1400); this.gainXP(2*m); this.updateHotbar(); this.renderCraftPanel(); }
+        }, 550);
+      });
+      btn.addEventListener('pointerup', ()=> clearTimeout(lpT));
+      btn.addEventListener('pointerleave', ()=> clearTimeout(lpT));
+      list.appendChild(row);
+    }
+  }
+
+  // ----- Opciones -----
+  toggleOptions(){
+    if (this.state==='options'){
+      const back = this._optReturnTo || 'menu';
+      this.state = back;
+      $('options').classList.remove('on');
+      if (back==='pause') $('pause').classList.add('on');
+      if (back==='menu'){ $('menu').classList.add('on'); this.refreshContinueBtn(); }
+    } else if (this.state==='menu' || this.state==='pause' || this.state==='play'){
+      this._optReturnTo = this.state;
+      this.renderOptions();
+      $('options').classList.add('on');
+      if (this.state==='pause') $('pause').classList.remove('on');
+      if (this.state==='menu') $('menu').classList.remove('on');
+      this.state = 'options';
+    }
+  }
+  renderOptions(){
+    const o = this.options;
+    $('opt-music').value = o.get('musicVol')*100;
+    $('opt-sfx').value = o.get('sfxVol')*100;
+    $('opt-joysens').value = o.get('joySens')*100;
+    $('opt-btnscale').value = String(o.get('btnScale'));
+    $('opt-hunger').classList.toggle('on', o.get('hunger'));
+    $('opt-fps').classList.toggle('on', o.get('showFps'));
+  }
+  bindOptions(){
+    const o = this.options;
+    $('opt-music').addEventListener('input', e=> o.set('musicVol', e.target.value/100));
+    $('opt-sfx').addEventListener('input', e=> o.set('sfxVol', e.target.value/100));
+    $('opt-joysens').addEventListener('input', e=> o.set('joySens', e.target.value/100));
+    $('opt-btnscale').addEventListener('change', e=>{ o.set('btnScale', parseFloat(e.target.value)); this.applyBtnScale(); });
+    $('opt-hunger').addEventListener('click', ()=>{
+      o.set('hunger', !o.get('hunger'));
+      $('opt-hunger').classList.toggle('on', o.get('hunger'));
+      $('hunger-bar').style.display = o.get('hunger') ? 'block' : 'none';
+    });
+    $('opt-fps').addEventListener('click', ()=>{
+      o.set('showFps', !o.get('showFps'));
+      $('opt-fps').classList.toggle('on', o.get('showFps'));
+      $('hud-fps').style.display = o.get('showFps') ? 'block' : 'none';
+    });
+    $('btn-opt-close').addEventListener('click', ()=> this.toggleOptions());
+  }
+
+  // ----- Ranuras de guardado -----
+  openSlots(){
+    this.state = 'slots';
+    $('menu').classList.remove('on');
+    this.renderSlots();
+    $('slots').classList.add('on');
+  }
+  renderSlots(){
+    const list = $('slots-list');
+    list.innerHTML = '';
+    for (let s=1; s<=3; s++){
+      const pv = Save.preview(s);
+      const row = document.createElement('div');
+      row.className = 'save-slot';
+      row.innerHTML = `
+        <div class="num">${s}</div>
+        <div class="info">${pv
+          ? `<b>Nv ${pv.level}</b> · ${pv.biome}<small>Semilla: ${pv.seed} · ${fmtTime(pv.playedTime)} jugadas${pv.saveVersion===1?' · (guardada en F1, migrada)':''}</small>`
+          : '<b>Ranura vacía</b><small>Empieza una nueva aventura aquí</small>'}</div>
+        ${pv ? `<button class="del" data-del="${s}">Borrar</button>` : ''}`;
+      row.addEventListener('click', e=>{
+        if (e.target.dataset?.del){ e.stopPropagation(); Save.clear(+e.target.dataset.del); this.renderSlots(); this.refreshContinueBtn(); return; }
+        if (pv){ this.loadGame(s); $('slots').classList.remove('on'); }
+        else { const seedVal = $('seed-input').value.trim(); this.newGame(seedVal, s); $('slots').classList.remove('on'); }
+      });
+      list.appendChild(row);
+    }
+  }
+  refreshContinueBtn(){
+    const s = Save.anySlot();
+    $('btn-continue').disabled = !s;
+    if (s) $('btn-continue').textContent = `▶ Continuar partida (ranura ${s})`;
+  }
+
+  toggleMobileUI(){
+    const el = $('touch-ui');
+    el.classList.toggle('on');
+  }
+  toast(msg, ms){ toast(msg, ms); }   // las entidades llaman game.toast()
+  sfx(name){ this.audio.play(SFX[name]); }
+
+  // ---------- UI EVENTS ----------
+  bindUI(){
+    $('btn-new').addEventListener('click', ()=>{
+      const seedVal = $('seed-input').value.trim();
+      // ranura: la primera libre, o la 1
+      let slot = 1;
+      for (let s=1;s<=3;s++) if (!Save.has(s)){ slot=s; break; }
+      this.newGame(seedVal, slot);
+    });
+    $('btn-continue').addEventListener('click', ()=>{
+      const s = Save.anySlot();
+      if (s && this.loadGame(s)) {} else toast('No hay partida guardada', 1800);
+    });
+    $('btn-slots').addEventListener('click', ()=> this.openSlots());
+    $('btn-slots-close').addEventListener('click', ()=>{
+      $('slots').classList.remove('on');
+      this.state='menu';
+      $('menu').classList.add('on');
+      this.refreshContinueBtn();
+      this.updateRecordLabel();
+    });
+    $('btn-slots-export').addEventListener('click', ()=>{
+      const json = Save.exportSlot(1);
+      if (!json){ toast('Ranura 1 vacía', 1600); return; }
+      // descargar como archivo
+      const blob = new Blob([json], {type:'application/json'});
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'rotten-empire-partida.json';
+      a.click();
+      toast('📥 Partida exportada (ranura 1)', 2000);
+    });
+    $('btn-slots-import').addEventListener('click', ()=>{
+      const inp = document.createElement('input');
+      inp.type='file'; inp.accept='.json,application/json';
+      inp.addEventListener('change', ()=>{
+        const f = inp.files[0];
+        if (!f) return;
+        const rd = new FileReader();
+        rd.onload = ()=>{
+          if (Save.importSlot(1, rd.result)){
+            toast('✔ Partida importada a ranura 1', 2000);
+            this.renderSlots(); this.refreshContinueBtn();
+          } else toast('⚠ Archivo de partida no válido', 2200);
+        };
+        rd.readAsText(f);
+      });
+      inp.click();
+    });
+    $('btn-options').addEventListener('click', ()=> this.toggleOptions());
+    $('btn-poptions').addEventListener('click', ()=> this.toggleOptions());
+    $('btn-resume').addEventListener('click', ()=> this.togglePause());
+    $('btn-save').addEventListener('click', ()=> this.saveGame());
+    $('btn-tomenu').addEventListener('click', ()=>{
+      this.saveGame();
+      this.state='menu';
+      $('pause').classList.remove('on'); $('hud').classList.remove('on');
+      $('menu').classList.add('on');
+      this.refreshContinueBtn();
+      this.updateRecordLabel();
+    });
+    $('btn-respawn').addEventListener('click', ()=> this.respawn());
+    $('btn-gomenu').addEventListener('click', ()=>{
+      $('gameover').classList.remove('on'); $('hud').classList.remove('on');
+      $('menu').classList.add('on');
+      this.state='menu';
+      this.refreshContinueBtn();
+      this.updateRecordLabel();
+    });
+    $('btn-pause').addEventListener('pointerdown', e=>{ e.stopPropagation(); this.togglePause(); });
+    $('btn-craft-close').addEventListener('click', ()=> this.toggleCraft());
+    $('btn-bag-close').addEventListener('click', ()=> this.toggleBag());
+    $('btn-bag-eat').addEventListener('click', ()=>{
+      if (this.bagSel!==null){ this._bagUse(this.bagSel); this.bagSel=null; this.renderBag(); this.updateHotbar(); }
+      else this.eatSelected();
+    });
+    $('btn-bag-equip').addEventListener('click', ()=>{
+      if (this.bagSel!==null){
+        const kind = this.inv.equip(this.bagSel);
+        if (kind){
+          this.applyLevelStats(); this.updateHearts(); this.sfx('craft');
+          toast(`Equipado (${kind==='armor'?'armadura':'amuleto'})`, 1500);
+        } else this.sfx('error');
+        this.bagSel=null; this.renderBag(); this.updateHotbar();
+      }
+    });
+    this.bindOptions();
+  }
+  updateRecordLabel(){
+    const r = Save.record();
+    $('menu-record').textContent = r.score > 0 ? `${fmt(r.score)} pts · Nv ${r.level}` : '—';
+  }
+
+  // ---------- BUCLE ----------
+  update(dt){
+    this.time += dt;
+    // estados sin partida en curso (menú, ranuras) → fondo animado
+    if (this.state==='menu' || this.state==='slots'){
+      this.drawMenuBG(dt);
+      return;
+    }
+    // paneles superpuestos durante partida (pausa, mochila, crafteo, opciones): congelar mundo
+    if (this.state!=='play'){
+      if (this.state==='options' && this._optReturnTo==='menu') this.drawMenuBG(dt);
+      return;
+    }
+    this.playedTime += dt;
+    this._fpsAcc = (this._fpsAcc||0)+1;
+    this._fpsT = (this._fpsT||0)+dt;
+    if (this._fpsT >= 1){
+      if (this.options.get('showFps')) $('hud-fps').textContent = `${Math.round(this._fpsAcc/this._fpsT)} fps`;
+      this._fpsAcc=0; this._fpsT=0;
+    }
+
+    const p = this.player;
+    const input = this.input.poll();
+    p.update(dt, input, this.world, this);
+
+    // acciones
+    const btnAttackHeld = this.input.btns.attack || this.input.mouseDown;
+    if (btnAttackHeld){
+      const near = this.enemies.some(e=>!e.dead && Math.hypot(e.x-p.x,e.y-p.y) < 42 && Math.abs(e.y-p.y)<26);
+      if (near) this.attack();
+      else this.mine(dt);
+    }
+    if (this.input.rightDown) this.place();
+    if (this.input.keys['KeyE']) this.interact();
+
+    // monedas
+    for (const c of this.coinsList){
+      c.t += dt; c.vy += 500*dt;
+      c.x += c.vx*dt; c.y += c.vy*dt;
+      if (this.world.solid(Math.floor(c.x/TILE), Math.floor((c.y+4)/TILE))){ c.y = Math.floor((c.y+4)/TILE)*TILE - 4; c.vy = 0; c.vx*=.9; }
+      if (Math.hypot(c.x-p.x, c.y-p.y) < 18){
+        c.dead = true; p.coins++; this.score += 5;
+        this.audio.play(SFX.coin);
+        this.updateBars();
+      }
+    }
+    this.coinsList = this.coinsList.filter(c=>!c.dead && c.t < 20);
+
+    // drops
+    for (const dr of this.drops){
+      dr.t += dt; dr.vy += 500*dt;
+      dr.x += dr.vx*dt; dr.y += dr.vy*dt;
+      if (this.world.solid(Math.floor(dr.x/TILE), Math.floor((dr.y+4)/TILE))){ dr.y = Math.floor((dr.y+4)/TILE)*TILE - 4; dr.vy=0; dr.vx*=.9; }
+      const dd = Math.hypot(dr.x-p.x, dr.y-p.y);
+      if (dd < 40){ dr.x += (p.x-dr.x)*8*dt; dr.y += (p.y-dr.y)*8*dt; }
+      if (dd < 12){
+        if (this.inv.add(dr.key, dr.n)){
+          dr.dead=true; this.updateHotbar();
+          this.audio.play(SFX.coin);
+        }
+      }
+    }
+    this.drops = this.drops.filter(d=>!d.dead && d.t < 30);
+
+    // flechas del jugador
+    for (const pr of this.projectiles){
+      pr.t += dt; pr.x += pr.vx*dt; pr.y += pr.vy*dt; pr.vy += 300*dt;
+      if (this.world.solid(Math.floor(pr.x/TILE), Math.floor(pr.y/TILE))) pr.dead=true;
+      for (const e of this.enemies){
+        if (!e.dead && Math.hypot(e.x-pr.x, e.y-pr.y) < 14){ e.hurt(pr.dmg, 4, pr.x - Math.sign(pr.vx)*10, this); pr.dead=true; }
+      }
+    }
+    this.projectiles = this.projectiles.filter(pr=>!pr.dead && pr.t<3);
+
+    // proyectiles enemigos
+    for (const sh of this.enemyShots){
+      sh.t += dt; sh.x += sh.vx*dt; sh.y += sh.vy*dt; sh.vy += 240*dt;
+      if (this.world.solid(Math.floor(sh.x/TILE), Math.floor(sh.y/TILE))) sh.dead=true;
+      if (!p.dead && Math.abs(p.x-sh.x) < 8 && Math.abs(p.y-sh.y) < 12){
+        p.damage(sh.dmg, this, sh.x, sh.y);
+        sh.dead=true;
+      }
+    }
+    this.enemyShots = this.enemyShots.filter(sh=>!sh.dead && sh.t<4);
+
+    // enemigos / critters
+    for (const e of this.enemies) if (!e.dead) e.update(dt, this.world, this);
+    this.enemies = this.enemies.filter(e=>!e.dead);
+    for (const c of this.critters) c.update(dt, this.world, this);
+    this.critters = this.critters.filter(c=>!c.dead);
+
+    this.particles.update(dt);
+    this.floatTexts.update(dt);
+    this.populateAround(p.x);
+
+    // bioma actual (por centro de cámara) + transición
+    const camTx = Math.floor((this.cam.x + this.renderer.w/2)/TILE);
+    const camTy = Math.floor((this.cam.y + this.renderer.h/2)/TILE);
+    const newBiome = this.world.biomeAt(camTx, camTy);
+    if (newBiome !== this.biome){
+      this.biome = newBiome;
+      this.zoneName = BIOMES[newBiome].name;
+      this.updateBiomeChip();
+      this.saveGame(true); // guardar al cambiar de zona
+    }
+
+    // cámara
+    const lookX = p.face * 26;
+    const targX = p.x + lookX - this.renderer.w/2;
+    const targY = p.y - this.renderer.h/2 - 20;
+    this.cam.x += (targX - this.cam.x) * Math.min(1, 6*dt);
+    this.cam.y += (targY - this.cam.y) * Math.min(1, 6*dt);
+    this.cam.x = clamp(this.cam.x, 0, this.world.w*TILE - this.renderer.w);
+    this.cam.y = clamp(this.cam.y, -60, this.world.h*TILE - this.renderer.h);
+
+    this.updateStationNear();
+    this.updateBars();
+
+    // checkpoint por avance en superficie
+    const ptx = Math.floor(p.x/TILE), pty = Math.floor(p.y/TILE);
+    if (p.onGround && this.world.get(ptx, pty-1)===T.AIR && !this.world.isUnderground(ptx,pty)){
+      if (Math.abs(p.x - this.world.checkpoint.x) > 480){
+        this.world.checkpoint = { x:p.x, y:p.y - 8 };
+        toast('⚑ Punto de control', 1400);
+      }
+    }
+
+    // autosave cada 30 s
+    this.autosaveT += dt;
+    if (this.autosaveT > 30){ this.autosaveT = 0; this.saveGame(true); }
+
+    // música por bioma
+    const playerBiome = this.world.biomeAt(Math.floor(p.x/TILE), Math.floor(p.y/TILE));
+    this.audio.music(dt, this.world.isUnderground(p.x/TILE, p.y/TILE) ? 'caverna' : playerBiome);
+    this.draw();
+  }
+
+  draw(){
+    const ctx = this.renderer.ctx, cam = this.cam;
+    this.renderer.drawBackground(ctx, cam, this.biome);
+    this.renderer.drawTiles(ctx, this.world, cam, this);
+    // drops
+    for (const dr of this.drops){
+      const info = itemInfo(dr.key);
+      const bob = Math.sin(this.time*4+dr.x)*2;
+      ctx.font='13px serif'; ctx.textAlign='center';
+      ctx.fillText(info?.icon||'?', dr.x-cam.x, dr.y-cam.y+bob);
+    }
+    // monedas
+    for (const c of this.coinsList){
+      ctx.fillStyle='#ffd76a'; ctx.strokeStyle='#a8720c'; ctx.lineWidth=1.5;
+      ctx.beginPath(); ctx.arc(c.x-cam.x, c.y-cam.y, 4, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+    }
+    // flechas jugador
+    for (const pr of this.projectiles){
+      ctx.strokeStyle='#d8c8a0'; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.moveTo(pr.x-cam.x, pr.y-cam.y);
+      ctx.lineTo(pr.x-cam.x - Math.sign(pr.vx)*8, pr.y-cam.y - pr.vy*0.02); ctx.stroke();
+    }
+    // piedras de bandido
+    for (const sh of this.enemyShots){
+      ctx.fillStyle='#9a8a78';
+      ctx.beginPath(); ctx.arc(sh.x-cam.x, sh.y-cam.y, 3.5, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle='rgba(0,0,0,.2)';
+      ctx.beginPath(); ctx.arc(sh.x-cam.x+1, sh.y-cam.y+1, 1.5, 0, Math.PI*2); ctx.fill();
+    }
+    for (const c of this.critters) c.draw(ctx, cam);
+    for (const e of this.enemies) e.draw(ctx, cam, this);
+    this.player.draw(ctx, cam, this);
+    this.particles.draw(ctx, cam);
+    this.floatTexts.draw(ctx, cam);
+
+    this.renderer.drawLighting(ctx, this.world, cam, this);
+    this.renderer.drawPlayerGlow(ctx, cam, this.player, this.world);
+    this.drawJoystick(ctx);
+  }
+
+  drawJoystick(ctx){
+    const j = this.input.joy;
+    const joy = $('joy-indicator'), knob = $('joy-knob');
+    if (!joy || !knob) return;
+    if (j.active){
+      joy.style.display='block'; knob.style.display='block';
+      joy.style.left = (j.baseX-46)+'px'; joy.style.top = (j.baseY-46)+'px';
+      knob.style.left = (j.x-20)+'px'; knob.style.top = (j.y-20)+'px';
+    } else { joy.style.display='none'; knob.style.display='none'; }
+  }
+
+  drawMenuBG(dt){
+    const ctx = this.renderer.ctx;
+    const g = ctx.createLinearGradient(0,0,0,this.renderer.h);
+    g.addColorStop(0,'#2b2015'); g.addColorStop(1,'#120d09');
+    ctx.fillStyle=g; ctx.fillRect(0,0,this.renderer.w,this.renderer.h);
+    this.time += dt;
+    ctx.fillStyle='rgba(232,178,58,.5)';
+    for (let i=0;i<20;i++){
+      const x = (Math.sin(i*3.1+this.time*.4)*.5+.5) * this.renderer.w;
+      const y = (Math.sin(i*7.7+this.time*.6)*.5+.5) * this.renderer.h;
+      const tw = (Math.sin(this.time*3+i)*.5+.5);
+      ctx.globalAlpha = .2+tw*.5;
+      ctx.beginPath(); ctx.arc(x, y, 1.5+tw, 0, Math.PI*2); ctx.fill();
+    }
+    ctx.globalAlpha=1;
+  }
+}
+
+// ---------- ARRANQUE ----------
+const game = new Game();
+window.__game = game;   // depuración
+game.refreshContinueBtn();
+$('menu').classList.add('on');
+
+let last = performance.now();
+function loop(now){
+  const dt = Math.min((now - last)/1000, 0.05);
+  last = now;
+  game.update(dt);
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

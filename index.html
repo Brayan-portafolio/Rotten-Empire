@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1a1410">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Rotten Empire — Fase 2</title>
+<style>
+/* ============ ROTTEN EMPIRE — Fase 1 ============ */
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none; }
+html,body{ width:100%; height:100%; overflow:hidden; background:#0d0a08; touch-action:none;
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; color:#e8dcc8; }
+canvas#game{ display:block; width:100%; height:100%; image-rendering: pixelated; image-rendering: crisp-edges; }
+
+/* ---------- Pantalla de rotación (móvil vertical) ---------- */
+#rotate-overlay{ position:fixed; inset:0; background:#120d09; z-index:100; display:none;
+  flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:24px; }
+#rotate-overlay .phone{ width:64px; height:100px; margin-bottom:28px; animation:tilt 1.6s ease-in-out infinite; }
+@keyframes tilt{ 0%,20%{transform:rotate(0)} 55%,100%{transform:rotate(-90deg)} }
+#rotate-overlay h2{ font-size:clamp(1.1rem,5vw,1.6rem); color:#e8b23a; margin-bottom:12px; letter-spacing:2px; }
+#rotate-overlay p{ font-size:clamp(.85rem,3.5vw,1rem); color:#a89878; max-width:420px; line-height:1.5; }
+
+/* ---------- Capas de menú / HUD (DOM sobre canvas) ---------- */
+.layer{ position:fixed; inset:0; display:none; }
+.layer.on{ display:block; }
+
+/* Menú principal */
+#menu{ background: radial-gradient(ellipse at 50% 30%, #2b2015 0%, #120d09 70%); z-index:40;
+  display:none; flex-direction:column; align-items:center; justify-content:center; gap:14px; }
+#menu.on{ display:flex; }
+#menu h1{ font-size:clamp(2rem,8vw,4.2rem); font-weight:900; letter-spacing:4px; color:#e8b23a;
+  text-shadow:0 3px 0 #7a5210, 0 6px 18px rgba(0,0,0,.6); text-align:center; }
+#menu h1 .sub{ display:block; font-size:clamp(.7rem,2.5vw,1rem); letter-spacing:6px; color:#8a7a5c; margin-top:6px; }
+#menu .btn{ min-width:min(300px,80vw); padding:14px 26px; font-size:1.05rem; font-weight:700; letter-spacing:1px;
+  color:#f4e8cc; background:linear-gradient(180deg,#4a3a22,#2e2314); border:2px solid #6b5a34; border-radius:10px;
+  cursor:pointer; transition:transform .08s, filter .12s; }
+#menu .btn:active{ transform:scale(.97); filter:brightness(1.25); }
+#menu .btn:disabled{ opacity:.45; cursor:default; }
+#menu .btn.primary{ background:linear-gradient(180deg,#8a5f14,#5c3f0c); border-color:#e8b23a; color:#ffe9b0; }
+#seed-row{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; justify-content:center; }
+#seed-input{ width:min(180px,50vw); padding:10px 12px; font-size:1rem; background:#1a140d; color:#ffe9b0;
+  border:2px solid #6b5a34; border-radius:8px; outline:none; text-align:center; }
+#seed-input:focus{ border-color:#e8b23a; }
+#menu .hint{ font-size:.8rem; color:#7a6c52; max-width:420px; text-align:center; line-height:1.5; margin-top:4px; }
+#menu .rec{ font-size:.85rem; color:#9a8a68; }
+#menu .rec b{ color:#e8b23a; }
+
+/* Pausa */
+#pause{ background:rgba(10,8,5,.85); z-index:50; backdrop-filter:blur(3px); }
+#pause .panel, #gameover .panel{ position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+  background:linear-gradient(180deg,#241b10,#15100a); border:2px solid #6b5a34; border-radius:14px;
+  padding:26px 34px; display:flex; flex-direction:column; gap:12px; align-items:center;
+  box-shadow:0 20px 60px rgba(0,0,0,.6); min-width:min(320px,86vw); max-width:92vw; }
+#pause h2, #gameover h2{ font-size:1.6rem; color:#e8b23a; letter-spacing:3px; margin-bottom:4px; }
+#pause .btn, #gameover .btn{ width:100%; padding:12px 18px; font-size:1rem; font-weight:700; color:#f4e8cc;
+  background:linear-gradient(180deg,#4a3a22,#2e2314); border:2px solid #6b5a34; border-radius:10px; cursor:pointer; }
+#pause .btn:active,#gameover .btn:active{ filter:brightness(1.3); }
+#pause .seed-info, #gameover .stats{ font-size:.85rem; color:#9a8a68; text-align:center; line-height:1.6; }
+#pause .seed-info b, #gameover .stats b{ color:#e8b23a; }
+
+/* Game Over */
+#gameover{ background:rgba(20,4,4,.88); z-index:55; backdrop-filter:blur(3px); }
+#gameover h2{ color:#e05a3a; }
+
+/* Crafteo */
+#craft{ background:rgba(8,6,4,.55); z-index:45; }
+.craft-panel{ position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+  background:linear-gradient(180deg,#241b10,#15100a); border:2px solid #6b5a34; border-radius:14px;
+  padding:18px 20px; min-width:min(540px,92vw); max-width:92vw; max-height:82vh; overflow-y:auto;
+  display:flex; flex-direction:column; gap:10px; box-shadow:0 20px 60px rgba(0,0,0,.6); }
+#craft h2{ font-size:1.3rem; color:#e8b23a; letter-spacing:2px; }
+#craft-station{ font-size:.8rem; color:#9a8a68; }
+#craft-station b{ color:#e8b23a; }
+#craft-list{ display:flex; flex-direction:column; }
+.recipe{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:7px 6px;
+  border-bottom:1px solid rgba(107,90,52,.35); }
+.recipe .out{ font-size:20px; }
+.recipe .name{ font-weight:700; font-size:.85rem; color:#f0e4c8; min-width:110px; }
+.recipe .ing{ font-size:.75rem; color:#9a8a68; flex:1; min-width:120px; }
+.recipe .ing .have{ color:#8ac96a; } .recipe .ing .miss{ color:#e05a3a; }
+.recipe .ing i{ color:#7ab0d8; font-style:normal; }
+.recipe button{ padding:7px 14px; font-size:.8rem; font-weight:700; color:#f4e8cc;
+  background:linear-gradient(180deg,#4a3a22,#2e2314); border:2px solid #6b5a34; border-radius:8px; cursor:pointer; }
+.recipe button:not(:disabled):active{ filter:brightness(1.3); }
+.recipe button:disabled{ opacity:.35; cursor:default; }
+#btn-craft-close{ width:100%; padding:10px; font-size:.9rem; font-weight:700; color:#f4e8cc;
+  background:linear-gradient(180deg,#4a3a22,#2e2314); border:2px solid #6b5a34; border-radius:10px; cursor:pointer; }
+
+/* ---------- Mochila / Inventario ---------- */
+#bag{ background:rgba(8,6,4,.55); z-index:46; }
+.bag-panel{ position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+  background:linear-gradient(180deg,#241b10,#15100a); border:2px solid #6b5a34; border-radius:14px;
+  padding:16px 18px; max-width:min(560px,94vw); max-height:86vh; overflow-y:auto;
+  display:flex; flex-direction:column; gap:10px; box-shadow:0 20px 60px rgba(0,0,0,.6); }
+.bag-panel h2{ font-size:1.2rem; color:#e8b23a; letter-spacing:2px; }
+#bag-equip{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding-bottom:8px;
+  border-bottom:1px solid rgba(107,90,52,.4); }
+#bag-equip .eq-slot{ width:48px; height:48px; background:rgba(15,11,7,.85); border:2px dashed #5a4a2c;
+  border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:22px; position:relative; }
+#bag-equip .eq-slot.filled{ border-style:solid; border-color:#e8b23a; }
+#bag-equip .eq-label{ font-size:.65rem; color:#9a8a68; text-align:center; margin-top:2px; }
+#bag-grid{ display:grid; grid-template-columns:repeat(9, 1fr); gap:5px; }
+@media (max-width:560px){ #bag-grid{ grid-template-columns:repeat(6, 1fr); } }
+#bag-hotbar-row{ display:grid; grid-template-columns:repeat(9, 1fr); gap:5px; padding-top:8px;
+  border-top:1px solid rgba(107,90,52,.4); }
+.bag-slot{ width:100%; aspect-ratio:1; max-width:52px; background:rgba(15,11,7,.85); border:2px solid #5a4a2c;
+  border-radius:8px; position:relative; display:flex; align-items:center; justify-content:center; cursor:pointer; font-size:20px; }
+.bag-slot:hover{ border-color:#8a7a4c; }
+.bag-slot.sel-src{ border-color:#7ac0ff; box-shadow:0 0 8px rgba(122,192,255,.4); }
+.bag-slot .qty{ position:absolute; right:2px; bottom:0; font-size:.65rem; font-weight:800; color:#fff; text-shadow:0 1px 2px #000; }
+#bag-tip{ min-height:38px; font-size:.78rem; color:#cbbf9a; line-height:1.45; padding:6px 8px;
+  background:rgba(15,11,7,.7); border-radius:8px; }
+#bag-tip b{ color:#ffe9b0; }
+#bag-tip .rar{ font-size:.7rem; }
+#bag-actions{ display:flex; gap:8px; flex-wrap:wrap; }
+#bag-actions button{ flex:1; padding:9px; font-size:.8rem; font-weight:700; color:#f4e8cc;
+  background:linear-gradient(180deg,#4a3a22,#2e2314); border:2px solid #6b5a34; border-radius:8px; cursor:pointer; }
+#bag-actions button:active{ filter:brightness(1.3); }
+
+/* ---------- Opciones ---------- */
+#options{ background:rgba(8,6,4,.6); z-index:58; }
+.opt-panel{ position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+  background:linear-gradient(180deg,#241b10,#15100a); border:2px solid #6b5a34; border-radius:14px;
+  padding:18px 22px; min-width:min(420px,92vw); display:flex; flex-direction:column; gap:14px;
+  box-shadow:0 20px 60px rgba(0,0,0,.6); max-height:86vh; overflow-y:auto; }
+.opt-panel h2{ font-size:1.2rem; color:#e8b23a; letter-spacing:2px; }
+.opt-row{ display:flex; align-items:center; justify-content:space-between; gap:12px;
+  font-size:.85rem; color:#e8dcc8; }
+.opt-row label{ flex:1; }
+.opt-row input[type=range]{ flex:1; max-width:180px; accent-color:#e8b23a; }
+.opt-row .tog{ width:52px; height:26px; border-radius:14px; background:#3a2c1c; border:2px solid #5a4a2c;
+  position:relative; cursor:pointer; }
+.opt-row .tog.on{ background:#5c3f0c; border-color:#e8b23a; }
+.opt-row .tog::after{ content:''; position:absolute; top:1px; left:2px; width:18px; height:18px;
+  border-radius:50%; background:#cbbf9a; transition:left .15s; }
+.opt-row .tog.on::after{ left:26px; background:#ffe9b0; }
+.opt-row select{ background:#1a140d; color:#e8dcc8; border:2px solid #5a4a2c; border-radius:6px; padding:4px 8px; }
+
+/* ---------- Ranuras de guardado ---------- */
+#slots{ background:rgba(8,6,4,.6); z-index:57; }
+.slot-panel{ position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+  background:linear-gradient(180deg,#241b10,#15100a); border:2px solid #6b5a34; border-radius:14px;
+  padding:18px 22px; min-width:min(480px,92vw); display:flex; flex-direction:column; gap:10px;
+  box-shadow:0 20px 60px rgba(0,0,0,.6); max-height:86vh; overflow-y:auto; }
+.slot-panel h2{ font-size:1.2rem; color:#e8b23a; letter-spacing:2px; margin-bottom:4px; }
+.save-slot{ display:flex; align-items:center; gap:10px; padding:10px 12px; text-align:left;
+  background:rgba(15,11,7,.7); border:2px solid #5a4a2c; border-radius:10px; cursor:pointer;
+  font-size:.85rem; color:#e8dcc8; }
+.save-slot:hover{ border-color:#e8b23a; }
+.save-slot .num{ width:34px; height:34px; border-radius:50%; background:#3a2c1c; border:2px solid #6b5a34;
+  display:flex; align-items:center; justify-content:center; font-weight:900; color:#e8b23a; flex-shrink:0; }
+.save-slot .info{ flex:1; line-height:1.4; }
+.save-slot .info b{ color:#ffe9b0; }
+.save-slot .info small{ color:#9a8a68; display:block; }
+.save-slot .del{ padding:6px 10px; font-size:.7rem; background:#4a2020; border:1px solid #7a3a3a;
+  border-radius:6px; color:#f0c8c8; cursor:pointer; }
+.save-slot .del:hover{ background:#6a2a2a; }
+.slot-actions{ display:flex; gap:8px; margin-top:6px; flex-wrap:wrap; }
+.slot-actions button{ flex:1; padding:9px; font-size:.78rem; font-weight:700; color:#f4e8cc;
+  background:linear-gradient(180deg,#4a3a22,#2e2314); border:2px solid #6b5a34; border-radius:8px; cursor:pointer; }
+.slot-actions button:active{ filter:brightness(1.3); }
+
+/* ---------- Subida de nivel ---------- */
+#levelup{ background:rgba(8,6,4,.45); z-index:44; pointer-events:none; }
+#levelup .lu-box{ position:absolute; left:50%; top:18%; transform:translateX(-50%);
+  background:linear-gradient(180deg,#2e2410,#1a1408); border:2px solid #e8b23a; border-radius:14px;
+  padding:14px 30px; text-align:center; box-shadow:0 0 40px rgba(232,178,58,.35);
+  animation:luPop .4s ease-out; }
+@keyframes luPop{ from{ transform:translateX(-50%) scale(.6); opacity:0 } to{ transform:translateX(-50%) scale(1); opacity:1 } }
+#levelup .lu-lvl{ font-size:1.6rem; font-weight:900; color:#e8b23a; letter-spacing:2px; }
+#levelup .lu-abil{ font-size:.85rem; color:#ffe9b0; margin-top:4px; }
+#levelup .lu-skill{ font-size:.75rem; color:#9a8a68; margin-top:2px; }
+
+/* ---------- HUD: stamina y hambre ---------- */
+#stam-bar{ position:absolute; top:calc(34px + env(safe-area-inset-top)); left:calc(12px + env(safe-area-inset-left));
+  width:min(150px,34vw); height:5px; background:rgba(15,11,7,.75); border:1px solid rgba(107,90,52,.8);
+  border-radius:4px; overflow:hidden; }
+#stam-fill{ height:100%; width:100%; background:linear-gradient(90deg,#8ad04a,#c8e86a); }
+#hunger-bar{ position:absolute; top:calc(52px + env(safe-area-inset-top)); left:calc(12px + env(safe-area-inset-left));
+  width:min(150px,34vw); height:5px; background:rgba(15,11,7,.75); border:1px solid rgba(107,90,52,.8);
+  border-radius:4px; overflow:hidden; }
+#hunger-fill{ height:100%; width:100%; background:linear-gradient(90deg,#d8863a,#e8b23a); }
+#hud-biome{ position:absolute; left:50%; top:calc(10px + env(safe-area-inset-top)); transform:translateX(-50%);
+  font-size:.78rem; font-weight:700; color:#e8dcc8; background:rgba(15,11,7,.6); padding:4px 14px;
+  border-radius:12px; border:1px solid rgba(107,90,52,.6); opacity:0; transition:opacity .5s; pointer-events:none; }
+#hud-biome.show{ opacity:1; }
+#hud-fps{ position:absolute; bottom:calc(60px + env(safe-area-inset-bottom)); right:8px; font-size:.65rem;
+  color:rgba(200,190,160,.7); display:none; }
+
+/* Toast (mensajes flotantes) */
+#toasts{ position:fixed; left:50%; bottom:calc(78px + env(safe-area-inset-bottom)); transform:translateX(-50%);
+  z-index:60; display:flex; flex-direction:column; gap:6px; align-items:center; pointer-events:none;
+  width:max-content; max-width:88vw; }
+.toast{ background:rgba(20,15,8,.92); border:1px solid #6b5a34; color:#f0e4c8; padding:8px 18px;
+  border-radius:20px; font-size:.85rem; animation:toastIn .25s ease-out; white-space:nowrap; max-width:88vw;
+  overflow:hidden; text-overflow:ellipsis; }
+@keyframes toastIn{ from{opacity:0; transform:translateY(10px)} to{opacity:1; transform:none} }
+
+/* ============ HUD ============ */
+#hud{ position:fixed; inset:0; pointer-events:none; z-index:30; display:none; }
+#hud.on{ display:block; }
+/* Vida + nivel + monedas */
+#hud-top{ position:absolute; top:calc(8px + env(safe-area-inset-top)); left:calc(10px + env(safe-area-inset-left)); right:calc(10px + env(safe-area-inset-right));
+  display:flex; align-items:flex-start; gap:10px; flex-wrap:wrap; }
+.stat-chip{ background:rgba(15,11,7,.75); border:2px solid rgba(107,90,52,.8); border-radius:10px;
+  padding:6px 10px; display:flex; align-items:center; gap:8px; }
+#hearts{ display:flex; gap:3px; }
+.heart{ width:18px; height:18px; position:relative; }
+.heart svg{ width:100%; height:100%; display:block; }
+#lvl-chip{ font-weight:800; font-size:.9rem; color:#ffe9b0; }
+#lvl-chip small{ font-weight:600; color:#9a8a68; font-size:.7rem; margin-left:2px; }
+#xp-bar{ position:absolute; top:calc(58px + env(safe-area-inset-top)); left:calc(10px + env(safe-area-inset-left));
+  width:min(200px,45vw); height:6px; background:rgba(15,11,7,.75); border:1px solid rgba(107,90,52,.8); border-radius:4px; overflow:hidden; }
+#xp-fill{ height:100%; width:0%; background:linear-gradient(90deg,#7ac0ff,#a0e8ff); transition:width .25s; }
+#zone-chip{ margin-left:auto; font-size:.8rem; color:#cbbf9a; font-weight:700; }
+#coins-chip{ color:#ffd76a; font-weight:800; font-size:.9rem; }
+#coins-chip svg{ width:16px; height:16px; }
+/* Hotbar */
+#hotbar{ position:absolute; left:50%; bottom:calc(8px + env(safe-area-inset-bottom)); transform:translateX(-50%);
+  display:flex; gap:5px; z-index:31; pointer-events:auto; }
+.slot{ width:46px; height:46px; background:rgba(15,11,7,.8); border:2px solid #5a4a2c; border-radius:8px;
+  position:relative; display:flex; align-items:center; justify-content:center; cursor:pointer; }
+.slot.sel{ border-color:#e8b23a; box-shadow:0 0 10px rgba(232,178,58,.45), inset 0 0 8px rgba(232,178,58,.15); }
+.slot .ic{ font-size:22px; line-height:1; filter:drop-shadow(0 2px 2px rgba(0,0,0,.4)); }
+.slot .qty{ position:absolute; right:3px; bottom:1px; font-size:.68rem; font-weight:800; color:#fff;
+  text-shadow:0 1px 2px #000; }
+.slot .key{ position:absolute; left:4px; top:2px; font-size:.6rem; color:#8a7a5c; font-weight:700; }
+/* Botón pausa táctil */
+#btn-pause{ position:absolute; top:calc(8px + env(safe-area-inset-top)); right:calc(10px + env(safe-area-inset-right));
+  width:44px; height:44px; border-radius:10px; background:rgba(15,11,7,.8); border:2px solid #5a4a2c;
+  color:#cbbf9a; font-size:1.2rem; font-weight:900; cursor:pointer; pointer-events:auto; display:flex;
+  align-items:center; justify-content:center; }
+/* Crosshair de minado (escritorio) */
+#cursor-tile{ position:fixed; width:34px; height:34px; border:2px solid rgba(255,255,255,.75); border-radius:4px;
+  pointer-events:none; z-index:32; display:none; box-shadow:0 0 0 1px rgba(0,0,0,.6); }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<!-- Aviso de rotación -->
+<div id="rotate-overlay">
+  <svg class="phone" viewBox="0 0 64 100" fill="none">
+    <rect x="14" y="6" width="36" height="88" rx="6" stroke="#e8b23a" stroke-width="3" fill="rgba(232,178,58,.08)"/>
+    <circle cx="32" cy="14" r="2.5" fill="#e8b23a"/>
+    <path d="M40 88 h-16" stroke="#e8b23a" stroke-width="3" stroke-linecap="round"/>
+  </svg>
+  <h2>Gira tu dispositivo</h2>
+  <p>Rotten Empire solo se juega en horizontal. Por favor, rota el móvil o la tablet para continuar.</p>
+</div>
+
+<!-- Menú principal -->
+<div id="menu" class="layer">
+  <h1>ROTTEN EMPIRE<span class="sub">— EL DESTIERRO — (FASE 2)</span></h1>
+  <button class="btn primary" id="btn-continue">▶ Continuar partida</button>
+  <button class="btn" id="btn-slots">💾 Ranuras de guardado</button>
+  <div id="seed-row">
+    <input id="seed-input" placeholder="Semilla (opcional)" maxlength="16" autocomplete="off">
+    <button class="btn" id="btn-new">⚔ Nueva partida</button>
+  </div>
+  <button class="btn" id="btn-options">⚙ Opciones</button>
+  <div class="rec">Récord: <b id="menu-record">—</b></div>
+  <div class="hint">Eres el príncipe heredero, acusado de regicidio y desterrado sin nada. Sobrevive, craftea, equipa y crece: bosque, cavernas y desierto te esperan. (Fase 2: RPG + supervivencia.)</div>
+  <div class="hint">Escritorio: A/D mover · Espacio saltar · Click minar/atacar · Click der colocar · E acariciar/interactuar · F comer · 1-9 hotbar · Tab mochila · C crafteo · Q/Shift dash · Esc pausa</div>
+</div>
+
+<!-- Pausa -->
+<div id="pause" class="layer">
+  <div class="panel">
+    <h2>PAUSA</h2>
+    <div class="seed-info">Nivel <b id="p-lvl">1</b> · Zona <b id="p-zone">1</b> · Semilla <b id="p-seed">—</b></div>
+    <button class="btn" id="btn-resume">▶ Continuar</button>
+    <button class="btn" id="btn-save">💾 Guardar partida</button>
+    <button class="btn" id="btn-poptions">⚙ Opciones</button>
+    <button class="btn" id="btn-tomenu">🏠 Menú principal</button>
+  </div>
+</div>
+
+<!-- Mochila / Inventario -->
+<div id="bag" class="layer">
+  <div class="bag-panel">
+    <h2>🎒 MOCHILA</h2>
+    <div id="bag-equip">
+      <div><div class="eq-slot" id="eq-armor"></div><div class="eq-label">Armadura</div></div>
+      <div><div class="eq-slot" id="eq-amulet"></div><div class="eq-label">Amuleto</div></div>
+      <div style="flex:1; font-size:.72rem; color:#9a8a68; line-height:1.5;" id="bag-equip-hint">
+        Toca un objeto y luego otro para moverlo. Toca la armadura/amuleto de la mochila para equiparlo. Toca dos veces para usar comida.
+      </div>
+    </div>
+    <div id="bag-grid"></div>
+    <div id="bag-hotbar-row"></div>
+    <div id="bag-tip">Selecciona un objeto para ver sus detalles.</div>
+    <div id="bag-actions">
+      <button id="btn-bag-eat">🍽️ Comer seleccionado</button>
+      <button id="btn-bag-equip">✨ Equipar seleccionado</button>
+      <button id="btn-bag-close">Cerrar (Tab)</button>
+    </div>
+  </div>
+</div>
+
+<!-- Opciones -->
+<div id="options" class="layer">
+  <div class="opt-panel">
+    <h2>⚙ OPCIONES</h2>
+    <div class="opt-row"><label>🎵 Música</label><input type="range" id="opt-music" min="0" max="100" value="60"></div>
+    <div class="opt-row"><label>🔊 Efectos</label><input type="range" id="opt-sfx" min="0" max="100" value="90"></div>
+    <div class="opt-row"><label>🕹️ Sensibilidad joystick</label><input type="range" id="opt-joysens" min="50" max="200" value="100"></div>
+    <div class="opt-row"><label>🔘 Tamaño de botones</label>
+      <select id="opt-btnscale"><option value="0.8">Pequeño</option><option value="1" selected>Normal</option><option value="1.25">Grande</option></select>
+    </div>
+    <div class="opt-row"><label>🍖 Hambre (supervivencia)</label><div class="tog" id="opt-hunger"></div></div>
+    <div class="opt-row"><label>📊 Mostrar FPS</label><div class="tog" id="opt-fps"></div></div>
+    <button class="btn" id="btn-opt-close" style="margin-top:6px;">Hecho</button>
+  </div>
+</div>
+
+<!-- Ranuras de guardado -->
+<div id="slots" class="layer">
+  <div class="slot-panel">
+    <h2>💾 PARTIDAS GUARDADAS</h2>
+    <div id="slots-list"></div>
+    <div class="slot-actions">
+      <button id="btn-slots-close">Cerrar</button>
+      <button id="btn-slots-export">📤 Exportar ranura 1 (JSON)</button>
+      <button id="btn-slots-import">📥 Importar a ranura 1</button>
+    </div>
+  </div>
+</div>
+
+<!-- Subida de nivel -->
+<div id="levelup" class="layer">
+  <div class="lu-box">
+    <div class="lu-lvl" id="lu-lvl">¡Nivel 2!</div>
+    <div class="lu-abil" id="lu-abil"></div>
+    <div class="lu-skill" id="lu-skill"></div>
+  </div>
+</div>
+
+<!-- Game Over -->
+<div id="gameover" class="layer">
+  <div class="panel">
+    <h2>Has caído…</h2>
+    <div class="stats">El reino olvidado reclama otro desterrado.<br>Puntuación: <b id="go-score">0</b> · Nivel <b id="go-lvl">1</b></div>
+    <button class="btn" id="btn-respawn">Revivir en el punto de control</button>
+    <button class="btn" id="btn-gomenu">🏠 Menú principal</button>
+  </div>
+</div>
+
+<!-- Crafteo -->
+<div id="craft" class="layer">
+  <div class="craft-panel">
+    <h2>🛠️ CRAFTEO</h2>
+    <div id="craft-station"></div>
+    <div id="craft-list"></div>
+    <button id="btn-craft-close">Cerrar (C)</button>
+  </div>
+</div>
+
+<!-- HUD -->
+<div id="hud">
+  <div id="hud-top">
+    <div class="stat-chip"><div id="hearts"></div></div>
+    <div class="stat-chip" id="lvl-chip">Nv 1<small>+0</small></div>
+    <div class="stat-chip" id="coins-chip"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="#ffd76a" stroke="#a8720c" stroke-width="2"/></svg><span id="coins-num">0</span></div>
+    <div class="stat-chip" id="zone-chip">Bosque Marchito · Zona 1</div>
+  </div>
+  <div id="xp-bar"><div id="xp-fill"></div></div>
+  <div id="stam-bar"><div id="stam-fill"></div></div>
+  <div id="hunger-bar"><div id="hunger-fill"></div></div>
+  <div id="hud-biome">Bosque Marchito</div>
+  <div id="hud-fps">60 fps</div>
+  <div id="hotbar"></div>
+  <div id="btn-pause">II</div>
+</div>
+<div id="cursor-tile"></div>
+<div id="toasts"></div>
+
+<script type="module" src="main.js"></script>
+</body>
+</html>

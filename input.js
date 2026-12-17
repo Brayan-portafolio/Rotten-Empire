@@ -1,0 +1,153 @@
+// ============================================================
+// ROTTEN EMPIRE — Fase 2 · input.js
+// Teclado + ratón (escritorio) y joystick virtual + botones (móvil)
+// ============================================================
+import { clamp } from './utils.js';
+
+export class Input {
+  constructor(canvas, game){
+    this.canvas = canvas; this.game = game;
+    this.keys = {};
+    this.jumpPressed = false;   // edge (se consume)
+    this.dashPressed = false;
+    // ratón
+    this.mouseX=0; this.mouseY=0; this.mouseDown=false; this.rightDown=false; this.mouseActive=false;
+    // táctil
+    this.touchUI = { moveX:0, jump:false, jumpEdge:false, dash:false };
+    this.isMobile = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+    this.joy = { active:false, id:null, baseX:0, baseY:0, dx:0, dy:0, x:0, y:0 };
+    this.btns = {};       // id → estado
+    this._bind();
+    this._setupMobile();
+  }
+
+  _bind(){
+    addEventListener('keydown', e=>{
+      if (e.repeat) return;
+      this.keys[e.code] = true;
+      if (['Space','ArrowUp','KeyW'].includes(e.code)) { this.jumpPressed = true; e.preventDefault(); }
+      if (['ShiftLeft','ShiftRight','KeyQ'].includes(e.code)) this.dashPressed = true;
+      if (['Tab','KeyI'].includes(e.code)) {
+        // Tab = mochila · I = crafteo alternativo no; I también mochila
+        this.game.toggleBag(); e.preventDefault();
+      }
+      if (e.code==='KeyC') this.game.toggleCraft();
+      if (e.code==='Escape'){
+        // cerrar en cascada: opciones > mochila > crafteo > pausa
+        const g = this.game;
+        if (g.state==='craft'){ g.toggleCraft(); }
+        else if (g.state==='bag'){ g.toggleBag(); }
+        else if (g.state==='options'){ g.toggleOptions(); }
+        else g.togglePause();
+      }
+      if (e.code==='KeyM') this.game.toggleMobileUI();
+      if (e.code==='KeyE') this.game.interact();   // acariciar / recoger
+      if (e.code==='KeyF') this.game.eatSelected(); // comer de la hotbar
+      // hotbar 1-9
+      if (/^Digit[1-9]$/.test(e.code)) this.game.selectSlot(parseInt(e.code[5])-1);
+    });
+    addEventListener('keyup', e=>{ this.keys[e.code] = false; });
+    // Ratón
+    this.canvas.addEventListener('mousemove', e=>{
+      const r = this.canvas.getBoundingClientRect();
+      this.mouseX = e.clientX - r.left; this.mouseY = e.clientY - r.top;
+      this.mouseActive = true;
+    });
+    this.canvas.addEventListener('mousedown', e=>{
+      this.game.audio.ensure(); // desbloquear audio con gesto
+      if (e.button===0) this.mouseDown = true;
+      if (e.button===2) this.rightDown = true;
+    });
+    addEventListener('mouseup', e=>{
+      if (e.button===0) this.mouseDown = false;
+      if (e.button===2) this.rightDown = false;
+    });
+    this.canvas.addEventListener('contextmenu', e=> e.preventDefault());
+    // Rueda: cambiar slot
+    addEventListener('wheel', e=>{
+      if (this.game.state==='play') this.game.scrollSlot(Math.sign(e.deltaY));
+    }, { passive:true });
+  }
+
+  // Estado consolidado para el jugador
+  poll(){
+    const k = this.keys;
+    const mv = (k['KeyA']||k['ArrowLeft']?-1:0) + (k['KeyD']||k['ArrowRight']?1:0) + this.joyMove();
+    const jumpHeld = !!(k['Space']||k['KeyW']||k['ArrowUp']) || this.touchUI.jump;
+    const inp = {
+      left: mv < -0.3, right: mv > 0.3,
+      jump: jumpHeld,
+      jumpPressed: this.jumpPressed || this.touchUI.jumpEdge,
+      dash: (k['ShiftLeft']||k['ShiftRight']||k['KeyQ']) || this.touchUI.dash,
+      attack: this.mouseDown || this.btns.attack,
+      interactPressed: false,
+    };
+    this.jumpPressed = false; this.touchUI.jumpEdge = false;
+    return inp;
+  }
+
+  joyMove(){
+    if (!this.joy.active) return 0;
+    const sens = this.game?.options?.get('joySens') ?? 1;
+    return clamp((this.joy.dx / 44) * sens, -1, 1);
+  }
+
+  // ---------- MÓVIL ----------
+  _setupMobile(){
+    const c = this.canvas;
+    // Joystick: mitad izquierda de la pantalla
+    c.addEventListener('touchstart', e=>{
+      this.game.audio.ensure();
+      for (const t of e.changedTouches){
+        if (t.clientX < innerWidth*0.45 && !this.joy.active){
+          this.joy.active=true; this.joy.id=t.identifier;
+          this.joy.baseX=t.clientX; this.joy.baseY=t.clientY;
+          this.joy.x=t.clientX; this.joy.y=t.clientY; this.joy.dx=0; this.joy.dy=0;
+        }
+      }
+    }, { passive:true });
+    c.addEventListener('touchmove', e=>{
+      for (const t of e.changedTouches){
+        if (this.joy.active && t.identifier===this.joy.id){
+          this.joy.x=t.clientX; this.joy.y=t.clientY;
+          this.joy.dx = clamp(t.clientX - this.joy.baseX, -60, 60);
+          this.joy.dy = clamp(t.clientY - this.joy.baseY, -60, 60);
+        }
+      }
+      e.preventDefault();
+    }, { passive:false });
+    const joyEnd = e=>{
+      for (const t of e.changedTouches){
+        if (this.joy.active && t.identifier===this.joy.id){
+          this.joy.active=false; this.joy.dx=0; this.joy.dy=0;
+        }
+      }
+    };
+    c.addEventListener('touchend', joyEnd, { passive:true });
+    c.addEventListener('touchcancel', joyEnd, { passive:true });
+
+    // Botones virtuales DOM (creados por main.js)
+    this._bindBtn('btn-jump', ()=>{ this.touchUI.jump=true; this.touchUI.jumpEdge=true; },
+                          ()=>{ this.touchUI.jump=false; });
+    this._bindBtn('btn-attack', ()=>{ this.btns.attack=true; this.game.mobileAttack(); },
+                          ()=>{ this.btns.attack=false; });
+    this._bindBtn('btn-dash',  ()=>{ this.touchUI.dash=true; },
+                          ()=>{ this.touchUI.dash=false; });
+    this._bindBtn('btn-craft', ()=>{ this.game.toggleCraft(); },
+                          ()=>{});
+    this._bindBtn('btn-bag',   ()=>{ this.game.toggleBag(); },
+                          ()=>{});
+    this._bindBtn('btn-pet',   ()=>{ this.game.interact(); },
+                          ()=>{});
+  }
+
+  _bindBtn(id, downFn, upFn){
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('touchstart', e=>{ e.preventDefault(); this.game.audio.ensure(); downFn(); }, { passive:false });
+    el.addEventListener('touchend',   e=>{ e.preventDefault(); upFn(); }, { passive:false });
+    // soporte ratón también (pruebas)
+    el.addEventListener('mousedown', e=>{ e.preventDefault(); downFn(); });
+    el.addEventListener('mouseup',   e=>{ e.preventDefault(); upFn(); });
+  }
+}
