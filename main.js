@@ -1,9 +1,12 @@
 // ============================================================
-// ROTTEN EMPIRE — Fase 2 · main.js
+// ROTTEN EMPIRE — Fase 3 · main.js
 // Bucle principal, estado, HUD, paneles (mochila/crafteo/opciones/slots),
-// stats de nivel, biomas, spawn y guardado multirranura
+// stats de nivel, 12 biomas data-driven, spawn con pesos, clima,
+// entryLines, audio por bioma y guardado multirranura
 // ============================================================
-import { T, TILE_DEF, ITEMS, RECIPES, itemInfo, SFX, ENEMY_DEF, CRITTER_DEF, LOOT, BIOMES, RARITY_COLORS } from './data.js';
+import { T, TILE_DEF, ITEMS, RECIPES, itemInfo, SFX, ENEMY_DEF, LOOT, RARITY_COLORS } from './data.js';
+import { BIOMES, BIOME_ORDER, pickWeighted } from './biomas.js';
+import { CRITTERS } from './critters.js';
 import { World, TILE } from './world.js';
 import { Player, Enemy, Critter, Particles, FloatTexts, moveCollide } from './entities.js';
 import { Inventory, Crafting, Save, AudioSys, Options, SAVE_VERSION, toast } from './systems.js';
@@ -26,7 +29,7 @@ const touchHTML = `
     <div id="btn-pet" class="tbtn small"><svg viewBox="0 0 24 24"><path d="M12 21 C5 17 3 12 5.5 9 C8 6.5 11 8 12 10 C13 8 16 6.5 18.5 9 C21 12 19 17 12 21 Z" fill="#ff8aa0"/></svg></div>
   </div>
   <style>
-    #touch-ui{ position:fixed; inset:0; pointer-events:none; z-index:35; display:none; }
+    #touch-ui{ position:fixed; inset:0; pointer-events:none; z-index:50; display:none; }
     #touch-ui.on{ display:block; }
     .tbtn{ position:absolute; width:64px; height:64px; border-radius:50%;
       background:rgba(20,15,8,.55); border:2px solid rgba(150,120,60,.6);
@@ -62,8 +65,8 @@ class Game {
     this.floatTexts = new FloatTexts();
     this.curSlot = 1;
     this.seed = null;
-    this.biome = 'bosque';
-    this.zoneName = 'Bosque Marchito';
+    this.biome = 'reino_natal';
+    this.zoneName = 'Ruinas de tu Reino';
     this.buildHotbarDOM();
     this.bindUI();
     this.applyBtnScale();
@@ -106,6 +109,10 @@ class Game {
     this.playedTime = 0;
     this.cam = { x:0, y:0 };
     this.mineTile = null;
+    this.biome = 'reino_natal';
+    this.zoneName = BIOMES.reino_natal.name;
+    this._seenBiomes = new Set();
+    this.renderer.initWeather();
     this.applyLevelStats();
     this.startPlay(true);
   }
@@ -123,7 +130,7 @@ class Game {
     if (this.input.isMobile) $('touch-ui').classList.add('on');
     $('hunger-bar').style.display = this.options.get('hunger') ? 'block' : 'none';
     $('hud-fps').style.display = this.options.get('showFps') ? 'block' : 'none';
-    if (fresh) toast('Despiertas en el Bosque Marchito… Pica árboles (click) para empezar.', 3200);
+    if (fresh) toast('Despiertas entre las ruinas de tu reino… Pica árboles (click) para empezar.', 3200);
   }
 
   loadGame(slot){
@@ -132,7 +139,15 @@ class Game {
     this.curSlot = slot;
     this.seed = s.seed;
     this.world = new World(this.seed);
-    this.world.applyEdits(new Map(Object.entries(s.edits || {}).map(([k,v])=>[+k, v])));
+    // Migración F2→F3: si el guardado venía de un mundo de otro ancho,
+    // los índices de edits ya no corresponden → se descartan (partida intacta, mundo regenerado)
+    const saveW = s.worldW || 400; // F2 guardaba mundos de 400 tiles sin worldW
+    const editsMap = new Map(Object.entries(s.edits || {}).map(([k,v])=>[+k, v]));
+    if (saveW === this.world.w && editsMap.size){
+      this.world.applyEdits(editsMap);
+    } else if (editsMap.size){
+      toast('⚠ Guardado antiguo: el mundo se regeneró con el nuevo layout', 2600);
+    }
     this.player = new Player(s.px, s.py);
     Object.assign(this.player, { hp:s.hp, maxhp:s.maxhp, coins:s.coins||0, hunger:s.hunger??100, stam:s.stam??100 });
     this.inv = new Inventory(9, 27);
@@ -148,8 +163,12 @@ class Game {
     this.playedTime = s.playedTime || 0;
     this.cam = { x:s.camx||0, y:s.camy||0 };
     this.mineTile = null;
+    this._seenBiomes = new Set([s.biomeSeen||[]].flat());
+    this.renderer.initWeather();
     this.applyLevelStats();
     this.world.checkpoint = s.checkpoint || { x:this.world.spawnX, y:this.world.spawnY };
+    this.biome = this.world.biomeAt(Math.floor(s.px/TILE), Math.floor(s.py/TILE));
+    this.zoneName = (BIOMES[this.biome]||BIOMES.bosque).name;
     this.startPlay();
     toast('Partida cargada', 1600);
     return true;
@@ -160,6 +179,7 @@ class Game {
     const state = {
       saveVersion: SAVE_VERSION,
       seed: this.seed,
+      worldW: this.world.w,               // F3: ancho para migraciones futuras
       edits: this.world.edits ? Object.fromEntries(this.world.edits) : {},
       px: this.player.x, py: this.player.y,
       hp: this.player.hp, maxhp: this.player.maxhp,
@@ -171,6 +191,7 @@ class Game {
       playedTime: this.playedTime,
       checkpoint: this.world.checkpoint,
       zoneName: this.zoneName,
+      biomeSeen: [...(this._seenBiomes||[])],
     };
     const ok = Save.write(this.curSlot, state);
     if (!silent){
@@ -253,12 +274,19 @@ class Game {
     $('coins-num').textContent = fmt(this.player?.coins||0);
   }
   updateBiomeChip(){
-    const b = BIOMES[this.biome];
-    $('zone-chip').textContent = `${b.name} · Zona ${b.zone}`;
+    const b = BIOMES[this.biome] || BIOMES.bosque;
+    $('zone-chip').textContent = `${b.name} · T${b.tier}`;
     $('hud-biome').textContent = b.name;
     $('hud-biome').classList.add('show');
     clearTimeout(this._biomeT);
     this._biomeT = setTimeout(()=> $('hud-biome').classList.remove('show'), 2600);
+    // entryLine narrativa al entrar por primera vez en un bioma
+    if (b.entryLine && !this._seenBiomes) this._seenBiomes = new Set();
+    if (b.entryLine && !this._seenBiomes.has(this.biome)){
+      this._seenBiomes.add(this.biome);
+      toast(`✦ ${b.entryLine}`, 4200);
+      this.sfx('level');
+    }
   }
 
   // ---------- XP / NIVEL ----------
@@ -306,11 +334,10 @@ class Game {
     return true;
   }
 
-  // ---------- SPAWN POR BIOMA ----------
+  // ---------- SPAWN POR BIOMA (pesos data-driven) ----------
   populateAround(px, initial=false){
     const range = initial ? 900 : 480;
     const ptx = Math.floor(px/TILE);
-    // bioma del punto de spawn (cada enemigo nace en su bioma)
     const curBiome = this.world.biomeAt(ptx, Math.floor(this.player.y/TILE));
     const bDef = BIOMES[curBiome];
 
@@ -323,7 +350,7 @@ class Game {
         const ex = px + side * (280 + Math.random()*(range-280));
         const tx = clamp(Math.floor(ex/TILE), 2, this.world.w-3);
         if (Math.abs(tx - px/TILE) < 12) continue;
-        // 1) calcular posición de spawn según entorno (cueva vs superficie)
+        // 1) posición de spawn según entorno (cueva vs superficie)
         let sx2 = null, sy2 = null;
         if (pUnderground){
           if (Math.random()<.3){ // volador de cueva
@@ -340,28 +367,37 @@ class Game {
           if (this.world.get(tx, srf-1)===T.AIR){ sx2=tx; sy2=srf-1; }
         }
         if (sx2===null) continue;
-        // 2) el bioma lo decide el punto de spawn real
+        // 2) bioma por punto de spawn real → pool con pesos
         const spawnBiome = this.world.biomeAt(sx2, sy2);
         const poolHere = BIOMES[spawnBiome]?.enemies || BIOMES.bosque.enemies;
-        const typeHere = poolHere[Math.floor(Math.random()*poolHere.length)];
+        // filtro por nivel del jugador: enemigos con minLevel superior no aparecen
+        const pick = pickWeighted(poolHere, Math.random, e => {
+          const def = ENEMY_DEF[e.id];
+          return def && (e.minLevel===undefined || this.level >= e.minLevel);
+        });
+        if (!pick) continue;
+        const typeHere = pick.id;
         const defHere = ENEMY_DEF[typeHere];
-        // voladores (murciélago/buitre) flotan 2 tiles sobre la posición
+        // voladores flotan 2 tiles sobre la posición
         const ey = defHere.ai==='flyer' ? (sy2-2)*TILE : sy2*TILE;
         this.enemies.push(new Enemy(typeHere, sx2*TILE, ey));
       }
     }
-    // critters del bioma
+    // critters del bioma (pesos)
     this.critters = this.critters.filter(c=>!c.dead && Math.abs(c.x-px)<range*1.8);
     if (this.critters.length < 3 && Math.random()<.6){
       const pool = bDef.critters;
-      const type = pool[Math.floor(Math.random()*pool.length)];
-      const side = Math.random()<.5?-1:1;
-      const cx = clamp(Math.floor((px + side*(200+Math.random()*range))/TILE), 2, this.world.w-3);
-      const sy = this.world.surfaceY(cx);
-      if (!pUnderground && this.world.get(cx,sy-1)===T.AIR)
-        this.critters.push(new Critter(type, cx*TILE, (sy-1)*TILE));
-      else if (pUnderground && this.world.get(cx,sy)===T.AIR)
-        this.critters.push(new Critter(type, cx*TILE, sy*TILE));
+      const cpick = pickWeighted(pool);
+      if (cpick && CRITTERS[cpick.id]){
+        const type = cpick.id;
+        const side = Math.random()<.5?-1:1;
+        const cx = clamp(Math.floor((px + side*(200+Math.random()*range))/TILE), 2, this.world.w-3);
+        const sy = this.world.surfaceY(cx);
+        if (!pUnderground && this.world.get(cx,sy-1)===T.AIR)
+          this.critters.push(new Critter(type, cx*TILE, (sy-1)*TILE));
+        else if (pUnderground && this.world.get(cx,sy)===T.AIR)
+          this.critters.push(new Critter(type, cx*TILE, sy*TILE));
+      }
     }
   }
 
@@ -616,7 +652,7 @@ class Game {
       if (from==='craft') $('craft').classList.remove('on');
       this.state='pause';
       $('p-lvl').textContent = this.level;
-      $('p-zone').textContent = `${BIOMES[this.biome].zone} · ${BIOMES[this.biome].name}`;
+      $('p-zone').textContent = `${BIOMES[this.biome]?.name ?? '—'} · T${BIOMES[this.biome]?.tier ?? 1}`;
       $('p-seed').textContent = this.seed;
       $('pause').classList.add('on');
       this.saveGame(); // guardar al pausar
@@ -761,6 +797,11 @@ class Game {
         this.sfx('ui');
       }
     }
+  }
+  // cerrar cualquier panel de juego tocando el fondo oscuro (fuera del panel central)
+  backdropClose(){
+    if (this.state==='craft') this.toggleCraft();
+    else if (this.state==='bag') this.toggleBag();
   }
   renderCraftPanel(){
     const list = $('craft-list');
@@ -970,6 +1011,9 @@ class Game {
     $('btn-pause').addEventListener('pointerdown', e=>{ e.stopPropagation(); this.togglePause(); });
     $('btn-craft-close').addEventListener('click', ()=> this.toggleCraft());
     $('btn-bag-close').addEventListener('click', ()=> this.toggleBag());
+    // tocar el fondo oscuro cierra el panel (los paneles centrales hacen stopPropagation)
+    $('craft').addEventListener('pointerdown', e=>{ if (e.target.id==='craft') this.backdropClose(); });
+    $('bag').addEventListener('pointerdown', e=>{ if (e.target.id==='bag') this.backdropClose(); });
     $('btn-bag-eat').addEventListener('click', ()=>{
       if (this.bagSel!==null){ this._bagUse(this.bagSel); this.bagSel=null; this.renderBag(); this.updateHotbar(); }
       else this.eatSelected();
@@ -1086,10 +1130,8 @@ class Game {
     this.floatTexts.update(dt);
     this.populateAround(p.x);
 
-    // bioma actual (por centro de cámara) + transición
-    const camTx = Math.floor((this.cam.x + this.renderer.w/2)/TILE);
-    const camTy = Math.floor((this.cam.y + this.renderer.h/2)/TILE);
-    const newBiome = this.world.biomeAt(camTx, camTy);
+    // bioma actual (sigue al JUGADOR, no a la cámara: la narrativa es tuya) + transición
+    const newBiome = this.world.biomeAt(Math.floor(p.x/TILE), Math.floor(p.y/TILE));
     if (newBiome !== this.biome){
       this.biome = newBiome;
       this.zoneName = BIOMES[newBiome].name;
@@ -1122,9 +1164,14 @@ class Game {
     this.autosaveT += dt;
     if (this.autosaveT > 30){ this.autosaveT = 0; this.saveGame(true); }
 
-    // música por bioma
+    // música por bioma (contrato biomas.js)
     const playerBiome = this.world.biomeAt(Math.floor(p.x/TILE), Math.floor(p.y/TILE));
-    this.audio.music(dt, this.world.isUnderground(p.x/TILE, p.y/TILE) ? 'caverna' : playerBiome);
+    const musicBiome = BIOMES[playerBiome] || BIOMES.bosque;
+    this.audio.music(dt, musicBiome);
+
+    // clima del bioma (nieve, lluvia, hojas, arena, ceniza, pétalos...)
+    this.renderer.updateWeather(dt, playerBiome);
+    this.renderer._weatherBiome = playerBiome;
     this.draw();
   }
 
@@ -1164,7 +1211,9 @@ class Game {
     this.floatTexts.draw(ctx, cam);
 
     this.renderer.drawLighting(ctx, this.world, cam, this);
-    this.renderer.drawPlayerGlow(ctx, cam, this.player, this.world);
+    this.renderer.drawPlayerGlow(ctx, cam, this.player, this.world, this.biome);
+    this.renderer.drawWeather(ctx);
+    this.renderer.drawVibrance(ctx);
     this.drawJoystick(ctx);
   }
 

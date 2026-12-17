@@ -199,39 +199,39 @@ canvas#game{ display:block; width:100%; height:100%; image-rendering: pixelated;
 @keyframes toastIn{ from{opacity:0; transform:translateY(10px)} to{opacity:1; transform:none} }
 
 /* ============ HUD ============ */
-#hud{ position:fixed; inset:0; pointer-events:none; z-index:30; display:none; }
+#hud{ position:fixed; inset:0; pointer-events:none; display:none; }
 #hud.on{ display:block; }
-/* Vida + nivel + monedas */
+/* Vida + nivel + monedas — discreto, que el mundo luzca */
 #hud-top{ position:absolute; top:calc(8px + env(safe-area-inset-top)); left:calc(10px + env(safe-area-inset-left)); right:calc(10px + env(safe-area-inset-right));
-  display:flex; align-items:flex-start; gap:10px; flex-wrap:wrap; }
-.stat-chip{ background:rgba(15,11,7,.75); border:2px solid rgba(107,90,52,.8); border-radius:10px;
-  padding:6px 10px; display:flex; align-items:center; gap:8px; }
-#hearts{ display:flex; gap:3px; }
-.heart{ width:18px; height:18px; position:relative; }
+  display:flex; align-items:flex-start; gap:8px; flex-wrap:wrap; }
+.stat-chip{ background:rgba(18,13,9,.42); border:1.5px solid rgba(130,105,60,.42); border-radius:9px;
+  padding:4px 8px; display:flex; align-items:center; gap:7px; }
+#hearts{ display:flex; gap:2px; }
+.heart{ width:15px; height:15px; position:relative; }
 .heart svg{ width:100%; height:100%; display:block; }
-#lvl-chip{ font-weight:800; font-size:.9rem; color:#ffe9b0; }
-#lvl-chip small{ font-weight:600; color:#9a8a68; font-size:.7rem; margin-left:2px; }
-#xp-bar{ position:absolute; top:calc(58px + env(safe-area-inset-top)); left:calc(10px + env(safe-area-inset-left));
-  width:min(200px,45vw); height:6px; background:rgba(15,11,7,.75); border:1px solid rgba(107,90,52,.8); border-radius:4px; overflow:hidden; }
+#lvl-chip{ font-weight:800; font-size:.85rem; color:#ffe9b0; text-shadow:0 1px 2px rgba(0,0,0,.6); }
+#lvl-chip small{ font-weight:600; color:#bfa878; font-size:.7rem; margin-left:2px; }
+#xp-bar{ position:absolute; top:calc(52px + env(safe-area-inset-top)); left:calc(10px + env(safe-area-inset-left));
+  width:min(160px,36vw); height:5px; background:rgba(18,13,9,.42); border:1px solid rgba(130,105,60,.5); border-radius:4px; overflow:hidden; }
 #xp-fill{ height:100%; width:0%; background:linear-gradient(90deg,#7ac0ff,#a0e8ff); transition:width .25s; }
-#zone-chip{ margin-left:auto; font-size:.8rem; color:#cbbf9a; font-weight:700; }
-#coins-chip{ color:#ffd76a; font-weight:800; font-size:.9rem; }
-#coins-chip svg{ width:16px; height:16px; }
+#zone-chip{ margin-left:auto; font-size:.75rem; color:#d8cba4; font-weight:700; text-shadow:0 1px 2px rgba(0,0,0,.6); }
+#coins-chip{ color:#ffd76a; font-weight:800; font-size:.85rem; text-shadow:0 1px 2px rgba(0,0,0,.6); }
+#coins-chip svg{ width:15px; height:15px; }
 /* Hotbar */
 #hotbar{ position:absolute; left:50%; bottom:calc(8px + env(safe-area-inset-bottom)); transform:translateX(-50%);
   display:flex; gap:5px; z-index:31; pointer-events:auto; }
-.slot{ width:46px; height:46px; background:rgba(15,11,7,.8); border:2px solid #5a4a2c; border-radius:8px;
+.slot{ width:46px; height:46px; background:rgba(18,13,9,.5); border:1.5px solid rgba(120,95,50,.5); border-radius:8px;
   position:relative; display:flex; align-items:center; justify-content:center; cursor:pointer; }
-.slot.sel{ border-color:#e8b23a; box-shadow:0 0 10px rgba(232,178,58,.45), inset 0 0 8px rgba(232,178,58,.15); }
+.slot.sel{ border-color:#e8b23a; box-shadow:0 0 6px rgba(232,178,58,.3), inset 0 0 6px rgba(232,178,58,.12); }
 .slot .ic{ font-size:22px; line-height:1; filter:drop-shadow(0 2px 2px rgba(0,0,0,.4)); }
 .slot .qty{ position:absolute; right:3px; bottom:1px; font-size:.68rem; font-weight:800; color:#fff;
   text-shadow:0 1px 2px #000; }
-.slot .key{ position:absolute; left:4px; top:2px; font-size:.6rem; color:#8a7a5c; font-weight:700; }
+.slot .key{ position:absolute; left:4px; top:2px; font-size:.6rem; color:#a08c68; font-weight:700; }
 /* Botón pausa táctil */
 #btn-pause{ position:absolute; top:calc(8px + env(safe-area-inset-top)); right:calc(10px + env(safe-area-inset-right));
-  width:44px; height:44px; border-radius:10px; background:rgba(15,11,7,.8); border:2px solid #5a4a2c;
-  color:#cbbf9a; font-size:1.2rem; font-weight:900; cursor:pointer; pointer-events:auto; display:flex;
-  align-items:center; justify-content:center; }
+  width:44px; height:44px; border-radius:10px; background:rgba(18,13,9,.5); border:1.5px solid rgba(120,95,50,.5);
+  color:#d8cba4; font-size:1.2rem; font-weight:900; cursor:pointer; pointer-events:auto; display:flex;
+  align-items:center; justify-content:center; z-index:62; }
 /* Crosshair de minado (escritorio) */
 #cursor-tile{ position:fixed; width:34px; height:34px; border:2px solid rgba(255,255,255,.75); border-radius:4px;
   pointer-events:none; z-index:32; display:none; box-shadow:0 0 0 1px rgba(0,0,0,.6); }

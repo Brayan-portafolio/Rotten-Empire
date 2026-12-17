@@ -9,22 +9,24 @@ export const T = {
   COAL:8, IRON:9, GOLD:10, GEM:11, BEDROCK:12, TORCH:13, WORKBENCH:14, FURNACE:15,
   CAVE_FLOWER:16, MUSHROOM:17, COBWEB:18, ANVIL:19, LAVA:20,
   SANDSTONE:21, CACTUS:22, CAMPFIRE:23, GLASS:24,
+  SNOW:25, ICE:26, MARBLE:27, PINE:28, RUIN_BRICK:29, CITY_BRICK:30,
+  GOLD_BRICK:31, CASTLE_BRICK:32, JUNGLE_TREE:33, VINE:34, SWAMP_TREE:35, PUDDLE:36,
 };
 
 export const TILE_DEF = {
   [T.AIR]:       { name:'Aire', solid:false },
-  [T.GRASS]:     { name:'Hierba',  solid:true,  col:'#3f7d2f', top:'#5a9e3f', hard:250, drop:'tile:2', hp:35, tool:0 },
-  [T.DIRT]:      { name:'Tierra',  solid:true,  col:'#6b4a2b', hard:200, drop:'tile:2', hp:30, tool:0 },
-  [T.STONE]:     { name:'Roca',    solid:true,  col:'#7a7a7f', hard:400, drop:'tile:3', hp:60, tool:1 },
-  [T.WOOD]:      { name:'Tronco',  solid:true,  col:'#6e4f2e', hard:300, drop:'tile:4', hp:45, tool:0 },
-  [T.LEAF]:      { name:'Hojas',   solid:false, col:'#2e6b2a', hard:80,  drop:'tile:5', hp:8, tool:0, chance:.4 },
-  [T.PLANK]:     { name:'Tablas',  solid:true,  col:'#a5793f', hard:220, drop:'tile:6', hp:30, tool:0 },
-  [T.SAND]:      { name:'Arena',   solid:true,  col:'#d9c07a', hard:150, drop:'tile:7', hp:22, tool:0 },
-  [T.COAL]:      { name:'Carbón',  solid:true,  col:'#3a3a40', spark:'#cfcfcf', hard:500, drop:'mat:coal', hp:70, tool:1, n:[1,2] },
-  [T.IRON]:      { name:'Hierro',  solid:true,  col:'#b0917a', spark:'#e8d8c8', hard:800, drop:'tile:9', hp:100, tool:2 },
-  [T.GOLD]:      { name:'Oro',     solid:true,  col:'#c9a227', spark:'#ffe9a0', hard:1100, drop:'tile:10', hp:130, tool:2 },
-  [T.GEM]:       { name:'Gema',    solid:true,  col:'#7a3ac9', spark:'#c9a0ff', hard:1400, drop:'mat:gem', hp:160, tool:2 },
-  [T.BEDROCK]:   { name:'Roca madre', solid:true, col:'#1c1a22', hard:Infinity, drop:null, hp:Infinity, tool:9 },
+  [T.GRASS]:     { name:'Hierba',  solid:true,  col:'#4a9c3a', top:'#6cc24a', hard:250, drop:'tile:2', hp:35, tool:0 },
+  [T.DIRT]:      { name:'Tierra',  solid:true,  col:'#7d5a36', hard:200, drop:'tile:2', hp:30, tool:0 },
+  [T.STONE]:     { name:'Roca',    solid:true,  col:'#8f8f96', hard:400, drop:'tile:3', hp:60, tool:1 },
+  [T.WOOD]:      { name:'Tronco',  solid:true,  col:'#8a6438', hard:300, drop:'tile:4', hp:45, tool:0 },
+  [T.LEAF]:      { name:'Hojas',   solid:false, col:'#3f8f34', hard:80,  drop:'tile:5', hp:8, tool:0, chance:.4 },
+  [T.PLANK]:     { name:'Tablas',  solid:true,  col:'#bd8f4a', hard:220, drop:'tile:6', hp:30, tool:0 },
+  [T.SAND]:      { name:'Arena',   solid:true,  col:'#e8cf8a', hard:150, drop:'tile:7', hp:22, tool:0 },
+  [T.COAL]:      { name:'Carbón',  solid:true,  col:'#4a4a52', spark:'#d8d8e0', hard:500, drop:'mat:coal', hp:70, tool:1, n:[1,2] },
+  [T.IRON]:      { name:'Hierro',  solid:true,  col:'#c4a488', spark:'#f0dcc8', hard:800, drop:'tile:9', hp:100, tool:2 },
+  [T.GOLD]:      { name:'Oro',     solid:true,  col:'#e0bb30', spark:'#fff0a0', hard:1100, drop:'tile:10', hp:130, tool:2 },
+  [T.GEM]:       { name:'Gema',    solid:true,  col:'#9a52e8', spark:'#d8a8ff', hard:1400, drop:'mat:gem', hp:160, tool:2 },
+  [T.BEDROCK]:   { name:'Roca madre', solid:true, col:'#2c2833', hard:Infinity, drop:null, hp:Infinity, tool:9 },
   [T.TORCH]:     { name:'Antorcha', solid:false, col:'#ffcc55', light:true, hard:60, drop:'tile:13', hp:6, tool:0 },
   [T.WORKBENCH]: { name:'Mesa de trabajo', solid:false, col:'#b5854a', station:'craft', hard:250, drop:'tile:14', hp:30, tool:0 },
   [T.FURNACE]:   { name:'Horno',   solid:false, col:'#8a8a92', station:'smelt', light:true, hard:400, drop:'tile:15', hp:50, tool:1 },
@@ -33,46 +35,28 @@ export const TILE_DEF = {
   [T.COBWEB]:    { name:'Telaraña', solid:false, col:'#d8d8e8', hard:70, drop:'tile:18', hp:7, tool:0 },
   [T.ANVIL]:     { name:'Yunque',  solid:false, col:'#5a5a66', station:'forge', light:true, hard:600, drop:'tile:19', hp:70, tool:1 },
   [T.LAVA]:      { name:'Lava',    solid:false, col:'#ff6a1a', hazard:40, dmgType:'fire', hard:Infinity, drop:null, hp:Infinity, tool:9 },
-  [T.SANDSTONE]: { name:'Arenisca', solid:true,  col:'#c9a96a', hard:300, drop:'tile:21', hp:45, tool:1 },
-  [T.CACTUS]:    { name:'Cactus',  solid:true,  col:'#4a9e4a', hard:180, drop:'tile:22', hp:25, tool:0 },
+  [T.SANDSTONE]: { name:'Arenisca', solid:true,  col:'#d4b678', hard:300, drop:'tile:21', hp:45, tool:1 },
+  [T.CACTUS]:    { name:'Cactus',  solid:true,  col:'#54b054', hard:180, drop:'tile:22', hp:25, tool:0 },
   [T.CAMPFIRE]:  { name:'Fogata',  solid:false, col:'#ff8a3a', light:true, checkpoint:true, hard:120, drop:'tile:23', hp:14, tool:0 },
   [T.GLASS]:     { name:'Vidrio',  solid:true,  col:'rgba(180,220,240,.45)', hard:110, drop:'tile:24', hp:14, tool:0 },
+  // --- Fase 3 ---
+  [T.SNOW]:      { name:'Nieve',   solid:true,  col:'#eef4ff', top:'#ffffff', hard:110, drop:'tile:25', hp:16, tool:0 },
+  [T.ICE]:       { name:'Hielo',   solid:true,  col:'#a8d8f0', top:'#d0ecfa', hard:220, drop:'tile:26', hp:30, tool:1, slippery:true },
+  [T.MARBLE]:    { name:'Mármol',  solid:true,  col:'#e8e4dc', top:'#f4f2ec', hard:420, drop:'tile:27', hp:55, tool:1 },
+  [T.PINE]:      { name:'Pino',    solid:true,  col:'#2a5a3a', hard:240, drop:'tile:4', hp:40, tool:0 },
+  [T.RUIN_BRICK]:{ name:'Ladrillo en ruinas', solid:true, col:'#6a6a78', hard:340, drop:'tile:29', hp:48, tool:1 },
+  [T.CITY_BRICK]:{ name:'Ladrillo urbano', solid:true, col:'#7a6448', hard:380, drop:'tile:30', hp:52, tool:1 },
+  [T.GOLD_BRICK]:{ name:'Ladrillo dorado', solid:true, col:'#d8b850', hard:500, drop:'tile:31', hp:65, tool:1 },
+  [T.CASTLE_BRICK]:{ name:'Sillería de castillo', solid:true, col:'#5a5a70', hard:600, drop:'tile:32', hp:75, tool:2 },
+  [T.JUNGLE_TREE]:{ name:'Árbol tropical', solid:true, col:'#4a8a3a', hard:320, drop:'tile:4', hp:50, tool:0 },
+  [T.VINE]:      { name:'Liana',   solid:false, col:'#3f8f34', hard:70, drop:'tile:16', hp:6, tool:0 },  // da fibra
+  [T.SWAMP_TREE]:{ name:'Árbol del pantano', solid:true, col:'#4a5a34', hard:280, drop:'tile:4', hp:45, tool:0 },
+  [T.PUDDLE]:    { name:'Charca',  solid:false, col:'#4a6a4a', hazard:0, hard:80, drop:'tile:2', hp:8, tool:0 }, // decorativa, no daña
 };
 
 // ---------------- BIOMAS ----------------
-// Regiones horizontales del mundo (en tiles). DESERT_X marca la transición bosque↔desierto.
-export const DESERT_X = 170;
-export const CAVE_Y_FRAC = 0.42; // debajo de esta fracción de altura (bajo superficie+4) se considera caverna
-
-export const BIOMES = {
-  bosque: {
-    id:'bosque', name:'Bosque Marchito', zone:1,
-    sky:['#8fb8d8','#c9d8e2'],
-    parallax:['#5a7d9a','#3f5f7a','#2a4a5e'],
-    enemies:['slime','wolf','bandit'],
-    critters:['bunny','bird','squirrel'],
-    music:[220, 261.6, 293.7, 349.2, 392, 440, 523.2],
-    musicT:.65,
-  },
-  desierto: {
-    id:'desierto', name:'Desierto del Rey Muerto', zone:2,
-    sky:['#e8c898','#f0dcaa'],
-    parallax:['#d9b078','#c09058','#a87840'],
-    enemies:['scorpion','mummy','vulture'],
-    critters:['lizard','camel'],
-    music:[196, 233.1, 261.6, 311.1, 349.2, 392],
-    musicT:.8,
-  },
-  caverna: {
-    id:'caverna', name:'Cavernas Podridas', zone:3,
-    sky:['#141210','#0a0806'],
-    parallax:['#221d16','#2b241a','#1a1610'],
-    enemies:['bat','spider','golem'],
-    critters:['firefly','mouse'],
-    music:[110, 130.8, 146.8, 174.6, 196, 220],
-    musicT:.9,
-  },
-};
+// (Fase 3) Los biomas viven en biomas.js — data-driven.
+// Aquí solo quedan datos de tiles/items/recetas/enemigos.
 
 // ---------------- ITEMS ----------------
 // Cada item: nombre, icono, tipo, stackable, rarity, stats, description
@@ -97,6 +81,18 @@ export const ITEMS = {
     22: { name:'Cactus',  icon:'🌵', desc:'Pinchona pero útil.' },
     23: { name:'Fogata',  icon:'🏕️', desc:'Colócala: será tu punto de control.' },
     24: { name:'Vidrio',  icon:'🔷', desc:'Transparente y frágil.' },
+    25: { name:'Nieve',   icon:'❄️', desc:'Fría y compacta.' },
+    26: { name:'Hielo',   icon:'🧊', desc:'Resbaladizo. Cuidado al pisar.' },
+    27: { name:'Mármol',  icon:'⬜', desc:'Piedra noble del Distrito Dorado.' },
+    28: { name:'Pino',    icon:'🌲', desc:'Madera resinosa.' },
+    29: { name:'Ladrillo en ruinas', icon:'🧱', desc:'Resto de un reino caído.' },
+    30: { name:'Ladrillo urbano', icon:'🧱', desc:'De los barrios bajos.' },
+    31: { name:'Ladrillo dorado', icon:'🟨', desc:'Ostentoso y sólido.' },
+    32: { name:'Sillería de castillo', icon:'🏰', desc:'Piedra del Castillo de Valen.' },
+    33: { name:'Árbol tropical', icon:'🌳', desc:'Madera densa de la jungla.' },
+    34: { name:'Liana',   icon:'🌿', desc:'Fibrosa y flexible.' },
+    35: { name:'Árbol del pantano', icon:'🪵', desc:'Húmedo y retorcido.' },
+    36: { name:'Charca',  icon:'💧', desc:'Agua estancada de la ciénaga.' },
   },
   mat: {
     coal:    { name:'Carbón',      icon:'⚫', desc:'Combustible básico.' },
@@ -192,6 +188,36 @@ export const ENEMY_DEF = {
   scorpion: { name:'Escorpión',  hp:24, dmg:9, speed:105, xp:15, coins:[2,6], color:'#b8862a', w:26, h:16, ai:'runner', aggro:230, poison:true, knockMul:1.1 },
   mummy:    { name:'Momia real', hp:58, dmg:14, speed:26, xp:32, coins:[5,10], color:'#d8cba8', w:18, h:30, ai:'tank', aggro:170, knockMul:.5 },
   vulture:  { name:'Buitre',      hp:18, dmg:8, speed:60, xp:12, coins:[2,5], color:'#7a5a4a', w:24, h:16, ai:'flyer', aggro:190, knockMul:1 },
+  // --- Fase 3: arquetipos reutilizados con estadísticas por bioma ---
+  // Montaña
+  goat:      { name:'Cabra salvaje', hp:40, dmg:12, speed:90, xp:20, coins:[3,7], color:'#c8bfa8', w:26, h:20, ai:'jumper', aggro:200, knockMul:1.1 },
+  eagle:     { name:'Águila real',  hp:28, dmg:10, speed:85, xp:22, coins:[4,8], color:'#8a6a4a', w:26, h:16, ai:'flyer', aggro:260, knockMul:1 },
+  // Nieve
+  frost_wolf:{ name:'Lobo helado', hp:52, dmg:15, speed:100, xp:30, coins:[4,8], color:'#c8d8e8', w:28, h:20, ai:'runner', aggro:260, knockMul:1 },
+  polar_bear:{ name:'Oso polar',   hp:110, dmg:22, speed:40, xp:55, coins:[8,14], color:'#e8f0f8', w:32, h:26, ai:'tank', aggro:180, knockMul:.3 },
+  ice_specter:{ name:'Espectro de hielo', hp:44, dmg:16, speed:55, xp:38, coins:[6,10], color:'#9ad0f0', w:18, h:28, ai:'ranged', aggro:320, range:210, shootCd:1.4, knockMul:1, slow:true },
+  // Ciudad pobre
+  thug:      { name:'Ratero',      hp:38, dmg:11, speed:85, xp:24, coins:[5,11], color:'#6a5a6a', w:16, h:26, ai:'runner', aggro:230, knockMul:1 },
+  big_thug:  { name:'Matón',       hp:90, dmg:18, speed:34, xp:40, coins:[8,15], color:'#8a5a4a', w:22, h:30, ai:'tank', aggro:180, knockMul:.4 },
+  stray_dog: { name:'Perro callejero', hp:30, dmg:10, speed:95, xp:18, coins:[2,5], color:'#9a8878', w:26, h:18, ai:'runner', aggro:240, knockMul:1 },
+  // Ciudad rica / castillo
+  royal_guard:{ name:'Guardia real', hp:95, dmg:20, speed:30, xp:48, coins:[10,18], color:'#b89840', w:20, h:30, ai:'tank', aggro:190, knockMul:.4 },
+  assassin:  { name:'Asesino',     hp:60, dmg:24, speed:130, xp:52, coins:[12,20], color:'#3a3a48', w:16, h:26, ai:'runner', aggro:300, knockMul:1 },
+  court_mage:{ name:'Mago cortesano', hp:48, dmg:18, speed:50, xp:50, coins:[10,16], color:'#7a4ac9', w:16, h:26, ai:'ranged', aggro:340, range:230, shootCd:1.2, knockMul:1 },
+  fallen_knight:{ name:'Caballero caído', hp:140, dmg:26, speed:36, xp:75, coins:[15,25], color:'#5a5a7a', w:22, h:30, ai:'tank', aggro:200, knockMul:.3 },
+  royal_archer:{ name:'Arquero real', hp:70, dmg:20, speed:55, xp:60, coins:[12,20], color:'#7a6a3a', w:16, h:26, ai:'ranged', aggro:360, range:250, shootCd:1.1, knockMul:1 },
+  // Jungla
+  snake:     { name:'Serpiente',   hp:36, dmg:13, speed:70, xp:32, coins:[4,8], color:'#5a9a4a', w:24, h:12, ai:'patrol', aggro:200, poison:true, knockMul:1 },
+  jaguar:    { name:'Jaguar',      hp:85, dmg:24, speed:120, xp:65, coins:[10,16], color:'#c8983a', w:32, h:18, ai:'runner', aggro:320, knockMul:1 },
+  tribe_warrior:{ name:'Guerrero de la tribu', hp:75, dmg:19, speed:75, xp:58, coins:[8,14], color:'#a06a3a', w:18, h:28, ai:'jumper', aggro:250, knockMul:1 },
+  // Pantano
+  crocodile: { name:'Cocodrilo',   hp:100, dmg:23, speed:60, xp:60, coins:[10,16], color:'#4a7a3a', w:34, h:16, ai:'runner', aggro:230, knockMul:.5 },
+  water_snake:{ name:'Serpiente de agua', hp:40, dmg:14, speed:65, xp:35, coins:[5,9], color:'#3a6a5a', w:26, h:12, ai:'patrol', aggro:210, poison:true, knockMul:1 },
+  swamp_specter:{ name:'Espectro del pantano', hp:55, dmg:17, speed:45, xp:45, coins:[8,13], color:'#7a9a6a', w:18, h:28, ai:'ranged', aggro:300, range:200, shootCd:1.5, knockMul:1 },
+  // Zona del jefe
+  shadow:    { name:'Sombra legendaria', hp:130, dmg:28, speed:110, xp:120, coins:[30,50], color:'#2a1a3a', w:20, h:30, ai:'runner', aggro:400, knockMul:.8 },
+  void_lord: { name:'Señor del vacío', hp:200, dmg:34, speed:60, xp:180, coins:[50,90], color:'#3a0a2a', w:26, h:34, ai:'tank', aggro:280, knockMul:.25 },
+  final_guardian:{ name:'Guardián final', hp:260, dmg:30, speed:55, xp:150, coins:[40,70], color:'#8a1836', w:24, h:32, ai:'ranged', aggro:380, range:260, shootCd:0.9, knockMul:.4 },
 };
 
 // ---------------- LOOT TABLES ----------------
@@ -206,18 +232,32 @@ export const LOOT = {
   scorpion: [ {key:'food:cactus_fruit', p:.35, n:[1,2]}, {key:'mat:fiber', p:.25, n:[1,2]} ],
   mummy:    [ {key:'tile:10', p:.4, n:[1,2]}, {key:'mat:fiber', p:.4, n:[1,3]}, {key:'power:heart_amulet', p:.02, n:[1,1]} ],
   vulture:  [ {key:'mat:fiber', p:.35, n:[1,2]} ],
+  // --- Fase 3 ---
+  goat:      [ {key:'tile:3', p:.5, n:[1,2]}, {key:'mat:fiber', p:.3, n:[1,2]} ],
+  eagle:     [ {key:'mat:fiber', p:.4, n:[1,2]}, {key:'food:berry', p:.2, n:[1,2]} ],
+  frost_wolf:[ {key:'tile:26', p:.4, n:[1,2]}, {key:'mat:fiber', p:.4, n:[1,3]} ],
+  polar_bear:[ {key:'tile:25', p:.6, n:[1,3]}, {key:'food:bread', p:.2, n:[1,1]}, {key:'mat:gem', p:.05, n:[1,1]} ],
+  ice_specter:[ {key:'tile:26', p:.5, n:[1,2]}, {key:'mat:arrow', p:.3, n:[2,4]} ],
+  thug:      [ {key:'mat:arrow', p:.4, n:[1,3]}, {key:'food:bread', p:.25, n:[1,1]}, {key:'mat:rawGold', p:.1, n:[1,1]} ],
+  big_thug:  [ {key:'tile:30', p:.4, n:[1,2]}, {key:'food:bread', p:.3, n:[1,1]}, {key:'mat:rawGold', p:.15, n:[1,2]} ],
+  stray_dog: [ {key:'mat:fiber', p:.4, n:[1,2]}, {key:'food:berry', p:.15, n:[1,1]} ],
+  royal_guard:[ {key:'tile:27', p:.5, n:[1,2]}, {key:'mat:rawGold', p:.3, n:[1,2]}, {key:'mat:gem', p:.06, n:[1,1]} ],
+  assassin:  [ {key:'mat:arrow', p:.6, n:[3,6]}, {key:'mat:rawGold', p:.3, n:[1,2]}, {key:'power:heart_amulet', p:.02, n:[1,1]} ],
+  court_mage:[ {key:'mat:gem', p:.25, n:[1,1]}, {key:'tile:26', p:.3, n:[1,2]}, {key:'mat:rawGold', p:.3, n:[1,2]} ],
+  fallen_knight:[ {key:'tile:32', p:.5, n:[1,2]}, {key:'mat:rawIron', p:.4, n:[1,3]}, {key:'mat:gem', p:.1, n:[1,1]} ],
+  royal_archer:[ {key:'mat:arrow', p:.7, n:[4,8]}, {key:'mat:rawIron', p:.3, n:[1,2]} ],
+  snake:     [ {key:'tile:16', p:.4, n:[1,2]}, {key:'mat:fiber', p:.3, n:[1,2]} ],
+  jaguar:    [ {key:'food:cactus_fruit', p:.2, n:[1,2]}, {key:'mat:gem', p:.08, n:[1,1]}, {key:'mat:fiber', p:.4, n:[2,4]} ],
+  tribe_warrior:[ {key:'tile:4', p:.5, n:[2,4]}, {key:'mat:arrow', p:.4, n:[2,5]}, {key:'mat:gem', p:.05, n:[1,1]} ],
+  crocodile: [ {key:'tile:2', p:.6, n:[1,3]}, {key:'mat:fiber', p:.4, n:[2,4]}, {key:'mat:gem', p:.06, n:[1,1]} ],
+  water_snake:[ {key:'tile:16', p:.4, n:[1,2]}, {key:'mat:slime', p:.3, n:[1,2]} ],
+  swamp_specter:[ {key:'tile:16', p:.5, n:[1,3]}, {key:'mat:gem', p:.1, n:[1,1]} ],
+  shadow:    [ {key:'mat:gem', p:.5, n:[1,3]}, {key:'mat:rawGold', p:.5, n:[2,4]} ],
+  void_lord: [ {key:'mat:gem', p:.8, n:[2,5]}, {key:'power:heart_amulet', p:.1, n:[1,1]} ],
+  final_guardian:[ {key:'mat:gem', p:.7, n:[3,6]}, {key:'mat:rawGold', p:.6, n:[3,6]}, {key:'power:heart_amulet', p:.08, n:[1,1]} ],
 };
 
-// ---------------- CRITTERS (fauna tierna acariciable) ----------------
-export const CRITTER_DEF = {
-  bunny:   { name:'Conejito', color:'#e8d8c8', w:16, h:14, xp:1, kind:'hopper' },
-  bird:    { name:'Pajarillo', color:'#e8b23a', w:14, h:12, xp:1, kind:'bird' },
-  squirrel:{ name:'Ardilla',  color:'#b06a3a', w:14, h:12, xp:1, kind:'hopper' },
-  lizard:  { name:'Lagartija', color:'#9ac96a', w:16, h:10, xp:1, kind:'hopper' },
-  camel:   { name:'Camejito', color:'#d8b88a', w:26, h:20, xp:1, kind:'hopper' },
-  firefly: { name:'Luciérnaga', color:'#ffe98a', w:8, h:8, xp:1, kind:'bird', glow:true },
-  mouse:   { name:'Ratoncito', color:'#a8a8b8', w:12, h:10, xp:1, kind:'hopper' },
-};
+// (Fase 3) Los critters viven en critters.js — data-driven por arquetipo.
 
 // ---------------- AUDIO (síntesis WebAudio, sin assets) ----------------
 export const SFX = {

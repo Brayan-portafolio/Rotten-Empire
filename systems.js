@@ -253,12 +253,13 @@ export class AudioSys {
     if (def.seq){ def.seq.forEach((f,i)=> this.tone(f, f, def.dur, def.type, def.vol*vol, i*def.dur*0.9)); }
     else this.tone(def.f, def.slide ?? def.f, def.dur, def.type, def.vol*vol);
   }
-  // Música ambiente procedural por bioma (escala pentatónica)
-  music(dt, biome){
+  // Música ambiente procedural por bioma (escala del contrato biomas.js)
+  // biomeDef = objeto del bioma con {music:{scale, t}} (para no importar biomas.js aquí)
+  music(dt, biomeDef){
     if (!this.enabled || !this.musicOn || !this.ctx) return;
     const mvol = this.options?.get?.('musicVol') ?? 0.6;
     if (mvol <= 0) return;
-    const b = BIOME_MUSIC[biome] || BIOME_MUSIC.bosque;
+    const b = biomeDef?.music || { scale:[220, 261.6, 293.7, 349.2, 392, 440, 523.2], t:.65 };
     this.musicT -= dt;
     if (this.musicT <= 0){
       this.musicT = b.t;
@@ -268,12 +269,6 @@ export class AudioSys {
     }
   }
 }
-// escalas por bioma (duplicado mínimo de data para no crear dependencia circular)
-const BIOME_MUSIC = {
-  bosque:  { scale:[220, 261.6, 293.7, 349.2, 392, 440, 523.2], t:.65 },
-  desierto:{ scale:[196, 233.1, 261.6, 311.1, 349.2, 392], t:.8 },
-  caverna: { scale:[110, 130.8, 146.8, 174.6, 196, 220], t:.9 },
-};
 
 // ============================================================
 // TOASTS

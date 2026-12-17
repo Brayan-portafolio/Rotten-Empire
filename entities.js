@@ -1,10 +1,12 @@
 // ============================================================
-// ROTTEN EMPIRE — Fase 2 · entities.js
-// Jugador (stamina/hambre/veneno/habilidades), 9 enemigos con IA,
-// critters acariciables, números flotantes y partículas
+// ROTTEN EMPIRE — Fase 3 · entities.js
+// Jugador (stamina/hambre/veneno/habilidades), enemigos con IA
+// por arquetipo (data-driven), critters acariciables por arquetipo,
+// números flotantes y partículas
 // ============================================================
 import { TILE } from './world.js';
-import { T, TILE_DEF, ENEMY_DEF, CRITTER_DEF, LOOT, itemInfo } from './data.js';
+import { T, TILE_DEF, ENEMY_DEF, LOOT, itemInfo } from './data.js';
+import { CRITTERS } from './critters.js';
 import { clamp } from './utils.js';
 
 // ---------- Colisión AABB entidad-tiles ----------
@@ -665,6 +667,123 @@ export class Enemy {
       const reach = chase ? Math.sin(this.animT*4)*2+4 : 0;
       ctx.fillRect(this.dir>0? 7 : -12-reach, -6, 5+reach, 4);
     }
+    else {
+      // ---- F3: dibujo genérico por arquetipo de IA ----
+      const c = sq?'#fff':this.def.color;
+      const hw = this.w/2, hh = this.h/2;
+      if (this.def.ai==='flyer'){
+        // águila / halcón: ave rapaz grande
+        const flap = Math.sin(this.animT*15)*9;
+        ctx.fillStyle=c;
+        ctx.beginPath(); ctx.ellipse(0,0, hw*0.5, hh*0.5, 0, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(0,-2); ctx.quadraticCurveTo(-hw*0.8, -4-flap, -hw*1.4, -1-flap);
+        ctx.quadraticCurveTo(-hw*0.5, 4, 0, 3); ctx.closePath(); ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(0,-2); ctx.quadraticCurveTo(hw*0.8, -4-flap, hw*1.4, -1-flap);
+        ctx.quadraticCurveTo(hw*0.5, 4, 0, 3); ctx.closePath(); ctx.fill();
+        ctx.fillStyle= chase?'#e0483a':'#e8b23a';
+        ctx.beginPath(); ctx.moveTo(this.dir*hw*0.5, 0); ctx.lineTo(this.dir*(hw*0.5+4), 2); ctx.lineTo(this.dir*hw*0.5, 3); ctx.closePath(); ctx.fill();
+      }
+      else if (this.def.ai==='tank'){
+        // bruto: cuerpo ancho + cabeza pequeña + ojos brillantes
+        ctx.fillStyle=c;
+        ctx.fillRect(-hw, -hh, this.w, this.h);
+        ctx.fillStyle='rgba(0,0,0,.22)';
+        ctx.fillRect(-hw+2, -hh+3, 4, 5); ctx.fillRect(hw-7, 2, 5, 5);
+        ctx.fillStyle='rgba(255,255,255,.12)';
+        ctx.fillRect(-hw+6, hh-7, 6, 4);
+        ctx.fillStyle= chase?'#e0483a':'#3a3a44';
+        ctx.fillRect(-4+this.dir, -hh+4, 3, 3); ctx.fillRect(2+this.dir, -hh+4, 3, 3);
+        // brazos gruesos
+        ctx.fillStyle=c;
+        const arm = Math.sin(this.animT*3)*2;
+        ctx.fillRect(-hw-3, -3+arm, 4, hh); ctx.fillRect(hw-1, -3-arm, 4, hh);
+        // yelmo/casco si es humanoide de guardia
+        if (['royal_guard','fallen_knight','big_thug'].includes(this.type)){
+          ctx.fillStyle='#4a4a5c'; ctx.fillRect(-hw, -hh-2, this.w, 4);
+          ctx.fillStyle='#e8b23a'; ctx.fillRect(-hw+2, -hh+1, 3, 2); ctx.fillRect(hw-5, -hh+1, 3, 2);
+        }
+      }
+      else if (this.def.ai==='ranged'){
+        // lanzador humanoid: túnica + capucha + orbe de maná/proyectil
+        ctx.fillStyle=c;
+        ctx.fillRect(-7, -hh, 14, this.h-2);
+        ctx.fillRect(-5, -hh-5, 10, 7);
+        ctx.fillStyle='rgba(0,0,0,.3)';
+        ctx.fillRect(-6, -hh-6, 12, 3);
+        ctx.fillStyle= chase?'#e0483a':'#1a1a22';
+        ctx.fillRect(this.dir*2-2, -hh-2, 2, 2);
+        // esfera de ataque en la mano
+        const charge = clamp(1 - this.shootCd, 0, 1);
+        if (this.shootCd < 0.6){
+          ctx.fillStyle= this.type==='court_mage' ? 'rgba(160,100,240,.8)' : 'rgba(230,220,190,.8)';
+          ctx.beginPath(); ctx.arc(this.dir*9, -1, 2+charge*2, 0, Math.PI*2); ctx.fill();
+        }
+        ctx.fillStyle='#3a2c1c';
+        const lg2 = Math.sin(this.animT*9)*2;
+        ctx.fillRect(-5, hh-4+lg2, 3, 5); ctx.fillRect(2, hh-4-lg2, 3, 5);
+      }
+      else if (this.def.ai==='jumper' && ['goat','tribe_warrior'].includes(this.type)){
+        // cabra / guerrero saltarín
+        ctx.fillStyle=c;
+        ctx.beginPath(); ctx.ellipse(0, 0, hw, hh*0.9, 0, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.arc(this.dir*hw*0.7, -2, 5, 0, Math.PI*2); ctx.fill();
+        ctx.strokeStyle='#d8c8a0'; ctx.lineWidth=1.6; // cuernos
+        ctx.beginPath(); ctx.moveTo(this.dir*hw*0.5,-6); ctx.quadraticCurveTo(this.dir*(hw*0.3),-12, this.dir*(hw*0.1),-11); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(this.dir*hw*0.9,-5); ctx.quadraticCurveTo(this.dir*hw*1.1,-11, this.dir*hw*0.7,-11); ctx.stroke();
+        ctx.fillStyle= chase?'#e0483a':'#1a1a1a';
+        ctx.fillRect(this.dir*hw*0.8-1, -3, 2, 2);
+      }
+      else if (this.type==='snake' || this.type==='water_snake'){
+        // serpiente: cuerpo ondulado
+        ctx.fillStyle=c;
+        const wig = Math.sin(this.animT*8)*2;
+        ctx.beginPath();
+        ctx.moveTo(-hw, 2);
+        ctx.quadraticCurveTo(-hw*0.4, -2+wig, 0, 2);
+        ctx.quadraticCurveTo(hw*0.4, 5+wig, hw, 0);
+        ctx.lineTo(hw, 4); ctx.quadraticCurveTo(hw*0.4, 8+wig, 0, 6);
+        ctx.quadraticCurveTo(-hw*0.4, 2-wig, -hw, 5); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(this.dir*hw, -1, 4, 3, 0, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle= chase?'#e0483a':'#ffe98a';
+        ctx.fillRect(this.dir*hw-1, -2, 2, 2);
+      }
+      else if (this.type==='crocodile'){
+        ctx.fillStyle=c;
+        ctx.beginPath(); ctx.ellipse(0, 2, hw, hh*0.8, 0, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(this.dir*hw*0.8, -1, hw*0.4, hh*0.5, 0, 0, Math.PI*2); ctx.fill(); // hocico
+        ctx.fillStyle='rgba(0,0,0,.25)';
+        for (let i=0;i<4;i++) ctx.fillRect(-hw+3+i*5, -2, 3, 2); // escamas
+        ctx.fillStyle= chase?'#e0483a':'#ffe98a';
+        ctx.fillRect(this.dir*hw*0.9, -3, 2, 2);
+        const leg = Math.sin(this.animT*7)*2;
+        ctx.fillStyle=c;
+        ctx.fillRect(-hw+2, hh-3+leg, 3, 4); ctx.fillRect(hw-5, hh-3-leg, 3, 4);
+      }
+      else {
+        // runner/cuadrúpedo genérico (lobo helado, jaguar, perro, sombra...)
+        const run = Math.sin(this.animT*13)*3;
+        ctx.fillStyle=c;
+        ctx.beginPath(); ctx.ellipse(0, 0, hw, hh+1, 0, 0, Math.PI*2); ctx.fill();
+        const hx = this.dir*hw*0.8;
+        ctx.beginPath(); ctx.arc(hx, -3, hh*0.7, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath(); // orejas
+        ctx.moveTo(hx-4,-7); ctx.lineTo(hx-1,-12); ctx.lineTo(hx+2,-7); ctx.closePath(); ctx.fill();
+        ctx.fillStyle= chase?'#e0483a':'#e8e8f0';
+        ctx.fillRect(hx+this.dir*3, -4, 2, 2);
+        ctx.fillStyle=c;
+        ctx.fillRect(-hw+2+run, hh-2, 3, 4); ctx.fillRect(hw-5-run, hh-2, 3, 4);
+        if (this.type==='jaguar'){ // manchas
+          ctx.fillStyle='rgba(0,0,0,.3)';
+          ctx.beginPath(); ctx.arc(-4,-2, 2, 0, Math.PI*2); ctx.arc(4,1, 2, 0, Math.PI*2); ctx.fill();
+        }
+        if (this.type==='shadow' || this.type==='void_lord'){ // aura oscura
+          ctx.fillStyle='rgba(58,10,42,.25)';
+          ctx.beginPath(); ctx.arc(0,0, hh+6, 0, Math.PI*2); ctx.fill();
+        }
+      }
+    }
     ctx.restore();
 
     // barra de vida sobre enemigos dañados
@@ -683,7 +802,7 @@ export class Enemy {
 // ============================================================
 export class Critter {
   constructor(type, x, y){
-    const d = CRITTER_DEF[type];
+    const d = CRITTERS[type];
     this.type=type; this.def=d; this.x=x; this.y=y;
     this.vx=0; this.vy=0; this.w=d.w; this.h=d.h;
     this.dir = Math.random()<.5?-1:1;
@@ -696,18 +815,21 @@ export class Critter {
     this.animT += dt;
     if (this.hopCd>0) this.hopCd -= dt;
     if (this.petCd>0) this.petCd -= dt;
+    const spd = 40;
     if (this.flying){
       const sy = world.surfaceY(this.x/TILE);
       const targetY = sy*TILE - 40 - Math.sin(this.animT*2)*14;
-      this.vx = this.dir*this.def.speed || this.dir*40;
+      this.vx = this.dir*spd;
       this.vy = clamp((targetY - this.y)*1.4, -50, 50);
       this.x += this.vx*dt; this.y += this.vy*dt;
       if (world.solid(Math.floor((this.x+this.dir*12)/TILE), Math.floor(this.y/TILE))) this.dir*=-1;
       if (this.x<TILE*2 || this.x>(world.w-2)*TILE) this.dir*=-1;
     } else {
       if (this.onGround && this.hopCd<=0){
-        this.vy=-170; this.vx=this.dir*(this.def.speed||40);
-        this.hopCd = 0.6+Math.random()*1.6;
+        const hopV = this.def.kind==='walker' ? -110 : -170;
+        this.vy = hopV;
+        this.vx = this.dir * (this.def.kind==='walker' ? spd*0.6 : spd);
+        this.hopCd = this.def.kind==='walker' ? 0.4+Math.random()*0.8 : 0.6+Math.random()*1.6;
         if (Math.random()<.3) this.dir*=-1;
       }
       this.vy += 830*dt;
@@ -722,50 +844,137 @@ export class Critter {
       if (this.onGround) this.hopCd = Math.min(this.hopCd, 0.08);
     }
   }
-  // acariciar: devuelve XP una vez por animalito y muestra corazoncitos
+  // acariciar: XP según el animalito (una vez por criatura) + corazoncitos
   pet(game){
     if (this.petted || this.petCd>0) return false;
     this.petted = true; this.petCd = 1.5;
     game.sfx('pet');
-    game.gainXP(3);
+    game.gainXP(this.def.xp ?? 3);
     game.floatTexts.add(this.x, this.y-16, '♥', '#ff8aa0');
     game.particles.burst(this.x, this.y-6, 6, '#ff8aa0', 40);
-    game.toast(`¡${this.def.name} te quiere! ♥ (+3 XP)`, 1600);
+    game.toast(`¡${this.def.name} te quiere! ♥ (+${this.def.xp ?? 3} XP)`, 1600);
     return true;
   }
   draw(ctx, cam){
     const x=this.x-cam.x, y=this.y-cam.y;
     ctx.save(); ctx.translate(x,y);
     const d = this.def;
-    if (this.type==='bunny' || this.type==='mouse' || this.type==='squirrel'){
-      const scale = this.type==='mouse' ? .8 : 1;
-      const c = Math.sin(this.animT*8)*1.5;
+    const dir = this.dir;
+    const bob = Math.sin(this.animT*8)*1.2;
+
+    // ---- forma base por familia ----
+    if (d.cat || d.hump || d.shell || d.waddle || d.chubby){
+      // cuadrúpedos medianos: gatos, perros, camellos, tortugas, pingüinos, marmotas
       ctx.fillStyle=d.color;
-      ctx.beginPath(); ctx.ellipse(0, 2, 7*scale, 5*scale, 0, 0, Math.PI*2); ctx.fill();
-      ctx.beginPath(); ctx.ellipse(this.dir*5*scale, -2, 4*scale, 4*scale, 0, 0, Math.PI*2); ctx.fill();
-      if (this.type==='squirrel'){ // cola esponjosa
-        ctx.beginPath(); ctx.ellipse(-this.dir*8, -2, 3.5, 5, this.dir*0.5, 0, Math.PI*2); ctx.fill();
-      } else {
-        ctx.beginPath(); ctx.ellipse(this.dir*5-1, -8+c, 1.5, 4+c*0.4, 0, 0, Math.PI*2); ctx.fill();
-        ctx.beginPath(); ctx.ellipse(this.dir*5+2, -7-c, 1.5, 3.5, 0, 0, Math.PI*2); ctx.fill();
+      if (d.waddle){ // pingüino: cuerpo vertical
+        ctx.beginPath(); ctx.ellipse(0, 0, 7, 9, 0, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle=d.belly||'#f0f0f8';
+        ctx.beginPath(); ctx.ellipse(0, 1, 4.5, 7, 0, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle=d.color;
+        ctx.beginPath(); ctx.arc(0, -8, 4, 0, Math.PI*2); ctx.fill();   // cabeza
+        ctx.fillStyle='#fff';
+        ctx.beginPath(); ctx.arc(-1.5,-8.5, 1, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.arc(1.5,-8.5, 1, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle='#e8a030'; // pico
+        ctx.beginPath(); ctx.moveTo(-1,-7); ctx.lineTo(1,-7); ctx.lineTo(0,-5.5); ctx.closePath(); ctx.fill();
+        // aletas
+        ctx.fillStyle=d.color;
+        ctx.save(); ctx.rotate(Math.sin(this.animT*6)*.3); ctx.fillRect(-9,-3, 3, 8); ctx.restore();
+        ctx.save(); ctx.rotate(-Math.sin(this.animT*6)*.3); ctx.fillRect(6,-3, 3, 8); ctx.restore();
       }
-      if (this.type==='mouse'){ // cola fina
-        ctx.strokeStyle=d.color; ctx.lineWidth=1;
-        ctx.beginPath(); ctx.moveTo(-this.dir*7,2); ctx.quadraticCurveTo(-this.dir*12,-2,-this.dir*10,-6); ctx.stroke();
+      else if (d.shell){ // tortuga
+        ctx.beginPath(); ctx.ellipse(0, -2, 10, 6, 0, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle='#8a6a3a';
+        ctx.beginPath(); ctx.ellipse(0, -2, 7, 3.5, 0, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle=d.color;
+        ctx.beginPath(); ctx.ellipse(0, 4, 8, 2.5, 0, 0, Math.PI*2); ctx.fill(); // base
+        ctx.beginPath(); ctx.arc(dir*10, -1, 3, 0, Math.PI*2); ctx.fill();       // cabeza
+        ctx.fillRect(-8+bob, 2, 3, 4); ctx.fillRect(5-bob, 2, 3, 4);              // patas
+        ctx.fillStyle='#1a1a1a'; ctx.beginPath(); ctx.arc(dir*11, -2, .8, 0, Math.PI*2); ctx.fill();
       }
-      ctx.fillStyle='#fff';
-      ctx.beginPath(); ctx.arc(this.dir*6, -3, 1.2, 0, Math.PI*2); ctx.fill();
-      ctx.fillStyle='#e8a0a0';
-      ctx.beginPath(); ctx.arc(-this.dir*7, 3, 2, 0, Math.PI*2); ctx.fill();
+      else if (d.hump){ // camello
+        ctx.beginPath(); ctx.ellipse(0, -2, 12, 6, 0, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(-2, -7, 5, 4, 0, 0, Math.PI*2); ctx.fill();  // joroba
+        ctx.beginPath(); ctx.ellipse(dir*11, -6, 3, 3.5, 0, 0, Math.PI*2); ctx.fill(); // cuello+cabeza
+        ctx.fillRect(-9, 3, 3, 8); ctx.fillRect(2, 3, 3, 8); ctx.fillRect(-4, 3, 3, 7); ctx.fillRect(7, 3, 3, 8);
+        ctx.fillStyle='#1a1a1a'; ctx.fillRect(dir*11, -7, 1.5, 1.5);
+        ctx.fillStyle='rgba(200,120,80,.55)'; ctx.fillRect(-7, -6, 10, 4); // manta
+      }
+      else { // gato / perro / marmota
+        const S = d.chubby ? 1.2 : 1;
+        ctx.beginPath(); ctx.ellipse(0, 0, 7*S, 4.5*S, 0, 0, Math.PI*2); ctx.fill(); // cuerpo
+        ctx.beginPath(); ctx.arc(dir*6*S, -3*S, 3.5*S, 0, Math.PI*2); ctx.fill();     // cabeza
+        if (d.floppy_ears){ // orejas caídas de perrito
+          ctx.beginPath(); ctx.ellipse(dir*5*S, -6*S, 2, 3, dir*.4, 0, Math.PI*2); ctx.fill();
+        } else { // orejas de gato
+          ctx.beginPath(); ctx.moveTo(dir*4*S,-5*S); ctx.lineTo(dir*5.5*S,-8*S); ctx.lineTo(dir*7*S,-5*S); ctx.closePath(); ctx.fill();
+          ctx.beginPath(); ctx.moveTo(dir*6*S,-4.5*S); ctx.lineTo(dir*8*S,-7*S); ctx.lineTo(dir*8.5*S,-4*S); ctx.closePath(); ctx.fill();
+        }
+        // cola según tipo
+        const tw = Math.sin(this.animT*6)*2;
+        if (d.tail==='fluffy'){ ctx.beginPath(); ctx.ellipse(-dir*8, -2, 3, 2.5, dir*.6+tw*.05, 0, Math.PI*2); ctx.fill(); }
+        else { ctx.strokeStyle=d.color; ctx.lineWidth=1.5;
+          ctx.beginPath(); ctx.moveTo(-dir*7,0); ctx.quadraticCurveTo(-dir*11, -2+tw, -dir*10, -6+tw); ctx.stroke(); }
+        ctx.fillStyle='#1a1a1a'; ctx.beginPath(); ctx.arc(dir*7*S, -3.5*S, .8, 0, Math.PI*2); ctx.fill();
+        if (d.crown){ ctx.fillStyle='#e8b23a'; ctx.fillRect(dir*4.5*S, -10*S, 4, 1.6); ctx.fillRect(dir*4.5*S, -11.2*S, 1.2, 1.6); ctx.fillRect(dir*6.6*S, -11.2*S, 1.2, 1.6); }
+      }
     }
-    else if (this.type==='bird' || this.type==='firefly'){
-      if (this.type==='firefly'){
+    else if (d.horns || (d.tail==='fluffy' && d.ears==='pointy')){
+      // zorro ártico / cabrilla: cuerpo esponjoso con orejas puntiagudas
+      ctx.fillStyle=d.color;
+      ctx.beginPath(); ctx.ellipse(0, 1, 8, 5, 0, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(-dir*6, -1+bob*.5, 4, 3.5, 0, 0, Math.PI*2); ctx.fill(); // cola gruesa
+      ctx.beginPath(); ctx.arc(dir*6, -3, 3.8, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(dir*3,-5); ctx.lineTo(dir*4.5,-9); ctx.lineTo(dir*6.5,-5); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(dir*6,-4.5); ctx.lineTo(dir*8,-8); ctx.lineTo(dir*8.5,-4); ctx.closePath(); ctx.fill();
+      if (d.horns){ // cuernitos de cabra
+        ctx.strokeStyle='#a89068'; ctx.lineWidth=1.5;
+        ctx.beginPath(); ctx.moveTo(dir*4,-7); ctx.quadraticCurveTo(dir*3,-10, dir*2,-10); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(dir*7,-7); ctx.quadraticCurveTo(dir*8,-10, dir*9,-9); ctx.stroke();
+      }
+      ctx.fillStyle='#1a1a1a'; ctx.beginPath(); ctx.arc(dir*7, -3.5, .9, 0, Math.PI*2); ctx.fill();
+    }
+    else if (d.whiskers){
+      // foca: cuerpo horizontal liso con aletas
+      ctx.fillStyle=d.color;
+      ctx.beginPath(); ctx.ellipse(0, 2, 10, 4.5, 0, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(dir*9, 0, 3.2, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(-dir*10, 4, 3, 1.8, 0, 0, Math.PI*2); ctx.fill(); // cola
+      ctx.fillStyle='#1a1a1a'; ctx.beginPath(); ctx.arc(dir*10.5, -.5, .9, 0, Math.PI*2); ctx.fill();
+      ctx.strokeStyle='rgba(60,60,60,.5)'; ctx.lineWidth=.8;
+      ctx.beginPath(); ctx.moveTo(dir*11,1); ctx.lineTo(dir*13,0); ctx.moveTo(dir*11,1.5); ctx.lineTo(dir*13,2); ctx.stroke();
+    }
+    else if (d.tail==='curl'){
+      // mono: cuerpo con cola enroscada
+      ctx.fillStyle=d.color;
+      ctx.beginPath(); ctx.ellipse(0, 1, 6, 5, 0, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(dir*4, -5, 3.5, 0, Math.PI*2); ctx.fill();
+      ctx.strokeStyle=d.color; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.arc(-dir*7, -1, 3.5, dir*1.2, dir*4.2); ctx.stroke(); // cola curva
+      ctx.beginPath(); ctx.arc(dir*5, -8, 1.8, 0, Math.PI*2); ctx.stroke();       // orejitas
+      ctx.fillStyle='#e8c8a0'; ctx.beginPath(); ctx.arc(dir*4, -4, 2, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle='#1a1a1a'; ctx.beginPath(); ctx.arc(dir*5, -5, .8, 0, Math.PI*2); ctx.fill();
+    }
+    else if (this.def.kind==='bird'){
+      // aves: pajarillos, paloma, loro, halcón, cuervo, libélula, alma libre
+      if (d.glow && this.type==='firefly'){
         const tw = (Math.sin(this.animT*5)+1)/2;
         ctx.fillStyle=`rgba(255,233,138,${.3+tw*.7})`;
         ctx.beginPath(); ctx.arc(0, 0, 2.5, 0, Math.PI*2); ctx.fill();
         ctx.fillStyle=`rgba(255,233,138,${tw*.25})`;
         ctx.beginPath(); ctx.arc(0, 0, 6, 0, Math.PI*2); ctx.fill();
-      } else {
+      }
+      else if (this.type==='free_soul'){
+        // alma liberada: llama suave flotante
+        const fl = Math.sin(this.animT*4)*2;
+        ctx.fillStyle='rgba(176,232,255,.85)';
+        ctx.beginPath();
+        ctx.moveTo(0,-10-fl); ctx.quadraticCurveTo(5,-2, 0,7); ctx.quadraticCurveTo(-5,-2, 0,-10-fl);
+        ctx.fill();
+        ctx.fillStyle='rgba(255,255,255,.5)';
+        ctx.beginPath(); ctx.arc(0,-2, 2, 0, Math.PI*2); ctx.fill();
+      }
+      else {
         const flap = Math.sin(this.animT*14)*6;
         ctx.fillStyle=d.color;
         ctx.beginPath(); ctx.ellipse(0,0, 6, 4, 0, 0, Math.PI*2); ctx.fill();
@@ -773,31 +982,67 @@ export class Critter {
         ctx.beginPath();
         ctx.moveTo(-2,-2); ctx.quadraticCurveTo(-10, -4-flap, -13, -1-flap); ctx.quadraticCurveTo(-8, 2, -2, 1); ctx.closePath(); ctx.fill();
         ctx.fillStyle='#1a1a1a'; ctx.beginPath(); ctx.arc(0,-4, 1, 0, Math.PI*2); ctx.fill();
-        ctx.fillStyle='#e88030'; ctx.beginPath(); ctx.moveTo(4, -3); ctx.lineTo(7,-2); ctx.lineTo(4,-1); ctx.closePath(); ctx.fill();
+        ctx.fillStyle= this.type==='parrot' ? '#e8b23a' : '#e88030';
+        ctx.beginPath(); ctx.moveTo(4, -3); ctx.lineTo(7,-2); ctx.lineTo(4,-1); ctx.closePath(); ctx.fill();
+        if (d.crest){ ctx.fillStyle=d.color; ctx.beginPath(); ctx.moveTo(-1,-5); ctx.lineTo(1,-8); ctx.lineTo(2,-5); ctx.closePath(); ctx.fill(); }
+        if (this.type==='dragonfly'){
+          ctx.fillStyle='rgba(180,220,250,.6)';
+          ctx.beginPath(); ctx.ellipse(-2,-2, 7, 1.5, .3, 0, Math.PI*2); ctx.fill();
+          ctx.beginPath(); ctx.ellipse(-2, 0, 7, 1.5, -.3, 0, Math.PI*2); ctx.fill();
+        }
       }
     }
-    else if (this.type==='lizard'){
-      const wig = Math.sin(this.animT*12)*2;
-      ctx.fillStyle=d.color;
-      ctx.beginPath(); ctx.ellipse(0, 2, 6, 3, 0, 0, Math.PI*2); ctx.fill();
-      ctx.strokeStyle=d.color; ctx.lineWidth=2;
-      ctx.beginPath(); ctx.moveTo(-6,2); ctx.quadraticCurveTo(-11, 2+wig, -13, wig); ctx.stroke();
-      ctx.beginPath(); ctx.arc(this.dir*6, 1, 2.2, 0, Math.PI*2); ctx.fill();
-      ctx.fillStyle='#1a1a1a'; ctx.fillRect(this.dir*6, 0, 1.5, 1.5);
+    else {
+      // pequeños hopper: conejo, ardilla, ratón, rana, lagartija...
+      const scale = (this.def.h<=10) ? .8 : 1;
+      if (this.type==='frog' || this.type==='golden_frog'){
+        const squat = this.onGround ? 0 : -2;
+        ctx.fillStyle=d.color;
+        ctx.beginPath(); ctx.ellipse(0, 2+squat*.3, 6, 4, 0, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.arc(dir*4, -2, 3.2, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle='#fff';
+        ctx.beginPath(); ctx.arc(dir*5, -3, 1.4, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.arc(dir*2.5, -3.5, 1.4, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle='#1a1a1a';
+        ctx.beginPath(); ctx.arc(dir*5, -3, .7, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.arc(dir*2.5, -3.5, .7, 0, Math.PI*2); ctx.fill();
+        if (d.glow){ ctx.fillStyle='rgba(232,200,50,.25)'; ctx.beginPath(); ctx.arc(0,0, 9, 0, Math.PI*2); ctx.fill(); }
+      }
+      else if (this.type==='lizard'){
+        const wig = Math.sin(this.animT*12)*2;
+        ctx.fillStyle=d.color;
+        ctx.beginPath(); ctx.ellipse(0, 2, 6, 3, 0, 0, Math.PI*2); ctx.fill();
+        ctx.strokeStyle=d.color; ctx.lineWidth=2;
+        ctx.beginPath(); ctx.moveTo(-6,2); ctx.quadraticCurveTo(-11, 2+wig, -13, wig); ctx.stroke();
+        ctx.beginPath(); ctx.arc(dir*6, 1, 2.2, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle='#1a1a1a'; ctx.fillRect(dir*6, 0, 1.5, 1.5);
+      }
+      else {
+        // conejo / ardilla / ratón / pingüinos pequeños genéricos
+        const c = Math.sin(this.animT*8)*1.5;
+        ctx.fillStyle=d.color;
+        ctx.beginPath(); ctx.ellipse(0, 2, 7*scale, 5*scale, 0, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(dir*5*scale, -2, 4*scale, 4*scale, 0, 0, Math.PI*2); ctx.fill();
+        if (d.tail==='fluffy'){ // cola esponjosa de ardilla
+          ctx.beginPath(); ctx.ellipse(-dir*8, -2, 3.5, 5, dir*0.5, 0, Math.PI*2); ctx.fill();
+        } else if (d.ears==='long'){ // orejas de conejo
+          ctx.beginPath(); ctx.ellipse(dir*4-1, -9+c, 1.5, 4+c*0.4, 0, 0, Math.PI*2); ctx.fill();
+          ctx.beginPath(); ctx.ellipse(dir*4+2, -8-c, 1.5, 3.5, 0, 0, Math.PI*2); ctx.fill();
+        } else if (d.tail==='thin'){ // cola fina de ratón
+          ctx.strokeStyle=d.color; ctx.lineWidth=1;
+          ctx.beginPath(); ctx.moveTo(-dir*7,2); ctx.quadraticCurveTo(-dir*12,-2,-dir*10,-6); ctx.stroke();
+          ctx.beginPath(); ctx.ellipse(dir*4.5, -1, 2, 2.2, 0, 0, Math.PI*2); ctx.fill(); // orejitas redondas
+        }
+        ctx.fillStyle='#fff';
+        ctx.beginPath(); ctx.arc(dir*6, -3, 1.2, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle='#e8a0a0';
+        ctx.beginPath(); ctx.arc(-dir*7, 3, 2, 0, Math.PI*2); ctx.fill();
+      }
     }
-    else if (this.type==='camel'){
-      ctx.fillStyle=d.color;
-      ctx.beginPath(); ctx.ellipse(0, 0, 12, 7, 0, 0, Math.PI*2); ctx.fill();   // cuerpo
-      ctx.beginPath(); ctx.ellipse(this.dir*9, -9, 4, 5, 0, 0, Math.PI*2); ctx.fill(); // joroba... cabeza arriba
-      ctx.beginPath(); ctx.ellipse(this.dir*11, -8, 3.5, 4, 0, 0, Math.PI*2); ctx.fill();
-      ctx.fillRect(-9, 5, 3, 7); ctx.fillRect(2, 5, 3, 7); ctx.fillRect(-4, 5, 3, 6); ctx.fillRect(7, 5, 3, 7);
-      ctx.fillStyle='#1a1a1a'; ctx.fillRect(this.dir*11, -9, 1.5, 1.5);
-      ctx.fillStyle='rgba(200,160,120,.5)'; // manta
-      ctx.fillRect(-6, -6, 10, 4);
-    }
+
     // corazoncito si ya fue acariciado
     if (this.petted){
-      ctx.fillStyle='rgba(255,138,160,.8)';
+      ctx.fillStyle='rgba(255,138,160,.85)';
       ctx.font='8px sans-serif'; ctx.textAlign='center';
       ctx.fillText('♥', 0, -14);
     }

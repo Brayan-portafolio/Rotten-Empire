@@ -199,39 +199,39 @@ canvas#game{ display:block; width:100%; height:100%; image-rendering: pixelated;
 @keyframes toastIn{ from{opacity:0; transform:translateY(10px)} to{opacity:1; transform:none} }
 
 /* ============ HUD ============ */
-#hud{ position:fixed; inset:0; pointer-events:none; z-index:30; display:none; }
+#hud{ position:fixed; inset:0; pointer-events:none; display:none; }
 #hud.on{ display:block; }
-/* Vida + nivel + monedas */
+/* Vida + nivel + monedas — discreto, que el mundo luzca */
 #hud-top{ position:absolute; top:calc(8px + env(safe-area-inset-top)); left:calc(10px + env(safe-area-inset-left)); right:calc(10px + env(safe-area-inset-right));
-  display:flex; align-items:flex-start; gap:10px; flex-wrap:wrap; }
-.stat-chip{ background:rgba(15,11,7,.75); border:2px solid rgba(107,90,52,.8); border-radius:10px;
-  padding:6px 10px; display:flex; align-items:center; gap:8px; }
-#hearts{ display:flex; gap:3px; }
-.heart{ width:18px; height:18px; position:relative; }
+  display:flex; align-items:flex-start; gap:8px; flex-wrap:wrap; }
+.stat-chip{ background:rgba(18,13,9,.42); border:1.5px solid rgba(130,105,60,.42); border-radius:9px;
+  padding:4px 8px; display:flex; align-items:center; gap:7px; }
+#hearts{ display:flex; gap:2px; }
+.heart{ width:15px; height:15px; position:relative; }
 .heart svg{ width:100%; height:100%; display:block; }
-#lvl-chip{ font-weight:800; font-size:.9rem; color:#ffe9b0; }
-#lvl-chip small{ font-weight:600; color:#9a8a68; font-size:.7rem; margin-left:2px; }
-#xp-bar{ position:absolute; top:calc(58px + env(safe-area-inset-top)); left:calc(10px + env(safe-area-inset-left));
-  width:min(200px,45vw); height:6px; background:rgba(15,11,7,.75); border:1px solid rgba(107,90,52,.8); border-radius:4px; overflow:hidden; }
+#lvl-chip{ font-weight:800; font-size:.85rem; color:#ffe9b0; text-shadow:0 1px 2px rgba(0,0,0,.6); }
+#lvl-chip small{ font-weight:600; color:#bfa878; font-size:.7rem; margin-left:2px; }
+#xp-bar{ position:absolute; top:calc(52px + env(safe-area-inset-top)); left:calc(10px + env(safe-area-inset-left));
+  width:min(160px,36vw); height:5px; background:rgba(18,13,9,.42); border:1px solid rgba(130,105,60,.5); border-radius:4px; overflow:hidden; }
 #xp-fill{ height:100%; width:0%; background:linear-gradient(90deg,#7ac0ff,#a0e8ff); transition:width .25s; }
-#zone-chip{ margin-left:auto; font-size:.8rem; color:#cbbf9a; font-weight:700; }
-#coins-chip{ color:#ffd76a; font-weight:800; font-size:.9rem; }
-#coins-chip svg{ width:16px; height:16px; }
+#zone-chip{ margin-left:auto; font-size:.75rem; color:#d8cba4; font-weight:700; text-shadow:0 1px 2px rgba(0,0,0,.6); }
+#coins-chip{ color:#ffd76a; font-weight:800; font-size:.85rem; text-shadow:0 1px 2px rgba(0,0,0,.6); }
+#coins-chip svg{ width:15px; height:15px; }
 /* Hotbar */
 #hotbar{ position:absolute; left:50%; bottom:calc(8px + env(safe-area-inset-bottom)); transform:translateX(-50%);
   display:flex; gap:5px; z-index:31; pointer-events:auto; }
-.slot{ width:46px; height:46px; background:rgba(15,11,7,.8); border:2px solid #5a4a2c; border-radius:8px;
+.slot{ width:46px; height:46px; background:rgba(18,13,9,.5); border:1.5px solid rgba(120,95,50,.5); border-radius:8px;
   position:relative; display:flex; align-items:center; justify-content:center; cursor:pointer; }
-.slot.sel{ border-color:#e8b23a; box-shadow:0 0 10px rgba(232,178,58,.45), inset 0 0 8px rgba(232,178,58,.15); }
+.slot.sel{ border-color:#e8b23a; box-shadow:0 0 6px rgba(232,178,58,.3), inset 0 0 6px rgba(232,178,58,.12); }
 .slot .ic{ font-size:22px; line-height:1; filter:drop-shadow(0 2px 2px rgba(0,0,0,.4)); }
 .slot .qty{ position:absolute; right:3px; bottom:1px; font-size:.68rem; font-weight:800; color:#fff;
   text-shadow:0 1px 2px #000; }
-.slot .key{ position:absolute; left:4px; top:2px; font-size:.6rem; color:#8a7a5c; font-weight:700; }
+.slot .key{ position:absolute; left:4px; top:2px; font-size:.6rem; color:#a08c68; font-weight:700; }
 /* Botón pausa táctil */
 #btn-pause{ position:absolute; top:calc(8px + env(safe-area-inset-top)); right:calc(10px + env(safe-area-inset-right));
-  width:44px; height:44px; border-radius:10px; background:rgba(15,11,7,.8); border:2px solid #5a4a2c;
-  color:#cbbf9a; font-size:1.2rem; font-weight:900; cursor:pointer; pointer-events:auto; display:flex;
-  align-items:center; justify-content:center; }
+  width:44px; height:44px; border-radius:10px; background:rgba(18,13,9,.5); border:1.5px solid rgba(120,95,50,.5);
+  color:#d8cba4; font-size:1.2rem; font-weight:900; cursor:pointer; pointer-events:auto; display:flex;
+  align-items:center; justify-content:center; z-index:62; }
 /* Crosshair de minado (escritorio) */
 #cursor-tile{ position:fixed; width:34px; height:34px; border:2px solid rgba(255,255,255,.75); border-radius:4px;
   pointer-events:none; z-index:32; display:none; box-shadow:0 0 0 1px rgba(0,0,0,.6); }
@@ -477,22 +477,24 @@ const T = {
   COAL:8, IRON:9, GOLD:10, GEM:11, BEDROCK:12, TORCH:13, WORKBENCH:14, FURNACE:15,
   CAVE_FLOWER:16, MUSHROOM:17, COBWEB:18, ANVIL:19, LAVA:20,
   SANDSTONE:21, CACTUS:22, CAMPFIRE:23, GLASS:24,
+  SNOW:25, ICE:26, MARBLE:27, PINE:28, RUIN_BRICK:29, CITY_BRICK:30,
+  GOLD_BRICK:31, CASTLE_BRICK:32, JUNGLE_TREE:33, VINE:34, SWAMP_TREE:35, PUDDLE:36,
 };
 
 const TILE_DEF = {
   [T.AIR]:       { name:'Aire', solid:false },
-  [T.GRASS]:     { name:'Hierba',  solid:true,  col:'#3f7d2f', top:'#5a9e3f', hard:250, drop:'tile:2', hp:35, tool:0 },
-  [T.DIRT]:      { name:'Tierra',  solid:true,  col:'#6b4a2b', hard:200, drop:'tile:2', hp:30, tool:0 },
-  [T.STONE]:     { name:'Roca',    solid:true,  col:'#7a7a7f', hard:400, drop:'tile:3', hp:60, tool:1 },
-  [T.WOOD]:      { name:'Tronco',  solid:true,  col:'#6e4f2e', hard:300, drop:'tile:4', hp:45, tool:0 },
-  [T.LEAF]:      { name:'Hojas',   solid:false, col:'#2e6b2a', hard:80,  drop:'tile:5', hp:8, tool:0, chance:.4 },
-  [T.PLANK]:     { name:'Tablas',  solid:true,  col:'#a5793f', hard:220, drop:'tile:6', hp:30, tool:0 },
-  [T.SAND]:      { name:'Arena',   solid:true,  col:'#d9c07a', hard:150, drop:'tile:7', hp:22, tool:0 },
-  [T.COAL]:      { name:'Carbón',  solid:true,  col:'#3a3a40', spark:'#cfcfcf', hard:500, drop:'mat:coal', hp:70, tool:1, n:[1,2] },
-  [T.IRON]:      { name:'Hierro',  solid:true,  col:'#b0917a', spark:'#e8d8c8', hard:800, drop:'tile:9', hp:100, tool:2 },
-  [T.GOLD]:      { name:'Oro',     solid:true,  col:'#c9a227', spark:'#ffe9a0', hard:1100, drop:'tile:10', hp:130, tool:2 },
-  [T.GEM]:       { name:'Gema',    solid:true,  col:'#7a3ac9', spark:'#c9a0ff', hard:1400, drop:'mat:gem', hp:160, tool:2 },
-  [T.BEDROCK]:   { name:'Roca madre', solid:true, col:'#1c1a22', hard:Infinity, drop:null, hp:Infinity, tool:9 },
+  [T.GRASS]:     { name:'Hierba',  solid:true,  col:'#4a9c3a', top:'#6cc24a', hard:250, drop:'tile:2', hp:35, tool:0 },
+  [T.DIRT]:      { name:'Tierra',  solid:true,  col:'#7d5a36', hard:200, drop:'tile:2', hp:30, tool:0 },
+  [T.STONE]:     { name:'Roca',    solid:true,  col:'#8f8f96', hard:400, drop:'tile:3', hp:60, tool:1 },
+  [T.WOOD]:      { name:'Tronco',  solid:true,  col:'#8a6438', hard:300, drop:'tile:4', hp:45, tool:0 },
+  [T.LEAF]:      { name:'Hojas',   solid:false, col:'#3f8f34', hard:80,  drop:'tile:5', hp:8, tool:0, chance:.4 },
+  [T.PLANK]:     { name:'Tablas',  solid:true,  col:'#bd8f4a', hard:220, drop:'tile:6', hp:30, tool:0 },
+  [T.SAND]:      { name:'Arena',   solid:true,  col:'#e8cf8a', hard:150, drop:'tile:7', hp:22, tool:0 },
+  [T.COAL]:      { name:'Carbón',  solid:true,  col:'#4a4a52', spark:'#d8d8e0', hard:500, drop:'mat:coal', hp:70, tool:1, n:[1,2] },
+  [T.IRON]:      { name:'Hierro',  solid:true,  col:'#c4a488', spark:'#f0dcc8', hard:800, drop:'tile:9', hp:100, tool:2 },
+  [T.GOLD]:      { name:'Oro',     solid:true,  col:'#e0bb30', spark:'#fff0a0', hard:1100, drop:'tile:10', hp:130, tool:2 },
+  [T.GEM]:       { name:'Gema',    solid:true,  col:'#9a52e8', spark:'#d8a8ff', hard:1400, drop:'mat:gem', hp:160, tool:2 },
+  [T.BEDROCK]:   { name:'Roca madre', solid:true, col:'#2c2833', hard:Infinity, drop:null, hp:Infinity, tool:9 },
   [T.TORCH]:     { name:'Antorcha', solid:false, col:'#ffcc55', light:true, hard:60, drop:'tile:13', hp:6, tool:0 },
   [T.WORKBENCH]: { name:'Mesa de trabajo', solid:false, col:'#b5854a', station:'craft', hard:250, drop:'tile:14', hp:30, tool:0 },
   [T.FURNACE]:   { name:'Horno',   solid:false, col:'#8a8a92', station:'smelt', light:true, hard:400, drop:'tile:15', hp:50, tool:1 },
@@ -501,46 +503,28 @@ const TILE_DEF = {
   [T.COBWEB]:    { name:'Telaraña', solid:false, col:'#d8d8e8', hard:70, drop:'tile:18', hp:7, tool:0 },
   [T.ANVIL]:     { name:'Yunque',  solid:false, col:'#5a5a66', station:'forge', light:true, hard:600, drop:'tile:19', hp:70, tool:1 },
   [T.LAVA]:      { name:'Lava',    solid:false, col:'#ff6a1a', hazard:40, dmgType:'fire', hard:Infinity, drop:null, hp:Infinity, tool:9 },
-  [T.SANDSTONE]: { name:'Arenisca', solid:true,  col:'#c9a96a', hard:300, drop:'tile:21', hp:45, tool:1 },
-  [T.CACTUS]:    { name:'Cactus',  solid:true,  col:'#4a9e4a', hard:180, drop:'tile:22', hp:25, tool:0 },
+  [T.SANDSTONE]: { name:'Arenisca', solid:true,  col:'#d4b678', hard:300, drop:'tile:21', hp:45, tool:1 },
+  [T.CACTUS]:    { name:'Cactus',  solid:true,  col:'#54b054', hard:180, drop:'tile:22', hp:25, tool:0 },
   [T.CAMPFIRE]:  { name:'Fogata',  solid:false, col:'#ff8a3a', light:true, checkpoint:true, hard:120, drop:'tile:23', hp:14, tool:0 },
   [T.GLASS]:     { name:'Vidrio',  solid:true,  col:'rgba(180,220,240,.45)', hard:110, drop:'tile:24', hp:14, tool:0 },
+  // --- Fase 3 ---
+  [T.SNOW]:      { name:'Nieve',   solid:true,  col:'#eef4ff', top:'#ffffff', hard:110, drop:'tile:25', hp:16, tool:0 },
+  [T.ICE]:       { name:'Hielo',   solid:true,  col:'#a8d8f0', top:'#d0ecfa', hard:220, drop:'tile:26', hp:30, tool:1, slippery:true },
+  [T.MARBLE]:    { name:'Mármol',  solid:true,  col:'#e8e4dc', top:'#f4f2ec', hard:420, drop:'tile:27', hp:55, tool:1 },
+  [T.PINE]:      { name:'Pino',    solid:true,  col:'#2a5a3a', hard:240, drop:'tile:4', hp:40, tool:0 },
+  [T.RUIN_BRICK]:{ name:'Ladrillo en ruinas', solid:true, col:'#6a6a78', hard:340, drop:'tile:29', hp:48, tool:1 },
+  [T.CITY_BRICK]:{ name:'Ladrillo urbano', solid:true, col:'#7a6448', hard:380, drop:'tile:30', hp:52, tool:1 },
+  [T.GOLD_BRICK]:{ name:'Ladrillo dorado', solid:true, col:'#d8b850', hard:500, drop:'tile:31', hp:65, tool:1 },
+  [T.CASTLE_BRICK]:{ name:'Sillería de castillo', solid:true, col:'#5a5a70', hard:600, drop:'tile:32', hp:75, tool:2 },
+  [T.JUNGLE_TREE]:{ name:'Árbol tropical', solid:true, col:'#4a8a3a', hard:320, drop:'tile:4', hp:50, tool:0 },
+  [T.VINE]:      { name:'Liana',   solid:false, col:'#3f8f34', hard:70, drop:'tile:16', hp:6, tool:0 },  // da fibra
+  [T.SWAMP_TREE]:{ name:'Árbol del pantano', solid:true, col:'#4a5a34', hard:280, drop:'tile:4', hp:45, tool:0 },
+  [T.PUDDLE]:    { name:'Charca',  solid:false, col:'#4a6a4a', hazard:0, hard:80, drop:'tile:2', hp:8, tool:0 }, // decorativa, no daña
 };
 
 // ---------------- BIOMAS ----------------
-// Regiones horizontales del mundo (en tiles). DESERT_X marca la transición bosque↔desierto.
-const DESERT_X = 170;
-const CAVE_Y_FRAC = 0.42; // debajo de esta fracción de altura (bajo superficie+4) se considera caverna
-
-const BIOMES = {
-  bosque: {
-    id:'bosque', name:'Bosque Marchito', zone:1,
-    sky:['#8fb8d8','#c9d8e2'],
-    parallax:['#5a7d9a','#3f5f7a','#2a4a5e'],
-    enemies:['slime','wolf','bandit'],
-    critters:['bunny','bird','squirrel'],
-    music:[220, 261.6, 293.7, 349.2, 392, 440, 523.2],
-    musicT:.65,
-  },
-  desierto: {
-    id:'desierto', name:'Desierto del Rey Muerto', zone:2,
-    sky:['#e8c898','#f0dcaa'],
-    parallax:['#d9b078','#c09058','#a87840'],
-    enemies:['scorpion','mummy','vulture'],
-    critters:['lizard','camel'],
-    music:[196, 233.1, 261.6, 311.1, 349.2, 392],
-    musicT:.8,
-  },
-  caverna: {
-    id:'caverna', name:'Cavernas Podridas', zone:3,
-    sky:['#141210','#0a0806'],
-    parallax:['#221d16','#2b241a','#1a1610'],
-    enemies:['bat','spider','golem'],
-    critters:['firefly','mouse'],
-    music:[110, 130.8, 146.8, 174.6, 196, 220],
-    musicT:.9,
-  },
-};
+// (Fase 3) Los biomas viven en biomas.js — data-driven.
+// Aquí solo quedan datos de tiles/items/recetas/enemigos.
 
 // ---------------- ITEMS ----------------
 // Cada item: nombre, icono, tipo, stackable, rarity, stats, description
@@ -565,6 +549,18 @@ const ITEMS = {
     22: { name:'Cactus',  icon:'🌵', desc:'Pinchona pero útil.' },
     23: { name:'Fogata',  icon:'🏕️', desc:'Colócala: será tu punto de control.' },
     24: { name:'Vidrio',  icon:'🔷', desc:'Transparente y frágil.' },
+    25: { name:'Nieve',   icon:'❄️', desc:'Fría y compacta.' },
+    26: { name:'Hielo',   icon:'🧊', desc:'Resbaladizo. Cuidado al pisar.' },
+    27: { name:'Mármol',  icon:'⬜', desc:'Piedra noble del Distrito Dorado.' },
+    28: { name:'Pino',    icon:'🌲', desc:'Madera resinosa.' },
+    29: { name:'Ladrillo en ruinas', icon:'🧱', desc:'Resto de un reino caído.' },
+    30: { name:'Ladrillo urbano', icon:'🧱', desc:'De los barrios bajos.' },
+    31: { name:'Ladrillo dorado', icon:'🟨', desc:'Ostentoso y sólido.' },
+    32: { name:'Sillería de castillo', icon:'🏰', desc:'Piedra del Castillo de Valen.' },
+    33: { name:'Árbol tropical', icon:'🌳', desc:'Madera densa de la jungla.' },
+    34: { name:'Liana',   icon:'🌿', desc:'Fibrosa y flexible.' },
+    35: { name:'Árbol del pantano', icon:'🪵', desc:'Húmedo y retorcido.' },
+    36: { name:'Charca',  icon:'💧', desc:'Agua estancada de la ciénaga.' },
   },
   mat: {
     coal:    { name:'Carbón',      icon:'⚫', desc:'Combustible básico.' },
@@ -660,6 +656,36 @@ const ENEMY_DEF = {
   scorpion: { name:'Escorpión',  hp:24, dmg:9, speed:105, xp:15, coins:[2,6], color:'#b8862a', w:26, h:16, ai:'runner', aggro:230, poison:true, knockMul:1.1 },
   mummy:    { name:'Momia real', hp:58, dmg:14, speed:26, xp:32, coins:[5,10], color:'#d8cba8', w:18, h:30, ai:'tank', aggro:170, knockMul:.5 },
   vulture:  { name:'Buitre',      hp:18, dmg:8, speed:60, xp:12, coins:[2,5], color:'#7a5a4a', w:24, h:16, ai:'flyer', aggro:190, knockMul:1 },
+  // --- Fase 3: arquetipos reutilizados con estadísticas por bioma ---
+  // Montaña
+  goat:      { name:'Cabra salvaje', hp:40, dmg:12, speed:90, xp:20, coins:[3,7], color:'#c8bfa8', w:26, h:20, ai:'jumper', aggro:200, knockMul:1.1 },
+  eagle:     { name:'Águila real',  hp:28, dmg:10, speed:85, xp:22, coins:[4,8], color:'#8a6a4a', w:26, h:16, ai:'flyer', aggro:260, knockMul:1 },
+  // Nieve
+  frost_wolf:{ name:'Lobo helado', hp:52, dmg:15, speed:100, xp:30, coins:[4,8], color:'#c8d8e8', w:28, h:20, ai:'runner', aggro:260, knockMul:1 },
+  polar_bear:{ name:'Oso polar',   hp:110, dmg:22, speed:40, xp:55, coins:[8,14], color:'#e8f0f8', w:32, h:26, ai:'tank', aggro:180, knockMul:.3 },
+  ice_specter:{ name:'Espectro de hielo', hp:44, dmg:16, speed:55, xp:38, coins:[6,10], color:'#9ad0f0', w:18, h:28, ai:'ranged', aggro:320, range:210, shootCd:1.4, knockMul:1, slow:true },
+  // Ciudad pobre
+  thug:      { name:'Ratero',      hp:38, dmg:11, speed:85, xp:24, coins:[5,11], color:'#6a5a6a', w:16, h:26, ai:'runner', aggro:230, knockMul:1 },
+  big_thug:  { name:'Matón',       hp:90, dmg:18, speed:34, xp:40, coins:[8,15], color:'#8a5a4a', w:22, h:30, ai:'tank', aggro:180, knockMul:.4 },
+  stray_dog: { name:'Perro callejero', hp:30, dmg:10, speed:95, xp:18, coins:[2,5], color:'#9a8878', w:26, h:18, ai:'runner', aggro:240, knockMul:1 },
+  // Ciudad rica / castillo
+  royal_guard:{ name:'Guardia real', hp:95, dmg:20, speed:30, xp:48, coins:[10,18], color:'#b89840', w:20, h:30, ai:'tank', aggro:190, knockMul:.4 },
+  assassin:  { name:'Asesino',     hp:60, dmg:24, speed:130, xp:52, coins:[12,20], color:'#3a3a48', w:16, h:26, ai:'runner', aggro:300, knockMul:1 },
+  court_mage:{ name:'Mago cortesano', hp:48, dmg:18, speed:50, xp:50, coins:[10,16], color:'#7a4ac9', w:16, h:26, ai:'ranged', aggro:340, range:230, shootCd:1.2, knockMul:1 },
+  fallen_knight:{ name:'Caballero caído', hp:140, dmg:26, speed:36, xp:75, coins:[15,25], color:'#5a5a7a', w:22, h:30, ai:'tank', aggro:200, knockMul:.3 },
+  royal_archer:{ name:'Arquero real', hp:70, dmg:20, speed:55, xp:60, coins:[12,20], color:'#7a6a3a', w:16, h:26, ai:'ranged', aggro:360, range:250, shootCd:1.1, knockMul:1 },
+  // Jungla
+  snake:     { name:'Serpiente',   hp:36, dmg:13, speed:70, xp:32, coins:[4,8], color:'#5a9a4a', w:24, h:12, ai:'patrol', aggro:200, poison:true, knockMul:1 },
+  jaguar:    { name:'Jaguar',      hp:85, dmg:24, speed:120, xp:65, coins:[10,16], color:'#c8983a', w:32, h:18, ai:'runner', aggro:320, knockMul:1 },
+  tribe_warrior:{ name:'Guerrero de la tribu', hp:75, dmg:19, speed:75, xp:58, coins:[8,14], color:'#a06a3a', w:18, h:28, ai:'jumper', aggro:250, knockMul:1 },
+  // Pantano
+  crocodile: { name:'Cocodrilo',   hp:100, dmg:23, speed:60, xp:60, coins:[10,16], color:'#4a7a3a', w:34, h:16, ai:'runner', aggro:230, knockMul:.5 },
+  water_snake:{ name:'Serpiente de agua', hp:40, dmg:14, speed:65, xp:35, coins:[5,9], color:'#3a6a5a', w:26, h:12, ai:'patrol', aggro:210, poison:true, knockMul:1 },
+  swamp_specter:{ name:'Espectro del pantano', hp:55, dmg:17, speed:45, xp:45, coins:[8,13], color:'#7a9a6a', w:18, h:28, ai:'ranged', aggro:300, range:200, shootCd:1.5, knockMul:1 },
+  // Zona del jefe
+  shadow:    { name:'Sombra legendaria', hp:130, dmg:28, speed:110, xp:120, coins:[30,50], color:'#2a1a3a', w:20, h:30, ai:'runner', aggro:400, knockMul:.8 },
+  void_lord: { name:'Señor del vacío', hp:200, dmg:34, speed:60, xp:180, coins:[50,90], color:'#3a0a2a', w:26, h:34, ai:'tank', aggro:280, knockMul:.25 },
+  final_guardian:{ name:'Guardián final', hp:260, dmg:30, speed:55, xp:150, coins:[40,70], color:'#8a1836', w:24, h:32, ai:'ranged', aggro:380, range:260, shootCd:0.9, knockMul:.4 },
 };
 
 // ---------------- LOOT TABLES ----------------
@@ -674,18 +700,32 @@ const LOOT = {
   scorpion: [ {key:'food:cactus_fruit', p:.35, n:[1,2]}, {key:'mat:fiber', p:.25, n:[1,2]} ],
   mummy:    [ {key:'tile:10', p:.4, n:[1,2]}, {key:'mat:fiber', p:.4, n:[1,3]}, {key:'power:heart_amulet', p:.02, n:[1,1]} ],
   vulture:  [ {key:'mat:fiber', p:.35, n:[1,2]} ],
+  // --- Fase 3 ---
+  goat:      [ {key:'tile:3', p:.5, n:[1,2]}, {key:'mat:fiber', p:.3, n:[1,2]} ],
+  eagle:     [ {key:'mat:fiber', p:.4, n:[1,2]}, {key:'food:berry', p:.2, n:[1,2]} ],
+  frost_wolf:[ {key:'tile:26', p:.4, n:[1,2]}, {key:'mat:fiber', p:.4, n:[1,3]} ],
+  polar_bear:[ {key:'tile:25', p:.6, n:[1,3]}, {key:'food:bread', p:.2, n:[1,1]}, {key:'mat:gem', p:.05, n:[1,1]} ],
+  ice_specter:[ {key:'tile:26', p:.5, n:[1,2]}, {key:'mat:arrow', p:.3, n:[2,4]} ],
+  thug:      [ {key:'mat:arrow', p:.4, n:[1,3]}, {key:'food:bread', p:.25, n:[1,1]}, {key:'mat:rawGold', p:.1, n:[1,1]} ],
+  big_thug:  [ {key:'tile:30', p:.4, n:[1,2]}, {key:'food:bread', p:.3, n:[1,1]}, {key:'mat:rawGold', p:.15, n:[1,2]} ],
+  stray_dog: [ {key:'mat:fiber', p:.4, n:[1,2]}, {key:'food:berry', p:.15, n:[1,1]} ],
+  royal_guard:[ {key:'tile:27', p:.5, n:[1,2]}, {key:'mat:rawGold', p:.3, n:[1,2]}, {key:'mat:gem', p:.06, n:[1,1]} ],
+  assassin:  [ {key:'mat:arrow', p:.6, n:[3,6]}, {key:'mat:rawGold', p:.3, n:[1,2]}, {key:'power:heart_amulet', p:.02, n:[1,1]} ],
+  court_mage:[ {key:'mat:gem', p:.25, n:[1,1]}, {key:'tile:26', p:.3, n:[1,2]}, {key:'mat:rawGold', p:.3, n:[1,2]} ],
+  fallen_knight:[ {key:'tile:32', p:.5, n:[1,2]}, {key:'mat:rawIron', p:.4, n:[1,3]}, {key:'mat:gem', p:.1, n:[1,1]} ],
+  royal_archer:[ {key:'mat:arrow', p:.7, n:[4,8]}, {key:'mat:rawIron', p:.3, n:[1,2]} ],
+  snake:     [ {key:'tile:16', p:.4, n:[1,2]}, {key:'mat:fiber', p:.3, n:[1,2]} ],
+  jaguar:    [ {key:'food:cactus_fruit', p:.2, n:[1,2]}, {key:'mat:gem', p:.08, n:[1,1]}, {key:'mat:fiber', p:.4, n:[2,4]} ],
+  tribe_warrior:[ {key:'tile:4', p:.5, n:[2,4]}, {key:'mat:arrow', p:.4, n:[2,5]}, {key:'mat:gem', p:.05, n:[1,1]} ],
+  crocodile: [ {key:'tile:2', p:.6, n:[1,3]}, {key:'mat:fiber', p:.4, n:[2,4]}, {key:'mat:gem', p:.06, n:[1,1]} ],
+  water_snake:[ {key:'tile:16', p:.4, n:[1,2]}, {key:'mat:slime', p:.3, n:[1,2]} ],
+  swamp_specter:[ {key:'tile:16', p:.5, n:[1,3]}, {key:'mat:gem', p:.1, n:[1,1]} ],
+  shadow:    [ {key:'mat:gem', p:.5, n:[1,3]}, {key:'mat:rawGold', p:.5, n:[2,4]} ],
+  void_lord: [ {key:'mat:gem', p:.8, n:[2,5]}, {key:'power:heart_amulet', p:.1, n:[1,1]} ],
+  final_guardian:[ {key:'mat:gem', p:.7, n:[3,6]}, {key:'mat:rawGold', p:.6, n:[3,6]}, {key:'power:heart_amulet', p:.08, n:[1,1]} ],
 };
 
-// ---------------- CRITTERS (fauna tierna acariciable) ----------------
-const CRITTER_DEF = {
-  bunny:   { name:'Conejito', color:'#e8d8c8', w:16, h:14, xp:1, kind:'hopper' },
-  bird:    { name:'Pajarillo', color:'#e8b23a', w:14, h:12, xp:1, kind:'bird' },
-  squirrel:{ name:'Ardilla',  color:'#b06a3a', w:14, h:12, xp:1, kind:'hopper' },
-  lizard:  { name:'Lagartija', color:'#9ac96a', w:16, h:10, xp:1, kind:'hopper' },
-  camel:   { name:'Camejito', color:'#d8b88a', w:26, h:20, xp:1, kind:'hopper' },
-  firefly: { name:'Luciérnaga', color:'#ffe98a', w:8, h:8, xp:1, kind:'bird', glow:true },
-  mouse:   { name:'Ratoncito', color:'#a8a8b8', w:12, h:10, xp:1, kind:'hopper' },
-};
+// (Fase 3) Los critters viven en critters.js — data-driven por arquetipo.
 
 // ---------------- AUDIO (síntesis WebAudio, sin assets) ----------------
 const SFX = {
@@ -710,16 +750,267 @@ const SFX = {
 
 const RARITY_COLORS = { common:'#cbbf9a', rare:'#7ab0d8', epic:'#b07ad8', legendary:'#e8b23a' };
 
-// ====== world.js ======
+// ====== biomas.js ======
 // ============================================================
-// ROTTEN EMPIRE — Fase 2 · world.js
-// Mundo tile-based procedural con seed · 3 biomas horizontales:
-// bosque (izq) → desierto (der) y cavernas bajo la superficie
+// ROTTEN EMPIRE — Fase 3 · biomas.js
+// Contrato data-driven: el motor no conoce ningún bioma,
+// solo lee esta estructura. Añadir un bioma = añadir un objeto.
 // ============================================================
 
-const TILE = 16;              // px por tile
-const WORLD_W = 400;          // ancho en tiles
-const WORLD_H = 96;           // alto en tiles
+// Orden horizontal del mundo (x0 en tiles se calcula en world.js).
+// gen: minHeight/maxHeight (0=cielo, 1=fondo), caveFrequency, treeDensity
+// enemies/critters: [{id, weight}] — spawn ponderado; level = nivel mínimo de aparición
+// lighting.ambient: 1 = sin capa de oscuridad; playerLight: 0-1 radio extra del jugador
+// weather: partículas ambientales por bioma
+// music: escala pentatónica (Hz) + tempo; sin assets externos
+const BIOMES = {
+  reino_natal: {
+    id:'reino_natal', name:'Ruinas de tu Reino', tier:1, unlockLevel:1, x0:0,
+    gen:{ minHeight:0.26, maxHeight:0.34, caveFreq:0.18, treeDensity:0.06, rough:8 },
+    tiles:{ surface:'#7a8a56', subsurface:'#6a5a3a', deep:'#4a4a58', accent:'#c0a050', skyTop:'#a8a8c8', skyBot:'#d8c8b0' },
+    parallax:['#8a8aa8','#6a5a7a','#4a3a5a'],
+    deco:{ ruinDensity:0.05, ruinColor:'#5a5a66' },
+    resources:[ {id:'tile:4', lvl:1}, {id:'tile:3', lvl:1}, {id:'tile:9', lvl:2} ],
+    enemies:[ {id:'slime', weight:50}, {id:'bandit', weight:30}, {id:'wolf', weight:20, minLevel:2} ],
+    critters:[ {id:'bunny', weight:50}, {id:'bird', weight:30}, {id:'squirrel', weight:20} ],
+    music:{ scale:[196, 233.1, 261.6, 311.1, 349.2], t:0.9 },
+    weather:{ type:'ash', density:0.20, color:'rgba(120,110,100,' },
+    lighting:{ ambient:0.85, playerLight:0.15 },
+    entryLine:'Un niño desterrado mira por última vez las cenizas de su hogar.',
+  },
+  bosque: {
+    id:'bosque', name:'Bosque de los Susurros', tier:1, unlockLevel:1, x0:40,
+    gen:{ minHeight:0.26, maxHeight:0.38, caveFreq:0.22, treeDensity:0.16, rough:10 },
+    tiles:{ surface:'#4a9c3a', subsurface:'#7d5a36', deep:'#5a5a68', accent:'#6cc24a', skyTop:'#7ec3e8', skyBot:'#cfe8f2' },
+    parallax:['#7ba8c4','#54859e','#3a6a78'],
+    deco:{ treeDensity:0.16 },
+    resources:[ {id:'tile:4', lvl:1}, {id:'tile:3', lvl:1}, {id:'tile:8', lvl:1}, {id:'tile:9', lvl:5} ],
+    enemies:[ {id:'slime', weight:60}, {id:'wolf', weight:25, minLevel:3}, {id:'bandit', weight:15, minLevel:3} ],
+    critters:[ {id:'bunny', weight:50}, {id:'squirrel', weight:30}, {id:'bird', weight:20} ],
+    music:{ scale:[220, 261.6, 293.7, 349.2, 392, 440, 523.2], t:0.65 },
+    weather:{ type:'leaves', density:0.15, color:'rgba(120,190,80,' },
+    lighting:{ ambient:0.95, playerLight:0 },
+    entryLine:'El aire huele a tierra mojada y a algo antiguo.',
+  },
+  caverna: {
+    id:'caverna', name:'Cavernas Profundas', tier:2, unlockLevel:3, x0:null, // bioma vertical: bajo superficie en cualquier x
+    gen:{ minHeight:0.50, maxHeight:0.70, caveFreq:0.75, treeDensity:0, rough:6 },
+    tiles:{ surface:'#8f8f96', subsurface:'#6a6a76', deep:'#3a3a48', accent:'#8ad0ff', skyTop:'#241f2e', skyBot:'#120e18' },
+    parallax:['#3a3048','#2b2438','#1e1828'],
+    deco:{ caveFlower:0.10, mushroom:0.06, cobweb:0.05 },
+    resources:[ {id:'tile:3', lvl:1}, {id:'tile:8', lvl:1}, {id:'tile:9', lvl:2}, {id:'tile:10', lvl:10}, {id:'mat:gem', lvl:15} ],
+    enemies:[ {id:'bat', weight:50}, {id:'spider', weight:30}, {id:'golem', weight:20, minLevel:8} ],
+    critters:[ {id:'firefly', weight:60}, {id:'mouse', weight:40} ],
+    music:{ scale:[110, 130.8, 146.8, 174.6, 196, 220], t:0.9 },
+    weather:{ type:null, density:0 },
+    lighting:{ ambient:0.45, playerLight:0.75 },
+    entryLine:'La oscuridad respira. Algo brilla más allá.',
+  },
+  desierto: {
+    id:'desierto', name:'El Gran Yermo', tier:2, unlockLevel:5, x0:170,
+    gen:{ minHeight:0.24, maxHeight:0.32, caveFreq:0.15, treeDensity:0.02, rough:5, dunes:true },
+    tiles:{ surface:'#e8cf8a', subsurface:'#d4b678', deep:'#8a6a3a', accent:'#54b054', skyTop:'#ffd98a', skyBot:'#ffefc0' },
+    parallax:['#e8b070','#d09550','#b57e3a'],
+    deco:{ cactusDensity:0.10 },
+    resources:[ {id:'tile:7', lvl:1}, {id:'tile:21', lvl:1}, {id:'tile:10', lvl:8} ],
+    enemies:[ {id:'scorpion', weight:45}, {id:'vulture', weight:30}, {id:'mummy', weight:25, minLevel:6} ],
+    critters:[ {id:'lizard', weight:60}, {id:'camel', weight:40} ],
+    music:{ scale:[196, 233.1, 261.6, 311.1, 349.2, 392], t:0.8 },
+    weather:{ type:'sand', density:0.35, color:'rgba(220,190,130,' },
+    lighting:{ ambient:1.0, playerLight:0 },
+    entryLine:'El sol golpea como una sentencia.',
+  },
+  montana: {
+    id:'montana', name:'Picos de la Ruina', tier:3, unlockLevel:10, x0:250,
+    gen:{ minHeight:0.14, maxHeight:0.30, caveFreq:0.30, treeDensity:0.04, rough:18 }, // terreno alto y escarpado
+    tiles:{ surface:'#9a9aa4', subsurface:'#7a7a88', deep:'#5a5a6a', accent:'#c8c8d8', skyTop:'#9cc4e8', skyBot:'#dce8f5' },
+    parallax:['#8aa0b8','#5a6a80','#4a5a70'],
+    deco:{ spikeDensity:0.06 },
+    resources:[ {id:'tile:3', lvl:1}, {id:'tile:9', lvl:5}, {id:'tile:8', lvl:1} ],
+    enemies:[ {id:'eagle', weight:30}, {id:'goat', weight:40}, {id:'golem', weight:30, minLevel:12} ],
+    critters:[ {id:'marmot', weight:40}, {id:'goat_kid', weight:30}, {id:'hawk', weight:30} ],
+    music:{ scale:[246.9, 293.7, 329.6, 392, 440], t:0.7 },
+    weather:{ type:'wind', density:0.25, color:'rgba(200,210,230,' },
+    lighting:{ ambient:0.9, playerLight:0 },
+    entryLine:'El viento silba entre rocas que han visto imperios caer.',
+  },
+  nieve: {
+    id:'nieve', name:'Tierras Heladas', tier:4, unlockLevel:15, x0:320,
+    gen:{ minHeight:0.22, maxHeight:0.34, caveFreq:0.35, treeDensity:0.08, rough:9 },
+    tiles:{ surface:'#e8f0fa', subsurface:'#b8c8dc', deep:'#7a8aa4', accent:'#ffffff', skyTop:'#b8d4f0', skyBot:'#e8f2fc' },
+    parallax:['#c0d0e8','#8aa0c0','#6a80a0'],
+    deco:{ pineDensity:0.10, snowCap:true },
+    resources:[ {id:'tile:3', lvl:1}, {id:'tile:9', lvl:5}, {id:'tile:26', lvl:10} ], // 26 = hielo
+    enemies:[ {id:'frost_wolf', weight:45}, {id:'ice_specter', weight:30, minLevel:18}, {id:'polar_bear', weight:25, minLevel:20} ],
+    critters:[ {id:'penguin', weight:40}, {id:'arctic_fox', weight:30}, {id:'seal', weight:30} ],
+    music:{ scale:[261.6, 311.1, 349.2, 415.3, 466.2], t:1.1 },
+    weather:{ type:'snow', density:0.5, color:'rgba(255,255,255,' },
+    lighting:{ ambient:0.8, playerLight:0.2 },
+    entryLine:'El frío muerde, pero aquí nada se olvida.',
+  },
+  ciudad_pobre: {
+    id:'ciudad_pobre', name:'Barrios Bajos de Valen', tier:3, unlockLevel:12, x0:390,
+    gen:{ minHeight:0.24, maxHeight:0.30, caveFreq:0.10, treeDensity:0, rough:4, flat:true }, // terreno plano urbano
+    tiles:{ surface:'#8a7a5a', subsurface:'#6a5a42', deep:'#4a4a52', accent:'#a89468', skyTop:'#98a8b8', skyBot:'#c8c0a8' },
+    parallax:['#6a6a7a','#4a4a5a','#3a3a48'],
+    deco:{ houseDensity:0.12, houseColor:'#5a4a3a', lampDensity:0.08 },
+    resources:[ {id:'tile:4', lvl:1}, {id:'tile:3', lvl:1}, {id:'tile:9', lvl:3} ],
+    enemies:[ {id:'thug', weight:50}, {id:'stray_dog', weight:30}, {id:'big_thug', weight:20, minLevel:14} ],
+    critters:[ {id:'city_cat', weight:50}, {id:'pigeon', weight:30}, {id:'rat', weight:20} ],
+    music:{ scale:[174.6, 207.7, 233.1, 277.2, 311.1], t:0.75 },
+    weather:{ type:'none', density:0 },
+    lighting:{ ambient:0.75, playerLight:0.3 },
+    entryLine:'Aquí nadie mira dos veces a un niño desterrado.',
+  },
+  jungla: {
+    id:'jungla', name:'Jungla de los Dioses Verdes', tier:5, unlockLevel:30, x0:450,
+    gen:{ minHeight:0.20, maxHeight:0.36, caveFreq:0.40, treeDensity:0.35, rough:12 },
+    tiles:{ surface:'#3aa04a', subsurface:'#2a7a34', deep:'#1a5a28', accent:'#8ae05a', skyTop:'#8ac8b0', skyBot:'#d8f0c8' },
+    parallax:['#5aa86a','#3a7a4a','#2a5a38'],
+    deco:{ jungleTreeDensity:0.30, vineDensity:0.10 },
+    resources:[ {id:'tile:4', lvl:1}, {id:'tile:3', lvl:1}, {id:'tile:9', lvl:5}, {id:'mat:gem', lvl:35} ],
+    enemies:[ {id:'snake', weight:40}, {id:'jaguar', weight:30, minLevel:32}, {id:'tribe_warrior', weight:30, minLevel:35} ],
+    critters:[ {id:'parrot', weight:40}, {id:'monkey', weight:40}, {id:'golden_frog', weight:20} ],
+    music:{ scale:[220, 246.9, 293.7, 329.6, 392, 440], t:0.55 },
+    weather:{ type:'rain', density:0.4, color:'rgba(140,180,230,' },
+    lighting:{ ambient:0.8, playerLight:0.15 },
+    entryLine:'La selva observa. Y no perdona.',
+  },
+  pantano: {
+    id:'pantano', name:'Ciénaga de los Ahogados', tier:5, unlockLevel:35, x0:510,
+    gen:{ minHeight:0.30, maxHeight:0.40, caveFreq:0.30, treeDensity:0.10, rough:3, swamp:true },
+    tiles:{ surface:'#5a7a3a', subsurface:'#4a5a2a', deep:'#3a4a24', accent:'#8aa04a', skyTop:'#8a9a7a', skyBot:'#b8c0a0' },
+    parallax:['#5a6a4a','#3a4a2a','#2a3a20'],
+    deco:{ swampTreeDensity:0.08, puddleDensity:0.25 },
+    resources:[ {id:'tile:4', lvl:1}, {id:'tile:3', lvl:1}, {id:'tile:16', lvl:28} ],
+    enemies:[ {id:'crocodile', weight:40}, {id:'water_snake', weight:30}, {id:'swamp_specter', weight:30, minLevel:38} ],
+    critters:[ {id:'frog', weight:50}, {id:'dragonfly', weight:30}, {id:'turtle', weight:20} ],
+    music:{ scale:[155.6, 185, 207.7, 233.1, 277.2], t:1.2 },
+    weather:{ type:'fog', density:0.4, color:'rgba(180,190,170,' },
+    lighting:{ ambient:0.65, playerLight:0.35 },
+    entryLine:'Cada paso suena a algo que se hunde.',
+  },
+  ciudad_rica: {
+    id:'ciudad_rica', name:'Distrito Dorado de Valen', tier:5, unlockLevel:25, x0:570,
+    gen:{ minHeight:0.24, maxHeight:0.28, caveFreq:0.05, treeDensity:0.04, rough:3, flat:true },
+    tiles:{ surface:'#e0cc8a', subsurface:'#c0a868', deep:'#8a7a4a', accent:'#ffd700', skyTop:'#ffe8a8', skyBot:'#fff2c8' },
+    parallax:['#d8b860','#a88840','#806028'],
+    deco:{ houseDensity:0.10, houseColor:'#c8a860', lampDensity:0.10, fountain:true },
+    resources:[ {id:'tile:27', lvl:20}, {id:'tile:10', lvl:15}, {id:'tile:3', lvl:1} ], // 27 = mármol
+    enemies:[ {id:'royal_guard', weight:50, minLevel:26}, {id:'assassin', weight:30, minLevel:28}, {id:'court_mage', weight:20, minLevel:30} ],
+    critters:[ {id:'persian_cat', weight:40}, {id:'songbird', weight:30}, {id:'fancy_dog', weight:30} ],
+    music:{ scale:[329.6, 392, 440, 493.9, 587.3], t:0.5 },
+    weather:{ type:'petals', density:0.20, color:'rgba(255,180,200,' },
+    lighting:{ ambient:0.95, playerLight:0 },
+    entryLine:'El oro brilla más cuando sabes que te lo robaron.',
+  },
+  reino_castillo: {
+    id:'reino_castillo', name:'Castillo de Valen', tier:7, unlockLevel:50, x0:630,
+    gen:{ minHeight:0.20, maxHeight:0.32, caveFreq:0.20, treeDensity:0, rough:8, castle:true },
+    tiles:{ surface:'#8a8a98', subsurface:'#6a6a7a', deep:'#4a4a5c', accent:'#c0a050', skyTop:'#3a3a4a', skyBot:'#5a5a70' },
+    parallax:['#2a2a3a','#1e1e2c','#14141f'],
+    deco:{ castleDensity:0.06, wallDensity:0.10 },
+    resources:[ {id:'tile:3', lvl:1}, {id:'tile:9', lvl:10}, {id:'tile:27', lvl:45} ],
+    enemies:[ {id:'fallen_knight', weight:40, minLevel:52}, {id:'royal_archer', weight:30, minLevel:55}, {id:'royal_guard', weight:30, minLevel:58} ],
+    critters:[ {id:'raven', weight:50}, {id:'royal_cat', weight:30}, {id:'castle_mouse', weight:20} ],
+    music:{ scale:[110, 130.8, 164.8, 196, 220, 261.6], t:0.85 },
+    weather:{ type:'ash', density:0.15, color:'rgba(100,100,110,' },
+    lighting:{ ambient:0.6, playerLight:0.35 },
+    entryLine:'Aquí te llamaron traidor. Aquí empezará la verdad.',
+  },
+  zona_jefe: {
+    id:'zona_jefe', name:'El Corazón del Legendario', tier:10, unlockLevel:95, x0:690,
+    gen:{ minHeight:0.28, maxHeight:0.40, caveFreq:0.50, treeDensity:0, rough:14 },
+    tiles:{ surface:'#3a1830', subsurface:'#2a1020', deep:'#1a0a18', accent:'#ff2a6a', skyTop:'#1a0a12', skyBot:'#3a0a1e' },
+    parallax:['#3a0a1e','#5a0a2a','#7a0a34'],
+    deco:{ spikeDensity:0.10, spikeColor:'#8a1836' },
+    resources:[ {id:'mat:gem', lvl:90}, {id:'tile:9', lvl:50} ],
+    enemies:[ {id:'shadow', weight:50, minLevel:95}, {id:'void_lord', weight:30, minLevel:98}, {id:'final_guardian', weight:20, minLevel:100} ],
+    critters:[ {id:'free_soul', weight:50} ], // almas liberadas: los animalitos de la zona del jefe
+    music:{ scale:[103.8, 123.5, 138.6, 155.6, 185], t:1.3 },
+    weather:{ type:'red_ash', density:0.4, color:'rgba(255,60,90,' },
+    lighting:{ ambient:0.30, playerLight:0.6 },
+    entryLine:'Aquí terminó tu padre. Aquí empieza tu venganza.',
+  },
+};
+
+// Orden horizontal para world.js (caverna es vertical, va aparte)
+const BIOME_ORDER = ['reino_natal','bosque','desierto','montana','nieve','ciudad_pobre','jungla','pantano','ciudad_rica','reino_castillo','zona_jefe'];
+
+// Ancho del mundo total en tiles (cada bioma ~70-90 tiles + zona Jefe al final)
+const WORLD_W_TILES = 760;
+
+// Selección ponderada (enemigos/critters con weight)
+function pickWeighted(list, rng=Math.random, filter=()=>true){
+  const avail = list.filter(filter);
+  if (!avail.length) return null;
+  const total = avail.reduce((s,e)=>s+e.weight, 0);
+  let r = rng() * total;
+  for (const e of avail){ r -= e.weight; if (r <= 0) return e; }
+  return avail[avail.length-1];
+}
+
+// ====== critters.js ======
+// ============================================================
+// ROTTEN EMPIRE — Fase 3 · critters.js
+// Registro data-driven de animalitos tiernos por arquetipo.
+// kind: hopper (salta) | bird (vuela) | walker (camina) | swimmer (nada en charcos)
+// glow: emite luz. xp: recompensa por acariciar (una vez).
+// ============================================================
+const CRITTERS = {
+  // --- Reino natal / Bosque ---
+  bunny:      { name:'Conejito',     color:'#e8d8c8', w:16, h:14, kind:'hopper', xp:3, ears:'long' },
+  squirrel:   { name:'Ardilla',      color:'#b06a3a', w:14, h:12, kind:'hopper', xp:3, tail:'fluffy' },
+  bird:       { name:'Pajarillo',    color:'#e8b23a', w:14, h:12, kind:'bird',   xp:3 },
+  // --- Caverna ---
+  firefly:    { name:'Luciérnaga',   color:'#ffe98a', w:8,  h:8,  kind:'bird',   xp:3, glow:true },
+  mouse:      { name:'Ratoncito',    color:'#a8a8b8', w:12, h:10, kind:'hopper', xp:3, tail:'thin' },
+  // --- Desierto ---
+  lizard:     { name:'Lagartija',    color:'#9ac96a', w:16, h:10, kind:'hopper', xp:3 },
+  camel:      { name:'Camejito',     color:'#d8b88a', w:26, h:20, kind:'walker', xp:3, hump:true },
+  // --- Montaña ---
+  marmot:     { name:'Marmota',      color:'#a8885a', w:18, h:14, kind:'hopper', xp:3, chubby:true },
+  goat_kid:   { name:'Cabrilla',     color:'#d8d0c0', w:16, h:14, kind:'hopper', xp:3, horns:true },
+  hawk:       { name:'Aguilucho',   color:'#b08a5a', w:18, h:12, kind:'bird',   xp:3 },
+  // --- Nieve ---
+  penguin:    { name:'Pingüino',     color:'#2a2a3a', w:16, h:18, kind:'walker', xp:3, belly:'#f0f0f8', waddle:true },
+  arctic_fox: { name:'Zorro ártico', color:'#e8ecf4', w:18, h:14, kind:'hopper', xp:3, tail:'fluffy', ears:'pointy' },
+  seal:       { name:'Foquita',      color:'#c8d0dc', w:22, h:12, kind:'walker', xp:3, whiskers:true },
+  // --- Ciudad pobre / rica ---
+  city_cat:   { name:'Gato callejero', color:'#6a6a72', w:16, h:14, kind:'walker', xp:3, cat:true, tail:'thin' },
+  pigeon:     { name:'Paloma',       color:'#b0b0c0', w:14, h:12, kind:'bird',   xp:3 },
+  rat:        { name:'Rata',         color:'#8a8a92', w:14, h:10, kind:'hopper', xp:3, tail:'thin' },
+  persian_cat:{ name:'Gato persa',  color:'#f0e8d8', w:16, h:14, kind:'walker', xp:3, cat:true, tail:'fluffy' },
+  songbird:   { name:'Pájaro cantor',color:'#7ac0e8', w:14, h:12, kind:'bird',   xp:3, crest:true },
+  fancy_dog:  { name:'Perrito fino', color:'#e8c8a8', w:18, h:14, kind:'walker', xp:3, floppy_ears:true },
+  // --- Jungla ---
+  parrot:     { name:'Loro',         color:'#e85a3a', w:16, h:14, kind:'bird',   xp:3, crest:true },
+  monkey:     { name:'Monito',       color:'#9a6a3a', w:16, h:16, kind:'hopper', xp:3, tail:'curl' },
+  golden_frog:{ name:'Rana dorada', color:'#e8c832', w:12, h:10, kind:'hopper', xp:5, glow:true },
+  // --- Pantano ---
+  frog:       { name:'Ranita',       color:'#6ac96a', w:12, h:10, kind:'hopper', xp:3 },
+  dragonfly:  { name:'Libélula',     color:'#7ac8e8', w:14, h:8,  kind:'bird',   xp:3, glow:true },
+  turtle:     { name:'Tortuguita',   color:'#6a8a5a', w:20, h:12, kind:'walker', xp:3, shell:true },
+  // --- Castillo / zona jefe ---
+  raven:      { name:'Cuervo',       color:'#1a1a22', w:16, h:12, kind:'bird',   xp:3 },
+  royal_cat:  { name:'Gato real',    color:'#8a5a2a', w:16, h:14, kind:'walker', xp:3, cat:true, crown:true },
+  castle_mouse:{name:'Ratón de castillo', color:'#9a8a78', w:12, h:10, kind:'hopper', xp:3, tail:'thin' },
+  free_soul:  { name:'Alma libre',   color:'#b0e8ff', w:10, h:12, kind:'bird',   xp:10, glow:true },
+};
+
+// Los que aparecían en F2 con otros ids siguen funcionando (alias)
+const CRITTER_ALIASES = { bird:'songbird' };
+
+// ====== world.js ======
+// ============================================================
+// ROTTEN EMPIRE — Fase 3 · world.js
+// Mundo procedural con seed · 11 biomas horizontales en franjas
+// (transiciones suaves entre parámetros gen) + cavernas verticales
+// ============================================================
+
+const TILE = 16;
+const WORLD_W = 760;   // en tiles (11 biomas × ~70 + colchón)
+const WORLD_H = 96;
 
 // Ruido 1D suave (value noise con interpolación)
 function noise1D(rng, n){
@@ -728,135 +1019,216 @@ function noise1D(rng, n){
   return (x)=>{
     const i = Math.floor(x), f = x - i;
     const a = pts[clamp(i,0,n)], b = pts[clamp(i+1,0,n)];
-    const t = f*f*(3-2*f); // smoothstep
+    const t = f*f*(3-2*f);
     return a + (b-a)*t;
   };
 }
+
+// Franja horizontal de cada bioma: [x0, x1)
+function biomeStrips(){
+  const strips = [];
+  for (const id of BIOME_ORDER){
+    const b = BIOMES[id];
+    const next = BIOME_ORDER[BIOME_ORDER.indexOf(id)+1];
+    const x1 = next ? BIOMES[next].x0 : WORLD_W;
+    strips.push({ id, x0: b.x0, x1 });
+  }
+  return strips;
+}
+
+const FADE = 24; // ancho de transición entre biomas (tiles)
+function lerpH(a,b,t){ return a+(b-a)*t; }
 
 class World {
   constructor(seedStr){
     this.seed = String(seedStr);
     this.w = WORLD_W; this.h = WORLD_H;
     this.tiles = new Uint8Array(this.w * this.h);
-    this.edits = null;              // Map lazy: idx → tile (solo ediciones del jugador)
+    this.edits = null;
     this.spawnX = 0; this.spawnY = 0;
     this.checkpoint = { x:0, y:0 };
+    this.strips = biomeStrips();
     this.generate();
   }
   idx(x,y){ return y * this.w + x; }
   inBounds(x,y){ return x>=0 && y>=0 && x<this.w && y<this.h; }
   get(x,y){ return this.inBounds(x,y) ? this.tiles[this.idx(x,y)] : T.BEDROCK; }
   set(x,y,t){ if (this.inBounds(x,y)) this.tiles[this.idx(x,y)] = t; }
-
   solid(x,y){ return TILE_DEF[this.get(x,y)].solid; }
   light(x,y){ return !!TILE_DEF[this.get(x,y)].light; }
 
-  // Bioma según posición (x en tiles, y en tiles)
+  // bioma por posición: subterráneo → caverna; si no, franja horizontal
   biomeAt(tx, ty){
-    if (ty !== undefined && this.isUnderground(tx,ty)) return 'caverna';
-    return tx >= DESERT_X ? 'desierto' : 'bosque';
+    if (ty !== undefined && this.isUnderground(tx, ty)) return 'caverna';
+    const s = this.stripAt(tx);
+    return s ? s.id : 'bosque';
+  }
+  stripAt(tx){
+    for (const s of this.strips) if (tx >= s.x0 && tx < s.x1) return BIOMES[s.id];
+    return BIOMES.bosque;
   }
 
   // ---------------- GENERACIÓN ----------------
   generate(){
     const rng = makeRng(this.seed);
-    const baseNoise  = noise1D(rng, 64);
-    const detailNoise= noise1D(rng, 128);
-    const duneNoise  = noise1D(makeRng(this.seed+':dunes'), 48);
+    const base = noise1D(rng, 128);
+    const detail = noise1D(makeRng(this.seed+':det'), 256);
 
+    // superficie por franjas: altura objetivo del bioma + ruido del bioma
     const surface = new Array(this.w);
     for (let x = 0; x < this.w; x++){
-      // dunas más suaves en el desierto (transición suave de 40 tiles)
-      const desertFrac = clamp((x - DESERT_X + 20) / 40, 0, 1); // 0=bosque 1=desierto
-      const nForest = baseNoise(x/28)*14 + detailNoise(x/9)*6;
-      const nDune   = duneNoise(x/34)*8 + detailNoise(x/13)*3;
-      surface[x] = Math.floor(this.h*0.28 + nForest*(1-desertFrac) + nDune*desertFrac);
+      const b = this.stripAt(x);
+      const gh = (b.gen.minHeight + b.gen.maxHeight) / 2;
+      const rough = b.gen.rough ?? 8;
+      let h = gh * this.h + (base(x/24) + detail(x/7) - 1) * rough * 0.7;
+      // transición suave con el bioma anterior (fundido de altura)
+      const sIdx = this.strips.findIndex(st => x >= st.x0 && x < st.x1);
+      if (sIdx > 0){
+        const s = this.strips[sIdx];
+        const d = x - s.x0;
+        if (d < FADE){
+          const prev = BIOMES[this.strips[sIdx-1].id];
+          const prevH = ((prev.gen.minHeight+prev.gen.maxHeight)/2) * this.h;
+          const t = d/FADE;
+          h = lerpH(prevH, h, t);
+        }
+      }
+      surface[x] = clamp(Math.floor(h), 8, this.h-30);
+    }
+    // --- Suavizado final: ningún salto brusco entre columnas vecinas ---
+    for (let x=1; x < this.w; x++){
+      const d = surface[x] - surface[x-1];
+      if (d > 5)  surface[x] = surface[x-1] + 5;
+      if (d < -5) surface[x] = surface[x-1] - 5;
     }
     this.surface = surface;
 
-    // --- Relleno vertical ---
+    // --- Relleno por columnas con tiles del bioma ---
     for (let x = 0; x < this.w; x++){
+      const b = this.stripAt(x);
       const s = surface[x];
-      const isDesert = x >= DESERT_X;
       for (let y = 0; y < this.h; y++){
         let t = T.AIR;
-        if (y === s)        t = isDesert ? T.SAND : T.GRASS;
-        else if (y > s && y <= s+3) t = isDesert ? T.SANDSTONE : T.DIRT;
+        if (y === s)        t = this._surfTile(b, x, y);
+        else if (y > s && y <= s+3) t = this._subTile(b);
         else if (y > s+3)   t = T.STONE;
         if (y >= this.h-2)  t = T.BEDROCK;
         if (x < 1 || x >= this.w-1) t = (y>=s) ? T.BEDROCK : T.AIR;
         this.set(x,y,t);
       }
     }
-    // franja de transición: arena se filtra en el borde del bosque
-    for (let x = DESERT_X-8; x < DESERT_X; x++){
-      const s = surface[x];
-      for (let y = s; y <= s+1; y++) if (this.get(x,y)===T.GRASS) this.set(x,y,T.SAND);
-    }
 
-    // --- Cavernas (random walk + blobs) ---
+    // --- Cavernas: random walk continuo, frecuencia según bioma ---
     const caveRng = makeRng(this.seed + ':caves');
-    for (let c = 0; c < 30; c++){
-      let cx = Math.floor(caveRng()*this.w);
-      let cy = Math.floor(surface[clamp(cx,0,this.w-1)] + 4 + caveRng()*(this.h - surface[clamp(cx,0,this.w-1)] - 8));
-      let vx = caveRng() < .5 ? 1 : -1;
-      const steps = 30 + Math.floor(caveRng()*70);
-      for (let i = 0; i < steps; i++){
-        const r = 1.6 + caveRng()*2.2;
+    let cx = 4 + Math.floor(caveRng()*(this.w-8));
+    let cy = Math.floor(this.h*0.5 + caveRng()*this.h*0.25);
+    let vx = caveRng() < .5 ? 1 : -1;
+    let stepsTotal = 0;
+    const caveBudget = 3600;
+    while (stepsTotal < caveBudget){
+      const b = this.stripAt(cx);
+      const freq = b.gen.caveFreq ?? 0.25;
+      const localSteps = Math.floor(20 + caveRng()*50);
+      for (let i = 0; i < localSteps && stepsTotal < caveBudget; i++){
+        const r = 1.4 + caveRng()*2.4;
         this.blob(cx, cy, r, T.AIR, (t)=> t!==T.BEDROCK);
-        cx = clamp(cx + (caveRng()<.7 ? vx : -vx), 2, this.w-3);
-        if (caveRng() < .15) vx = -vx;
-        cy = clamp(cy + Math.floor(caveRng()*3)-1, surface[clamp(cx,0,this.w-1)]+3, this.h-4);
+        cx = clamp(cx + (caveRng()<.75 ? vx : -vx), 3, this.w-4);
+        if (caveRng() < .12) vx = -vx;
+        cy = clamp(cy + Math.floor(caveRng()*3)-1,
+                   surface[clamp(cx,0,this.w-1)] + 4, this.h-4);
+        stepsTotal++;
       }
+      // biomas poco cavernosos: saltos más largos entre tramos
+      const skip = Math.floor(10 + (1 - freq) * 90 * caveRng());
+      cx = clamp(cx + skip * (caveRng()<.5?-1:1), 3, this.w-4);
+      cy = Math.floor(this.h*(0.45 + caveRng()*0.35));
     }
 
-    // --- Menas (vetas). depthFrac = fracción de altura donde empiezan ---
-    this.veins(makeRng(this.seed+':coal'), T.COAL, 44, 5, 9, 0.40);
-    this.veins(makeRng(this.seed+':iron'), T.IRON, 26, 4, 6, 0.45);
-    this.veins(makeRng(this.seed+':gold'), T.GOLD, 16, 3, 5, 0.55);
-    this.veins(makeRng(this.seed+':gem'),  T.GEM,   8, 2, 4, 0.70);
+    // --- Menas en todo el mundo ---
+    this.veins(makeRng(this.seed+':coal'), T.COAL, 90, 5, 9, 0.40);
+    this.veins(makeRng(this.seed+':iron'), T.IRON, 55, 4, 6, 0.45);
+    this.veins(makeRng(this.seed+':gold'), T.GOLD, 34, 3, 5, 0.55);
+    this.veins(makeRng(this.seed+':gem'),  T.GEM,  18, 2, 4, 0.70);
 
-    // --- Playa inicial (arena en el bosque del principio) ---
-    for (let x = 0; x < 14; x++){
-      const s = surface[x];
-      for (let y = s; y <= s+2; y++){
-        const cur = this.get(x,y);
-        if (cur===T.GRASS || cur===T.DIRT) this.set(x,y,T.SAND);
+    // --- Vegetación y estructuras por bioma ---
+    for (const s of this.strips){
+      const b = BIOMES[s.id];
+      const vegRng = makeRng(this.seed + ':veg' + s.id);
+      const flat = (x)=> x+2 < this.w && Math.abs(surface[x]-surface[x+1]) <= 1;
+      if (b.deco?.treeDensity){
+        for (let x = s.x0+3; x < s.x1-3; x++){
+          if (vegRng() < b.deco.treeDensity && flat(x)){ this._tree(x, surface[x], vegRng); x += 2; }
+        }
       }
-    }
-
-    // --- Árboles del bosque (no en desierto) ---
-    const treeRng = makeRng(this.seed+':trees');
-    for (let x = 6; x < DESERT_X-4; x++){
-      if (treeRng() < 0.16 && Math.abs(surface[x]-surface[x+1]) <= 1){
-        const h = 4 + Math.floor(treeRng()*4);
-        const s = surface[x];
-        if (this.get(x,s) !== T.GRASS) continue;
-        for (let i = 1; i <= h; i++) this.set(x, s-i, T.WOOD);
-        for (let lx = x-2; lx <= x+2; lx++)
-          for (let ly = s-h-2; ly <= s-h+1; ly++){
-            const dx=Math.abs(lx-x), dy=ly-(s-h);
-            if (dx+Math.abs(dy) <= 3 && this.get(lx,ly)===T.AIR && treeRng() < .92) this.set(lx,ly,T.LEAF);
+      if (b.deco?.pineDensity){
+        for (let x = s.x0+3; x < s.x1-3; x++){
+          if (vegRng() < b.deco.pineDensity && flat(x)){ this._pine(x, surface[x], vegRng); x += 2; }
+        }
+      }
+      if (b.deco?.jungleTreeDensity){
+        for (let x = s.x0+3; x < s.x1-3; x++){
+          if (vegRng() < b.deco.jungleTreeDensity){ this._jungleTree(x, surface[x], vegRng); x += 2; }
+        }
+        for (let x = s.x0+3; x < s.x1-3; x++){
+          if (vegRng() < (b.deco.vineDensity||0)){
+            const sy = surface[x];
+            for (let y = sy-1; y > sy-4; y--) if (this.get(x,y)===T.AIR) this.set(x,y,T.VINE);
           }
-        x += 2;
+        }
       }
-    }
-
-    // --- Cactus del desierto ---
-    const cactusRng = makeRng(this.seed+':cactus');
-    for (let x = DESERT_X+6; x < this.w-6; x++){
-      if (cactusRng() < 0.10 && Math.abs(surface[x]-surface[x+1]) <= 1){
-        const h = 2 + Math.floor(cactusRng()*2);
-        const s = surface[x];
-        if (this.get(x,s) !== T.SAND) continue;
-        for (let i = 1; i <= h; i++) if (this.get(x,s-i)===T.AIR) this.set(x, s-i, T.CACTUS);
-        x += 3;
+      if (b.deco?.cactusDensity){
+        for (let x = s.x0+6; x < s.x1-3; x++){
+          if (vegRng() < b.deco.cactusDensity && flat(x)){
+            const h2 = 2 + Math.floor(vegRng()*2);
+            for (let i = 1; i <= h2; i++) if (this.get(x,surface[x]-i)===T.AIR) this.set(x, surface[x]-i, T.CACTUS);
+            x += 3;
+          }
+        }
+      }
+      if (b.deco?.swampTreeDensity){
+        for (let x = s.x0+3; x < s.x1-3; x++){
+          if (vegRng() < b.deco.swampTreeDensity){ this._swampTree(x, surface[x], vegRng); x += 2; }
+        }
+        for (let x = s.x0+2; x < s.x1-2; x++){
+          if (vegRng() < (b.deco.puddleDensity||0)*0.3
+              && this.get(x, surface[x])!==T.BEDROCK && this.get(x, surface[x])!==T.AIR){
+            this.set(x, surface[x], T.PUDDLE);
+            if (vegRng()<.5 && x+1 < this.w && this.get(x+1, surface[x])!==T.BEDROCK && this.get(x+1, surface[x])!==T.AIR)
+              this.set(x+1, surface[x], T.PUDDLE);
+          }
+        }
+      }
+      if (b.deco?.spikeDensity){
+        for (let x = s.x0+3; x < s.x1-3; x++){
+          if (vegRng() < b.deco.spikeDensity && flat(x)){
+            const h2 = 1 + Math.floor(vegRng()*2);
+            for (let i = 1; i <= h2; i++) if (this.get(x,surface[x]-i)===T.AIR) this.set(x, surface[x]-i, T.STONE);
+          }
+        }
+      }
+      if (b.deco?.ruinDensity){
+        const r2 = makeRng(this.seed+':ruin'+s.id);
+        for (let x = s.x0+6; x < s.x1-8; x += 8 + Math.floor(r2()*14)){
+          if (r2() < b.deco.ruinDensity*3) this._ruin(x, surface, r2);
+        }
+      }
+      if (b.deco?.houseDensity){
+        const r3 = makeRng(this.seed+':house'+s.id);
+        for (let x = s.x0+6; x < s.x1-12; x += 14 + Math.floor(r3()*12)){
+          this._house(x, surface, r3, b);
+        }
+      }
+      if (b.deco?.castleDensity){
+        const r4 = makeRng(this.seed+':castle'+s.id);
+        for (let x = s.x0+10; x < s.x1-16; x += 40 + Math.floor(r4()*30)){
+          this._castle(x, surface, r4);
+        }
       }
     }
 
     // --- Decoración de cavernas ---
     const decoRng = makeRng(this.seed+':deco');
-    for (let i = 0; i < 220; i++){
+    for (let i = 0; i < 420; i++){
       const x = 2 + Math.floor(decoRng()*(this.w-4));
       const y = 2 + Math.floor(decoRng()*(this.h-4));
       if (this.get(x,y)===T.AIR && this.solid(x,y+1) && y > surface[clamp(x,0,this.w-1)]+4){
@@ -865,25 +1237,159 @@ class World {
       }
     }
 
-    // --- Lava en las profundidades ---
+    // --- Lava profunda ---
     const lavaRng = makeRng(this.seed+':lava');
-    for (let i = 0; i < 18; i++){
+    for (let i = 0; i < 30; i++){
       const x = 3 + Math.floor(lavaRng()*(this.w-6));
       const y = this.h - 6 + Math.floor(lavaRng()*3);
       if (this.get(x,y)===T.AIR || this.get(x,y)===T.STONE)
-        this.blob(x, y, 1.2+lavaRng()*1.6, T.LAVA, (t)=> t!==T.BEDROCK && (t===T.AIR||t===T.STONE||t===T.DIRT));
+        this.blob(x, y, 1.2+lavaRng()*1.6, T.LAVA, (t)=> t!==T.BEDROCK && (t===T.AIR||t===T.STONE));
     }
 
-    // --- Spawn del jugador (zona plana cercana al inicio) ---
+    // --- Playa inicial ---
+    for (let x = 0; x < 10; x++){
+      const s = surface[x];
+      for (let y = s; y <= s+2; y++){
+        const cur = this.get(x,y);
+        if (cur===T.GRASS || cur===T.DIRT) this.set(x,y,T.SAND);
+      }
+    }
+
+    // --- Spawn en el reino natal (zona plana) ---
     let sx = 20;
-    for (let x = 15; x < 60; x++){
+    for (let x = 12; x < 38; x++){
       if (Math.abs(surface[x]-surface[x+1])===0 && this.get(x, surface[x]-1)===T.AIR){ sx = x; break; }
     }
     this.spawnX = sx * TILE; this.spawnY = (surface[sx]-3) * TILE;
     this.checkpoint = { x: this.spawnX, y: this.spawnY };
   }
 
-  // Blob circular
+  // superficie según bioma
+  _surfTile(b, x, y){
+    switch (b.id){
+      case 'reino_natal':    return ((x*7+y)%9===0) ? T.RUIN_BRICK : T.GRASS;
+      case 'desierto':       return T.SAND;
+      case 'montana':        return T.STONE;
+      case 'nieve':          return T.SNOW;
+      case 'ciudad_pobre':   return T.CITY_BRICK;
+      case 'pantano':        return (x%5===0) ? T.PUDDLE : T.DIRT;
+      case 'ciudad_rica':    return T.MARBLE;
+      case 'reino_castillo': return T.CASTLE_BRICK;
+      case 'zona_jefe':      return T.DIRT;
+      default:               return T.GRASS; // bosque, jungla
+    }
+  }
+  _subTile(b){
+    switch (b.id){
+      case 'desierto':       return T.SANDSTONE;
+      case 'nieve':          return T.ICE;
+      case 'ciudad_pobre':   return T.CITY_BRICK;
+      case 'ciudad_rica':    return T.MARBLE;
+      case 'reino_castillo': return T.CASTLE_BRICK;
+      default:               return T.DIRT;
+    }
+  }
+
+  // ---------- vegetación ----------
+  _tree(x, s, rng){
+    if (!this.solid(x,s) || this.get(x,s)===T.AIR) return;
+    const h = 4 + Math.floor(rng()*4);
+    for (let i = 1; i <= h; i++) this.set(x, s-i, T.WOOD);
+    for (let lx = x-2; lx <= x+2; lx++)
+      for (let ly = s-h-2; ly <= s-h+1; ly++){
+        const dx=Math.abs(lx-x), dy=ly-(s-h);
+        if (dx+Math.abs(dy) <= 3 && this.get(lx,ly)===T.AIR && rng() < .92) this.set(lx,ly,T.LEAF);
+      }
+  }
+  _pine(x, s, rng){
+    if (!this.solid(x,s) || this.get(x,s)===T.AIR) return;
+    const h = 5 + Math.floor(rng()*3);
+    for (let i = 1; i <= h; i++) this.set(x, s-i, T.PINE);
+    for (let ly = s-h-3; ly <= s-h+1; ly++){
+      const dx = Math.abs(ly-(s-h-3));
+      for (let lx = x-dx; lx <= x+dx; lx++)
+        if (this.inBounds(lx,ly) && this.get(lx,ly)===T.AIR && rng()<.9) this.set(lx, ly, T.LEAF);
+    }
+  }
+  _jungleTree(x, s, rng){
+    if (!this.solid(x,s) || this.get(x,s)===T.AIR) return;
+    const h = 6 + Math.floor(rng()*4);
+    for (let i = 1; i <= h; i++) this.set(x, s-i, T.JUNGLE_TREE);
+    for (let lx = x-3; lx <= x+3; lx++)
+      for (let ly = s-h-2; ly <= s-h+2; ly++){
+        const dx=Math.abs(lx-x), dy=Math.abs(ly-(s-h));
+        if (dx+dy <= 4 && this.get(lx,ly)===T.AIR && rng() < .9) this.set(lx,ly,T.LEAF);
+      }
+  }
+  _swampTree(x, s, rng){
+    if (!this.solid(x,s) || this.get(x,s)===T.AIR) return;
+    const h = 3 + Math.floor(rng()*2);
+    for (let i = 1; i <= h; i++) this.set(x, s-i, T.SWAMP_TREE);
+    for (let lx = x-2; lx <= x+2; lx++)
+      for (let ly = s-h-1; ly <= s-h+1; ly++)
+        if ((Math.abs(lx-x)+Math.abs(ly-(s-h)) <= 3) && this.get(lx,ly)===T.AIR && rng()<.8)
+          this.set(lx,ly,T.LEAF);
+  }
+  _ruin(x, surface, rng){
+    const wdt = 3 + Math.floor(rng()*3);
+    const h = 2 + Math.floor(rng()*3);
+    for (let dx=0; dx<wdt; dx++){
+      const col = clamp(x+dx, 2, this.w-3);
+      const sy = surface[col];
+      for (let i=1; i<=h; i++)
+        if (rng() < .72 && this.get(col, sy-i)===T.AIR) this.set(col, sy-i, T.RUIN_BRICK);
+    }
+  }
+  _house(x, surface, rng, b){
+    // casita urbana: paredes de ladrillo, techo plano, antorcha dentro
+    const wdt = 6 + Math.floor(rng()*3), h = 4;
+    const brick = b.id==='ciudad_rica' ? T.GOLD_BRICK : T.CITY_BRICK;
+    const x0 = clamp(x, 2, this.w-3-wdt);
+    const sy = surface[clamp(x0+(wdt>>1),0,this.w-1)];
+    // aplanar y construir
+    for (let dx=0; dx<wdt; dx++){
+      const col = clamp(x0+dx, 1, this.w-2);
+      // rellenar bajo el nivel del suelo
+      for (let y=surface[col]; y<sy; y++) this.set(col,y, brick);
+      for (let y=sy+1; y<sy+5; y++) if (this.solid(col,y) && this.get(col,y)!==T.BEDROCK) this.set(col,y,T.DIRT);
+      // limpiar arriba
+      for (let i=1; i<=h+2; i++) if (this.get(col, sy-i)!==T.BEDROCK) this.set(col, sy-i, T.AIR);
+      surface[col] = sy;
+      // suelo
+      this.set(col, sy, brick);
+    }
+    // paredes y techo
+    for (let i=1; i<=h; i++){
+      this.set(x0, sy-i, brick);
+      this.set(x0+wdt-1, sy-i, brick);
+    }
+    for (let dx=0; dx<wdt; dx++) this.set(clamp(x0+dx,0,this.w-1), sy-h-1, brick);
+    // interior hueco + puerta + antorcha
+    for (let dx=1; dx<wdt-1; dx++)
+      for (let i=1; i<=h-1; i++) this.set(x0+dx, sy-i, T.AIR);
+    this.set(x0+(wdt>>1), sy-1, T.AIR); // puerta
+    this.set(x0+1, sy-2, T.TORCH);
+  }
+  _castle(x, surface, rng){
+    // torre con almenas y antorcha interior
+    const h = 8 + Math.floor(rng()*5), wdt = 5;
+    const x0 = clamp(x, 2, this.w-3-wdt);
+    const sy = surface[clamp(x0+2,0,this.w-1)];
+    for (let dx=0; dx<wdt; dx++){
+      const col = clamp(x0+dx,1,this.w-2);
+      for (let y=surface[col]; y<=sy; y++) if (this.get(col,y)!==T.BEDROCK) this.set(col,y, T.CASTLE_BRICK);
+      for (let i=1; i<=h; i++) this.set(col, sy-i, T.CASTLE_BRICK);
+      surface[col] = sy;
+      if (dx===0 || dx===wdt-1 || dx===2) this.set(col, sy-h-1, T.CASTLE_BRICK); // almenas
+    }
+    // interior hueco
+    for (let i=2; i<=h-1; i++)
+      for (let dx=1; dx<wdt-1; dx++) this.set(clamp(x0+dx,0,this.w-1), sy-i, T.AIR);
+    this.set(clamp(x0+2,0,this.w-1), sy-2, T.TORCH);
+    this.set(clamp(x0+2,0,this.w-1), sy-1, T.AIR); // puerta
+  }
+
+  // ---------- helpers ----------
   blob(cx, cy, r, tile, filterFn){
     const ri = Math.ceil(r);
     for (let dy=-ri; dy<=ri; dy++) for (let dx=-ri; dx<=ri; dx++){
@@ -896,8 +1402,6 @@ class World {
       }
     }
   }
-
-  // Veta mineral: random walk que reemplaza piedra
   veins(rng, tile, count, minLen, maxLen, depthFrac){
     for (let i = 0; i < count; i++){
       let x = 2 + Math.floor(rng()*(this.w-4));
@@ -910,21 +1414,15 @@ class World {
       }
     }
   }
-
-  // Altura de superficie (primer tile sólido desde arriba) — para spawns
   surfaceY(x){
     x = clamp(Math.floor(x), 0, this.w-1);
     for (let y = 0; y < this.h; y++) if (this.solid(x,y)) return y;
     return this.h-1;
   }
-
-  // ¿Punto bajo tierra? (para luz de cueva y música)
   isUnderground(x,y){
-    const s = this.surface ? this.surface[clamp(Math.floor(x),0,this.w-1)] : Math.floor(this.h*0.28);
+    const s = this.surface ? this.surface[clamp(Math.floor(x),0,this.w-1)] : Math.floor(this.h*0.3);
     return y > s + 1;
   }
-
-  // Ediciones del jugador (diff vs regeneración)
   editsMap(){ return this.edits ?? (this.edits = new Map()); }
   recordEdit(x,y,t){ this.editsMap().set(this.idx(x,y), t); }
   applyEdits(map){
@@ -938,9 +1436,10 @@ class World {
 
 // ====== entities.js ======
 // ============================================================
-// ROTTEN EMPIRE — Fase 2 · entities.js
-// Jugador (stamina/hambre/veneno/habilidades), 9 enemigos con IA,
-// critters acariciables, números flotantes y partículas
+// ROTTEN EMPIRE — Fase 3 · entities.js
+// Jugador (stamina/hambre/veneno/habilidades), enemigos con IA
+// por arquetipo (data-driven), critters acariciables por arquetipo,
+// números flotantes y partículas
 // ============================================================
 
 // ---------- Colisión AABB entidad-tiles ----------
@@ -1601,6 +2100,123 @@ class Enemy {
       const reach = chase ? Math.sin(this.animT*4)*2+4 : 0;
       ctx.fillRect(this.dir>0? 7 : -12-reach, -6, 5+reach, 4);
     }
+    else {
+      // ---- F3: dibujo genérico por arquetipo de IA ----
+      const c = sq?'#fff':this.def.color;
+      const hw = this.w/2, hh = this.h/2;
+      if (this.def.ai==='flyer'){
+        // águila / halcón: ave rapaz grande
+        const flap = Math.sin(this.animT*15)*9;
+        ctx.fillStyle=c;
+        ctx.beginPath(); ctx.ellipse(0,0, hw*0.5, hh*0.5, 0, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(0,-2); ctx.quadraticCurveTo(-hw*0.8, -4-flap, -hw*1.4, -1-flap);
+        ctx.quadraticCurveTo(-hw*0.5, 4, 0, 3); ctx.closePath(); ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(0,-2); ctx.quadraticCurveTo(hw*0.8, -4-flap, hw*1.4, -1-flap);
+        ctx.quadraticCurveTo(hw*0.5, 4, 0, 3); ctx.closePath(); ctx.fill();
+        ctx.fillStyle= chase?'#e0483a':'#e8b23a';
+        ctx.beginPath(); ctx.moveTo(this.dir*hw*0.5, 0); ctx.lineTo(this.dir*(hw*0.5+4), 2); ctx.lineTo(this.dir*hw*0.5, 3); ctx.closePath(); ctx.fill();
+      }
+      else if (this.def.ai==='tank'){
+        // bruto: cuerpo ancho + cabeza pequeña + ojos brillantes
+        ctx.fillStyle=c;
+        ctx.fillRect(-hw, -hh, this.w, this.h);
+        ctx.fillStyle='rgba(0,0,0,.22)';
+        ctx.fillRect(-hw+2, -hh+3, 4, 5); ctx.fillRect(hw-7, 2, 5, 5);
+        ctx.fillStyle='rgba(255,255,255,.12)';
+        ctx.fillRect(-hw+6, hh-7, 6, 4);
+        ctx.fillStyle= chase?'#e0483a':'#3a3a44';
+        ctx.fillRect(-4+this.dir, -hh+4, 3, 3); ctx.fillRect(2+this.dir, -hh+4, 3, 3);
+        // brazos gruesos
+        ctx.fillStyle=c;
+        const arm = Math.sin(this.animT*3)*2;
+        ctx.fillRect(-hw-3, -3+arm, 4, hh); ctx.fillRect(hw-1, -3-arm, 4, hh);
+        // yelmo/casco si es humanoide de guardia
+        if (['royal_guard','fallen_knight','big_thug'].includes(this.type)){
+          ctx.fillStyle='#4a4a5c'; ctx.fillRect(-hw, -hh-2, this.w, 4);
+          ctx.fillStyle='#e8b23a'; ctx.fillRect(-hw+2, -hh+1, 3, 2); ctx.fillRect(hw-5, -hh+1, 3, 2);
+        }
+      }
+      else if (this.def.ai==='ranged'){
+        // lanzador humanoid: túnica + capucha + orbe de maná/proyectil
+        ctx.fillStyle=c;
+        ctx.fillRect(-7, -hh, 14, this.h-2);
+        ctx.fillRect(-5, -hh-5, 10, 7);
+        ctx.fillStyle='rgba(0,0,0,.3)';
+        ctx.fillRect(-6, -hh-6, 12, 3);
+        ctx.fillStyle= chase?'#e0483a':'#1a1a22';
+        ctx.fillRect(this.dir*2-2, -hh-2, 2, 2);
+        // esfera de ataque en la mano
+        const charge = clamp(1 - this.shootCd, 0, 1);
+        if (this.shootCd < 0.6){
+          ctx.fillStyle= this.type==='court_mage' ? 'rgba(160,100,240,.8)' : 'rgba(230,220,190,.8)';
+          ctx.beginPath(); ctx.arc(this.dir*9, -1, 2+charge*2, 0, Math.PI*2); ctx.fill();
+        }
+        ctx.fillStyle='#3a2c1c';
+        const lg2 = Math.sin(this.animT*9)*2;
+        ctx.fillRect(-5, hh-4+lg2, 3, 5); ctx.fillRect(2, hh-4-lg2, 3, 5);
+      }
+      else if (this.def.ai==='jumper' && ['goat','tribe_warrior'].includes(this.type)){
+        // cabra / guerrero saltarín
+        ctx.fillStyle=c;
+        ctx.beginPath(); ctx.ellipse(0, 0, hw, hh*0.9, 0, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.arc(this.dir*hw*0.7, -2, 5, 0, Math.PI*2); ctx.fill();
+        ctx.strokeStyle='#d8c8a0'; ctx.lineWidth=1.6; // cuernos
+        ctx.beginPath(); ctx.moveTo(this.dir*hw*0.5,-6); ctx.quadraticCurveTo(this.dir*(hw*0.3),-12, this.dir*(hw*0.1),-11); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(this.dir*hw*0.9,-5); ctx.quadraticCurveTo(this.dir*hw*1.1,-11, this.dir*hw*0.7,-11); ctx.stroke();
+        ctx.fillStyle= chase?'#e0483a':'#1a1a1a';
+        ctx.fillRect(this.dir*hw*0.8-1, -3, 2, 2);
+      }
+      else if (this.type==='snake' || this.type==='water_snake'){
+        // serpiente: cuerpo ondulado
+        ctx.fillStyle=c;
+        const wig = Math.sin(this.animT*8)*2;
+        ctx.beginPath();
+        ctx.moveTo(-hw, 2);
+        ctx.quadraticCurveTo(-hw*0.4, -2+wig, 0, 2);
+        ctx.quadraticCurveTo(hw*0.4, 5+wig, hw, 0);
+        ctx.lineTo(hw, 4); ctx.quadraticCurveTo(hw*0.4, 8+wig, 0, 6);
+        ctx.quadraticCurveTo(-hw*0.4, 2-wig, -hw, 5); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(this.dir*hw, -1, 4, 3, 0, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle= chase?'#e0483a':'#ffe98a';
+        ctx.fillRect(this.dir*hw-1, -2, 2, 2);
+      }
+      else if (this.type==='crocodile'){
+        ctx.fillStyle=c;
+        ctx.beginPath(); ctx.ellipse(0, 2, hw, hh*0.8, 0, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(this.dir*hw*0.8, -1, hw*0.4, hh*0.5, 0, 0, Math.PI*2); ctx.fill(); // hocico
+        ctx.fillStyle='rgba(0,0,0,.25)';
+        for (let i=0;i<4;i++) ctx.fillRect(-hw+3+i*5, -2, 3, 2); // escamas
+        ctx.fillStyle= chase?'#e0483a':'#ffe98a';
+        ctx.fillRect(this.dir*hw*0.9, -3, 2, 2);
+        const leg = Math.sin(this.animT*7)*2;
+        ctx.fillStyle=c;
+        ctx.fillRect(-hw+2, hh-3+leg, 3, 4); ctx.fillRect(hw-5, hh-3-leg, 3, 4);
+      }
+      else {
+        // runner/cuadrúpedo genérico (lobo helado, jaguar, perro, sombra...)
+        const run = Math.sin(this.animT*13)*3;
+        ctx.fillStyle=c;
+        ctx.beginPath(); ctx.ellipse(0, 0, hw, hh+1, 0, 0, Math.PI*2); ctx.fill();
+        const hx = this.dir*hw*0.8;
+        ctx.beginPath(); ctx.arc(hx, -3, hh*0.7, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath(); // orejas
+        ctx.moveTo(hx-4,-7); ctx.lineTo(hx-1,-12); ctx.lineTo(hx+2,-7); ctx.closePath(); ctx.fill();
+        ctx.fillStyle= chase?'#e0483a':'#e8e8f0';
+        ctx.fillRect(hx+this.dir*3, -4, 2, 2);
+        ctx.fillStyle=c;
+        ctx.fillRect(-hw+2+run, hh-2, 3, 4); ctx.fillRect(hw-5-run, hh-2, 3, 4);
+        if (this.type==='jaguar'){ // manchas
+          ctx.fillStyle='rgba(0,0,0,.3)';
+          ctx.beginPath(); ctx.arc(-4,-2, 2, 0, Math.PI*2); ctx.arc(4,1, 2, 0, Math.PI*2); ctx.fill();
+        }
+        if (this.type==='shadow' || this.type==='void_lord'){ // aura oscura
+          ctx.fillStyle='rgba(58,10,42,.25)';
+          ctx.beginPath(); ctx.arc(0,0, hh+6, 0, Math.PI*2); ctx.fill();
+        }
+      }
+    }
     ctx.restore();
 
     // barra de vida sobre enemigos dañados
@@ -1619,7 +2235,7 @@ class Enemy {
 // ============================================================
 class Critter {
   constructor(type, x, y){
-    const d = CRITTER_DEF[type];
+    const d = CRITTERS[type];
     this.type=type; this.def=d; this.x=x; this.y=y;
     this.vx=0; this.vy=0; this.w=d.w; this.h=d.h;
     this.dir = Math.random()<.5?-1:1;
@@ -1632,18 +2248,21 @@ class Critter {
     this.animT += dt;
     if (this.hopCd>0) this.hopCd -= dt;
     if (this.petCd>0) this.petCd -= dt;
+    const spd = 40;
     if (this.flying){
       const sy = world.surfaceY(this.x/TILE);
       const targetY = sy*TILE - 40 - Math.sin(this.animT*2)*14;
-      this.vx = this.dir*this.def.speed || this.dir*40;
+      this.vx = this.dir*spd;
       this.vy = clamp((targetY - this.y)*1.4, -50, 50);
       this.x += this.vx*dt; this.y += this.vy*dt;
       if (world.solid(Math.floor((this.x+this.dir*12)/TILE), Math.floor(this.y/TILE))) this.dir*=-1;
       if (this.x<TILE*2 || this.x>(world.w-2)*TILE) this.dir*=-1;
     } else {
       if (this.onGround && this.hopCd<=0){
-        this.vy=-170; this.vx=this.dir*(this.def.speed||40);
-        this.hopCd = 0.6+Math.random()*1.6;
+        const hopV = this.def.kind==='walker' ? -110 : -170;
+        this.vy = hopV;
+        this.vx = this.dir * (this.def.kind==='walker' ? spd*0.6 : spd);
+        this.hopCd = this.def.kind==='walker' ? 0.4+Math.random()*0.8 : 0.6+Math.random()*1.6;
         if (Math.random()<.3) this.dir*=-1;
       }
       this.vy += 830*dt;
@@ -1658,50 +2277,137 @@ class Critter {
       if (this.onGround) this.hopCd = Math.min(this.hopCd, 0.08);
     }
   }
-  // acariciar: devuelve XP una vez por animalito y muestra corazoncitos
+  // acariciar: XP según el animalito (una vez por criatura) + corazoncitos
   pet(game){
     if (this.petted || this.petCd>0) return false;
     this.petted = true; this.petCd = 1.5;
     game.sfx('pet');
-    game.gainXP(3);
+    game.gainXP(this.def.xp ?? 3);
     game.floatTexts.add(this.x, this.y-16, '♥', '#ff8aa0');
     game.particles.burst(this.x, this.y-6, 6, '#ff8aa0', 40);
-    game.toast(`¡${this.def.name} te quiere! ♥ (+3 XP)`, 1600);
+    game.toast(`¡${this.def.name} te quiere! ♥ (+${this.def.xp ?? 3} XP)`, 1600);
     return true;
   }
   draw(ctx, cam){
     const x=this.x-cam.x, y=this.y-cam.y;
     ctx.save(); ctx.translate(x,y);
     const d = this.def;
-    if (this.type==='bunny' || this.type==='mouse' || this.type==='squirrel'){
-      const scale = this.type==='mouse' ? .8 : 1;
-      const c = Math.sin(this.animT*8)*1.5;
+    const dir = this.dir;
+    const bob = Math.sin(this.animT*8)*1.2;
+
+    // ---- forma base por familia ----
+    if (d.cat || d.hump || d.shell || d.waddle || d.chubby){
+      // cuadrúpedos medianos: gatos, perros, camellos, tortugas, pingüinos, marmotas
       ctx.fillStyle=d.color;
-      ctx.beginPath(); ctx.ellipse(0, 2, 7*scale, 5*scale, 0, 0, Math.PI*2); ctx.fill();
-      ctx.beginPath(); ctx.ellipse(this.dir*5*scale, -2, 4*scale, 4*scale, 0, 0, Math.PI*2); ctx.fill();
-      if (this.type==='squirrel'){ // cola esponjosa
-        ctx.beginPath(); ctx.ellipse(-this.dir*8, -2, 3.5, 5, this.dir*0.5, 0, Math.PI*2); ctx.fill();
-      } else {
-        ctx.beginPath(); ctx.ellipse(this.dir*5-1, -8+c, 1.5, 4+c*0.4, 0, 0, Math.PI*2); ctx.fill();
-        ctx.beginPath(); ctx.ellipse(this.dir*5+2, -7-c, 1.5, 3.5, 0, 0, Math.PI*2); ctx.fill();
+      if (d.waddle){ // pingüino: cuerpo vertical
+        ctx.beginPath(); ctx.ellipse(0, 0, 7, 9, 0, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle=d.belly||'#f0f0f8';
+        ctx.beginPath(); ctx.ellipse(0, 1, 4.5, 7, 0, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle=d.color;
+        ctx.beginPath(); ctx.arc(0, -8, 4, 0, Math.PI*2); ctx.fill();   // cabeza
+        ctx.fillStyle='#fff';
+        ctx.beginPath(); ctx.arc(-1.5,-8.5, 1, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.arc(1.5,-8.5, 1, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle='#e8a030'; // pico
+        ctx.beginPath(); ctx.moveTo(-1,-7); ctx.lineTo(1,-7); ctx.lineTo(0,-5.5); ctx.closePath(); ctx.fill();
+        // aletas
+        ctx.fillStyle=d.color;
+        ctx.save(); ctx.rotate(Math.sin(this.animT*6)*.3); ctx.fillRect(-9,-3, 3, 8); ctx.restore();
+        ctx.save(); ctx.rotate(-Math.sin(this.animT*6)*.3); ctx.fillRect(6,-3, 3, 8); ctx.restore();
       }
-      if (this.type==='mouse'){ // cola fina
-        ctx.strokeStyle=d.color; ctx.lineWidth=1;
-        ctx.beginPath(); ctx.moveTo(-this.dir*7,2); ctx.quadraticCurveTo(-this.dir*12,-2,-this.dir*10,-6); ctx.stroke();
+      else if (d.shell){ // tortuga
+        ctx.beginPath(); ctx.ellipse(0, -2, 10, 6, 0, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle='#8a6a3a';
+        ctx.beginPath(); ctx.ellipse(0, -2, 7, 3.5, 0, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle=d.color;
+        ctx.beginPath(); ctx.ellipse(0, 4, 8, 2.5, 0, 0, Math.PI*2); ctx.fill(); // base
+        ctx.beginPath(); ctx.arc(dir*10, -1, 3, 0, Math.PI*2); ctx.fill();       // cabeza
+        ctx.fillRect(-8+bob, 2, 3, 4); ctx.fillRect(5-bob, 2, 3, 4);              // patas
+        ctx.fillStyle='#1a1a1a'; ctx.beginPath(); ctx.arc(dir*11, -2, .8, 0, Math.PI*2); ctx.fill();
       }
-      ctx.fillStyle='#fff';
-      ctx.beginPath(); ctx.arc(this.dir*6, -3, 1.2, 0, Math.PI*2); ctx.fill();
-      ctx.fillStyle='#e8a0a0';
-      ctx.beginPath(); ctx.arc(-this.dir*7, 3, 2, 0, Math.PI*2); ctx.fill();
+      else if (d.hump){ // camello
+        ctx.beginPath(); ctx.ellipse(0, -2, 12, 6, 0, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(-2, -7, 5, 4, 0, 0, Math.PI*2); ctx.fill();  // joroba
+        ctx.beginPath(); ctx.ellipse(dir*11, -6, 3, 3.5, 0, 0, Math.PI*2); ctx.fill(); // cuello+cabeza
+        ctx.fillRect(-9, 3, 3, 8); ctx.fillRect(2, 3, 3, 8); ctx.fillRect(-4, 3, 3, 7); ctx.fillRect(7, 3, 3, 8);
+        ctx.fillStyle='#1a1a1a'; ctx.fillRect(dir*11, -7, 1.5, 1.5);
+        ctx.fillStyle='rgba(200,120,80,.55)'; ctx.fillRect(-7, -6, 10, 4); // manta
+      }
+      else { // gato / perro / marmota
+        const S = d.chubby ? 1.2 : 1;
+        ctx.beginPath(); ctx.ellipse(0, 0, 7*S, 4.5*S, 0, 0, Math.PI*2); ctx.fill(); // cuerpo
+        ctx.beginPath(); ctx.arc(dir*6*S, -3*S, 3.5*S, 0, Math.PI*2); ctx.fill();     // cabeza
+        if (d.floppy_ears){ // orejas caídas de perrito
+          ctx.beginPath(); ctx.ellipse(dir*5*S, -6*S, 2, 3, dir*.4, 0, Math.PI*2); ctx.fill();
+        } else { // orejas de gato
+          ctx.beginPath(); ctx.moveTo(dir*4*S,-5*S); ctx.lineTo(dir*5.5*S,-8*S); ctx.lineTo(dir*7*S,-5*S); ctx.closePath(); ctx.fill();
+          ctx.beginPath(); ctx.moveTo(dir*6*S,-4.5*S); ctx.lineTo(dir*8*S,-7*S); ctx.lineTo(dir*8.5*S,-4*S); ctx.closePath(); ctx.fill();
+        }
+        // cola según tipo
+        const tw = Math.sin(this.animT*6)*2;
+        if (d.tail==='fluffy'){ ctx.beginPath(); ctx.ellipse(-dir*8, -2, 3, 2.5, dir*.6+tw*.05, 0, Math.PI*2); ctx.fill(); }
+        else { ctx.strokeStyle=d.color; ctx.lineWidth=1.5;
+          ctx.beginPath(); ctx.moveTo(-dir*7,0); ctx.quadraticCurveTo(-dir*11, -2+tw, -dir*10, -6+tw); ctx.stroke(); }
+        ctx.fillStyle='#1a1a1a'; ctx.beginPath(); ctx.arc(dir*7*S, -3.5*S, .8, 0, Math.PI*2); ctx.fill();
+        if (d.crown){ ctx.fillStyle='#e8b23a'; ctx.fillRect(dir*4.5*S, -10*S, 4, 1.6); ctx.fillRect(dir*4.5*S, -11.2*S, 1.2, 1.6); ctx.fillRect(dir*6.6*S, -11.2*S, 1.2, 1.6); }
+      }
     }
-    else if (this.type==='bird' || this.type==='firefly'){
-      if (this.type==='firefly'){
+    else if (d.horns || (d.tail==='fluffy' && d.ears==='pointy')){
+      // zorro ártico / cabrilla: cuerpo esponjoso con orejas puntiagudas
+      ctx.fillStyle=d.color;
+      ctx.beginPath(); ctx.ellipse(0, 1, 8, 5, 0, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(-dir*6, -1+bob*.5, 4, 3.5, 0, 0, Math.PI*2); ctx.fill(); // cola gruesa
+      ctx.beginPath(); ctx.arc(dir*6, -3, 3.8, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(dir*3,-5); ctx.lineTo(dir*4.5,-9); ctx.lineTo(dir*6.5,-5); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(dir*6,-4.5); ctx.lineTo(dir*8,-8); ctx.lineTo(dir*8.5,-4); ctx.closePath(); ctx.fill();
+      if (d.horns){ // cuernitos de cabra
+        ctx.strokeStyle='#a89068'; ctx.lineWidth=1.5;
+        ctx.beginPath(); ctx.moveTo(dir*4,-7); ctx.quadraticCurveTo(dir*3,-10, dir*2,-10); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(dir*7,-7); ctx.quadraticCurveTo(dir*8,-10, dir*9,-9); ctx.stroke();
+      }
+      ctx.fillStyle='#1a1a1a'; ctx.beginPath(); ctx.arc(dir*7, -3.5, .9, 0, Math.PI*2); ctx.fill();
+    }
+    else if (d.whiskers){
+      // foca: cuerpo horizontal liso con aletas
+      ctx.fillStyle=d.color;
+      ctx.beginPath(); ctx.ellipse(0, 2, 10, 4.5, 0, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(dir*9, 0, 3.2, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(-dir*10, 4, 3, 1.8, 0, 0, Math.PI*2); ctx.fill(); // cola
+      ctx.fillStyle='#1a1a1a'; ctx.beginPath(); ctx.arc(dir*10.5, -.5, .9, 0, Math.PI*2); ctx.fill();
+      ctx.strokeStyle='rgba(60,60,60,.5)'; ctx.lineWidth=.8;
+      ctx.beginPath(); ctx.moveTo(dir*11,1); ctx.lineTo(dir*13,0); ctx.moveTo(dir*11,1.5); ctx.lineTo(dir*13,2); ctx.stroke();
+    }
+    else if (d.tail==='curl'){
+      // mono: cuerpo con cola enroscada
+      ctx.fillStyle=d.color;
+      ctx.beginPath(); ctx.ellipse(0, 1, 6, 5, 0, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(dir*4, -5, 3.5, 0, Math.PI*2); ctx.fill();
+      ctx.strokeStyle=d.color; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.arc(-dir*7, -1, 3.5, dir*1.2, dir*4.2); ctx.stroke(); // cola curva
+      ctx.beginPath(); ctx.arc(dir*5, -8, 1.8, 0, Math.PI*2); ctx.stroke();       // orejitas
+      ctx.fillStyle='#e8c8a0'; ctx.beginPath(); ctx.arc(dir*4, -4, 2, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle='#1a1a1a'; ctx.beginPath(); ctx.arc(dir*5, -5, .8, 0, Math.PI*2); ctx.fill();
+    }
+    else if (this.def.kind==='bird'){
+      // aves: pajarillos, paloma, loro, halcón, cuervo, libélula, alma libre
+      if (d.glow && this.type==='firefly'){
         const tw = (Math.sin(this.animT*5)+1)/2;
         ctx.fillStyle=`rgba(255,233,138,${.3+tw*.7})`;
         ctx.beginPath(); ctx.arc(0, 0, 2.5, 0, Math.PI*2); ctx.fill();
         ctx.fillStyle=`rgba(255,233,138,${tw*.25})`;
         ctx.beginPath(); ctx.arc(0, 0, 6, 0, Math.PI*2); ctx.fill();
-      } else {
+      }
+      else if (this.type==='free_soul'){
+        // alma liberada: llama suave flotante
+        const fl = Math.sin(this.animT*4)*2;
+        ctx.fillStyle='rgba(176,232,255,.85)';
+        ctx.beginPath();
+        ctx.moveTo(0,-10-fl); ctx.quadraticCurveTo(5,-2, 0,7); ctx.quadraticCurveTo(-5,-2, 0,-10-fl);
+        ctx.fill();
+        ctx.fillStyle='rgba(255,255,255,.5)';
+        ctx.beginPath(); ctx.arc(0,-2, 2, 0, Math.PI*2); ctx.fill();
+      }
+      else {
         const flap = Math.sin(this.animT*14)*6;
         ctx.fillStyle=d.color;
         ctx.beginPath(); ctx.ellipse(0,0, 6, 4, 0, 0, Math.PI*2); ctx.fill();
@@ -1709,31 +2415,67 @@ class Critter {
         ctx.beginPath();
         ctx.moveTo(-2,-2); ctx.quadraticCurveTo(-10, -4-flap, -13, -1-flap); ctx.quadraticCurveTo(-8, 2, -2, 1); ctx.closePath(); ctx.fill();
         ctx.fillStyle='#1a1a1a'; ctx.beginPath(); ctx.arc(0,-4, 1, 0, Math.PI*2); ctx.fill();
-        ctx.fillStyle='#e88030'; ctx.beginPath(); ctx.moveTo(4, -3); ctx.lineTo(7,-2); ctx.lineTo(4,-1); ctx.closePath(); ctx.fill();
+        ctx.fillStyle= this.type==='parrot' ? '#e8b23a' : '#e88030';
+        ctx.beginPath(); ctx.moveTo(4, -3); ctx.lineTo(7,-2); ctx.lineTo(4,-1); ctx.closePath(); ctx.fill();
+        if (d.crest){ ctx.fillStyle=d.color; ctx.beginPath(); ctx.moveTo(-1,-5); ctx.lineTo(1,-8); ctx.lineTo(2,-5); ctx.closePath(); ctx.fill(); }
+        if (this.type==='dragonfly'){
+          ctx.fillStyle='rgba(180,220,250,.6)';
+          ctx.beginPath(); ctx.ellipse(-2,-2, 7, 1.5, .3, 0, Math.PI*2); ctx.fill();
+          ctx.beginPath(); ctx.ellipse(-2, 0, 7, 1.5, -.3, 0, Math.PI*2); ctx.fill();
+        }
       }
     }
-    else if (this.type==='lizard'){
-      const wig = Math.sin(this.animT*12)*2;
-      ctx.fillStyle=d.color;
-      ctx.beginPath(); ctx.ellipse(0, 2, 6, 3, 0, 0, Math.PI*2); ctx.fill();
-      ctx.strokeStyle=d.color; ctx.lineWidth=2;
-      ctx.beginPath(); ctx.moveTo(-6,2); ctx.quadraticCurveTo(-11, 2+wig, -13, wig); ctx.stroke();
-      ctx.beginPath(); ctx.arc(this.dir*6, 1, 2.2, 0, Math.PI*2); ctx.fill();
-      ctx.fillStyle='#1a1a1a'; ctx.fillRect(this.dir*6, 0, 1.5, 1.5);
+    else {
+      // pequeños hopper: conejo, ardilla, ratón, rana, lagartija...
+      const scale = (this.def.h<=10) ? .8 : 1;
+      if (this.type==='frog' || this.type==='golden_frog'){
+        const squat = this.onGround ? 0 : -2;
+        ctx.fillStyle=d.color;
+        ctx.beginPath(); ctx.ellipse(0, 2+squat*.3, 6, 4, 0, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.arc(dir*4, -2, 3.2, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle='#fff';
+        ctx.beginPath(); ctx.arc(dir*5, -3, 1.4, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.arc(dir*2.5, -3.5, 1.4, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle='#1a1a1a';
+        ctx.beginPath(); ctx.arc(dir*5, -3, .7, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.arc(dir*2.5, -3.5, .7, 0, Math.PI*2); ctx.fill();
+        if (d.glow){ ctx.fillStyle='rgba(232,200,50,.25)'; ctx.beginPath(); ctx.arc(0,0, 9, 0, Math.PI*2); ctx.fill(); }
+      }
+      else if (this.type==='lizard'){
+        const wig = Math.sin(this.animT*12)*2;
+        ctx.fillStyle=d.color;
+        ctx.beginPath(); ctx.ellipse(0, 2, 6, 3, 0, 0, Math.PI*2); ctx.fill();
+        ctx.strokeStyle=d.color; ctx.lineWidth=2;
+        ctx.beginPath(); ctx.moveTo(-6,2); ctx.quadraticCurveTo(-11, 2+wig, -13, wig); ctx.stroke();
+        ctx.beginPath(); ctx.arc(dir*6, 1, 2.2, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle='#1a1a1a'; ctx.fillRect(dir*6, 0, 1.5, 1.5);
+      }
+      else {
+        // conejo / ardilla / ratón / pingüinos pequeños genéricos
+        const c = Math.sin(this.animT*8)*1.5;
+        ctx.fillStyle=d.color;
+        ctx.beginPath(); ctx.ellipse(0, 2, 7*scale, 5*scale, 0, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(dir*5*scale, -2, 4*scale, 4*scale, 0, 0, Math.PI*2); ctx.fill();
+        if (d.tail==='fluffy'){ // cola esponjosa de ardilla
+          ctx.beginPath(); ctx.ellipse(-dir*8, -2, 3.5, 5, dir*0.5, 0, Math.PI*2); ctx.fill();
+        } else if (d.ears==='long'){ // orejas de conejo
+          ctx.beginPath(); ctx.ellipse(dir*4-1, -9+c, 1.5, 4+c*0.4, 0, 0, Math.PI*2); ctx.fill();
+          ctx.beginPath(); ctx.ellipse(dir*4+2, -8-c, 1.5, 3.5, 0, 0, Math.PI*2); ctx.fill();
+        } else if (d.tail==='thin'){ // cola fina de ratón
+          ctx.strokeStyle=d.color; ctx.lineWidth=1;
+          ctx.beginPath(); ctx.moveTo(-dir*7,2); ctx.quadraticCurveTo(-dir*12,-2,-dir*10,-6); ctx.stroke();
+          ctx.beginPath(); ctx.ellipse(dir*4.5, -1, 2, 2.2, 0, 0, Math.PI*2); ctx.fill(); // orejitas redondas
+        }
+        ctx.fillStyle='#fff';
+        ctx.beginPath(); ctx.arc(dir*6, -3, 1.2, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle='#e8a0a0';
+        ctx.beginPath(); ctx.arc(-dir*7, 3, 2, 0, Math.PI*2); ctx.fill();
+      }
     }
-    else if (this.type==='camel'){
-      ctx.fillStyle=d.color;
-      ctx.beginPath(); ctx.ellipse(0, 0, 12, 7, 0, 0, Math.PI*2); ctx.fill();   // cuerpo
-      ctx.beginPath(); ctx.ellipse(this.dir*9, -9, 4, 5, 0, 0, Math.PI*2); ctx.fill(); // joroba... cabeza arriba
-      ctx.beginPath(); ctx.ellipse(this.dir*11, -8, 3.5, 4, 0, 0, Math.PI*2); ctx.fill();
-      ctx.fillRect(-9, 5, 3, 7); ctx.fillRect(2, 5, 3, 7); ctx.fillRect(-4, 5, 3, 6); ctx.fillRect(7, 5, 3, 7);
-      ctx.fillStyle='#1a1a1a'; ctx.fillRect(this.dir*11, -9, 1.5, 1.5);
-      ctx.fillStyle='rgba(200,160,120,.5)'; // manta
-      ctx.fillRect(-6, -6, 10, 4);
-    }
+
     // corazoncito si ya fue acariciado
     if (this.petted){
-      ctx.fillStyle='rgba(255,138,160,.8)';
+      ctx.fillStyle='rgba(255,138,160,.85)';
       ctx.font='8px sans-serif'; ctx.textAlign='center';
       ctx.fillText('♥', 0, -14);
     }
@@ -2024,12 +2766,13 @@ class AudioSys {
     if (def.seq){ def.seq.forEach((f,i)=> this.tone(f, f, def.dur, def.type, def.vol*vol, i*def.dur*0.9)); }
     else this.tone(def.f, def.slide ?? def.f, def.dur, def.type, def.vol*vol);
   }
-  // Música ambiente procedural por bioma (escala pentatónica)
-  music(dt, biome){
+  // Música ambiente procedural por bioma (escala del contrato biomas.js)
+  // biomeDef = objeto del bioma con {music:{scale, t}} (para no importar biomas.js aquí)
+  music(dt, biomeDef){
     if (!this.enabled || !this.musicOn || !this.ctx) return;
     const mvol = this.options?.get?.('musicVol') ?? 0.6;
     if (mvol <= 0) return;
-    const b = BIOME_MUSIC[biome] || BIOME_MUSIC.bosque;
+    const b = biomeDef?.music || { scale:[220, 261.6, 293.7, 349.2, 392, 440, 523.2], t:.65 };
     this.musicT -= dt;
     if (this.musicT <= 0){
       this.musicT = b.t;
@@ -2039,12 +2782,6 @@ class AudioSys {
     }
   }
 }
-// escalas por bioma (duplicado mínimo de data para no crear dependencia circular)
-const BIOME_MUSIC = {
-  bosque:  { scale:[220, 261.6, 293.7, 349.2, 392, 440, 523.2], t:.65 },
-  desierto:{ scale:[196, 233.1, 261.6, 311.1, 349.2, 392], t:.8 },
-  caverna: { scale:[110, 130.8, 146.8, 174.6, 196, 220], t:.9 },
-};
 
 // ============================================================
 // TOASTS
@@ -2215,8 +2952,8 @@ class Input {
 
 // ====== render.js ======
 // ============================================================
-// ROTTEN EMPIRE — Fase 2 · render.js
-// Dibujo del mundo, parallax por bioma e iluminación de cavernas
+// ROTTEN EMPIRE — Fase 3 · render.js
+// Dibujo del mundo, parallax por bioma, clima e iluminación
 // ============================================================
 
 const DPR = Math.min(devicePixelRatio || 1, 2);
@@ -2248,32 +2985,48 @@ class Renderer {
   }
 
   // ---------------- FONDO / PARALLAX ----------------
-  // biome: 'bosque' | 'desierto' | 'caverna' (lo decide el juego según el centro de cámara)
-  drawBackground(ctx, cam, biome){
-    const b = BIOMES[biome] || BIOMES.bosque;
-    if (biome === 'caverna'){
+  // biome id del contrato biomas.js; siluetas según identidad del bioma
+  drawBackground(ctx, cam, biomeId){
+    const b = BIOMES[biomeId] || BIOMES.bosque;
+    if (biomeId === 'caverna'){
       const g = ctx.createLinearGradient(0,0,0,this.h);
-      g.addColorStop(0,'#141210'); g.addColorStop(1,'#0a0806');
+      g.addColorStop(0,'#241f2e'); g.addColorStop(1,'#120e18');
       ctx.fillStyle = g; ctx.fillRect(0,0,this.w,this.h);
-      ctx.fillStyle = '#221d16';
+      ctx.fillStyle = '#3a3048';
       this._parallaxShapes(ctx, cam, 0.25, 90, this.h*0.55, 'rock');
-      ctx.fillStyle = '#2b241a';
+      ctx.fillStyle = '#2b2438';
       this._parallaxShapes(ctx, cam, 0.45, 70, this.h*0.75, 'rock');
     } else {
-      // cielo
+      // cielo del bioma
       const g = ctx.createLinearGradient(0,0,0,this.h);
-      g.addColorStop(0, b.sky[0]); g.addColorStop(1, b.sky[1]);
+      g.addColorStop(0, b.tiles.skyTop); g.addColorStop(1, b.tiles.skyBot);
       ctx.fillStyle = g; ctx.fillRect(0,0,this.w,this.h);
-      // sol / luna del desierto
-      ctx.fillStyle = biome==='desierto' ? 'rgba(255,250,230,.95)' : 'rgba(255,240,200,.9)';
-      ctx.beginPath(); ctx.arc(this.w*0.78, this.h*0.2, biome==='desierto' ? 42 : 34, 0, Math.PI*2); ctx.fill();
-      // capas de montañas (3 profundidades) con siluetas según bioma
+      // sol/luna según ambiente
+      const warm = ['desierto','ciudad_rica'].includes(biomeId);
+      ctx.fillStyle = warm ? 'rgba(255,250,220,.95)' : 'rgba(255,244,214,.9)';
+      ctx.beginPath(); ctx.arc(this.w*0.78, this.h*0.2, warm?42:32, 0, Math.PI*2); ctx.fill();
+      // 3 capas de parallax con siluetas por bioma
+      const kind = this._bgKind(biomeId);
       ctx.fillStyle = b.parallax[0];
-      this._parallaxShapes(ctx, cam, 0.08, 130, this.h*0.62, biome==='desierto' ? 'dune' : 'hill');
+      this._parallaxShapes(ctx, cam, 0.08, 130, this.h*0.62, kind.far);
       ctx.fillStyle = b.parallax[1];
-      this._parallaxShapes(ctx, cam, 0.18, 100, this.h*0.72, biome==='desierto' ? 'dune' : 'hill');
+      this._parallaxShapes(ctx, cam, 0.18, 100, this.h*0.72, kind.mid);
       ctx.fillStyle = b.parallax[2];
-      this._parallaxShapes(ctx, cam, 0.32, 70, this.h*0.84, biome==='desierto' ? 'cactus' : 'forest');
+      this._parallaxShapes(ctx, cam, 0.32, 70, this.h*0.84, kind.near);
+    }
+  }
+  _bgKind(id){
+    switch(id){
+      case 'desierto':     return { far:'dune', mid:'dune', near:'cactus' };
+      case 'nieve':        return { far:'hill', mid:'hill', near:'pine' };
+      case 'montana':      return { far:'peak', mid:'hill', near:'rocky' };
+      case 'jungla':       return { far:'hill', mid:'forest', near:'forest' };
+      case 'pantano':      return { far:'hill', mid:'swampTree', near:'swampTree' };
+      case 'reino_castillo': return { far:'tower', mid:'tower', near:'wall' };
+      case 'zona_jefe':    return { far:'peak', mid:'spike', near:'spike' };
+      case 'reino_natal':  return { far:'hill', mid:'ruin', near:'ruin' };
+      case 'ciudad_pobre': case 'ciudad_rica': return { far:'roofline', mid:'roofline', near:'roofline' };
+      default:             return { far:'hill', mid:'hill', near:'forest' }; // bosque
     }
   }
 
@@ -2315,6 +3068,59 @@ class Renderer {
           ctx.beginPath();
           ctx.moveTo(tx-6, baseY+20); ctx.lineTo(tx, baseY-th); ctx.lineTo(tx+6, baseY+20);
           ctx.closePath(); ctx.fill();
+        }
+      } else if (kind==='pine'){
+        for (let k=-1;k<=1;k++){
+          const tx = x + k*s*0.5, th = s*(0.9 + Math.sin(i*5.1+k)*0.2);
+          ctx.beginPath();
+          ctx.moveTo(tx-6, baseY+16); ctx.lineTo(tx, baseY-th); ctx.lineTo(tx+6, baseY+16);
+          ctx.closePath(); ctx.fill();
+          ctx.fillRect(tx-1, baseY+4, 2, 12);
+        }
+      } else if (kind==='peak'){
+        ctx.beginPath();
+        ctx.moveTo(x-s, baseY+s); ctx.lineTo(x, y-s); ctx.lineTo(x+s, baseY+s);
+        ctx.closePath(); ctx.fill();
+        const prevFill = ctx.fillStyle;
+        ctx.fillStyle='rgba(255,255,255,.7)';
+        ctx.beginPath();
+        ctx.moveTo(x, y-s); ctx.lineTo(x-s*0.28, y+s*0.08);
+        ctx.lineTo(x-s*0.12, y+s*0.0); ctx.lineTo(x+s*0.06, y+s*0.1);
+        ctx.lineTo(x+s*0.2, y-s*0.03); ctx.lineTo(x+s*0.3, y+s*0.04);
+        ctx.closePath(); ctx.fill();
+        ctx.fillStyle = prevFill;
+      } else if (kind==='rocky'){
+        ctx.beginPath(); ctx.ellipse(x, baseY+8, s*0.7, s*0.5, 0, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(x+s*0.6, baseY+16, s*0.4, s*0.3, 0, 0, Math.PI*2); ctx.fill();
+      } else if (kind==='tower'){
+        const th = s*1.8;
+        ctx.fillRect(x-s*0.22, baseY-th, s*0.44, th);
+        ctx.fillRect(x-s*0.34, baseY-th, s*0.68, s*0.18);
+        for (let m=-1;m<=1;m++) ctx.fillRect(x+m*s*0.22-s*0.07, baseY-th-s*0.14, s*0.14, s*0.16);
+      } else if (kind==='wall'){
+        const th = s*0.9;
+        ctx.fillRect(x-s*0.8, baseY-th, s*1.6, th);
+        for (let m=0;m<3;m++) ctx.fillRect(x-s*0.8+m*s*0.62, baseY-th-s*0.14, s*0.2, s*0.16);
+      } else if (kind==='ruin'){
+        const th = s*0.8*(0.5+((i*13)%5)/8);
+        ctx.fillRect(x-s*0.6, baseY-th, s*0.35, th);
+        ctx.fillRect(x+s*0.15, baseY-th*0.6, s*0.3, th*0.6);
+      } else if (kind==='roofline'){
+        const th = s*0.9;
+        ctx.fillRect(x-s*0.5, baseY-th, s, th);
+        ctx.beginPath();
+        ctx.moveTo(x-s*0.55, baseY-th); ctx.lineTo(x, baseY-th-s*0.4); ctx.lineTo(x+s*0.55, baseY-th);
+        ctx.closePath(); ctx.fill();
+      } else if (kind==='spike'){
+        ctx.beginPath();
+        ctx.moveTo(x-s*0.4, baseY+s); ctx.lineTo(x, baseY-s*1.3); ctx.lineTo(x+s*0.4, baseY+s);
+        ctx.closePath(); ctx.fill();
+      } else if (kind==='swampTree'){
+        const th = s*1.1;
+        ctx.fillRect(x-2, baseY-th, 4, th);
+        for (let m=-1;m<=1;m+=2){
+          ctx.beginPath();
+          ctx.ellipse(x+m*s*0.35, baseY-th+s*0.1, s*0.3, s*0.16, m*0.3, 0, Math.PI*2); ctx.fill();
         }
       } else { // rock
         ctx.beginPath();
@@ -2524,6 +3330,83 @@ class Renderer {
             ctx.fillRect(sx+3, sy+2, 2, 8); // reflejo diagonal
             break;
           }
+          // ---------- Fase 3 ----------
+          case T.SNOW: {
+            ctx.fillStyle='#ffffff';
+            ctx.fillRect(sx, sy, px, 3);
+            ctx.fillStyle='rgba(255,255,255,.18)';
+            const h1=(tx*13+ty*7)%9; ctx.fillRect(sx+h1, sy+5, 3, 2);
+            break;
+          }
+          case T.ICE: {
+            ctx.fillStyle='rgba(220,245,255,.35)';
+            ctx.fillRect(sx+2, sy+2, 5, 3); ctx.fillRect(sx+9, sy+8, 4, 3);
+            ctx.strokeStyle='rgba(255,255,255,.4)'; ctx.lineWidth=1;
+            ctx.beginPath(); ctx.moveTo(sx+2, sy+13); ctx.lineTo(sx+8, sy+7); ctx.stroke();
+            break;
+          }
+          case T.MARBLE: {
+            ctx.strokeStyle='rgba(160,150,140,.35)'; ctx.lineWidth=1;
+            ctx.beginPath(); ctx.moveTo(sx+2, sy+2);
+            ctx.quadraticCurveTo(sx+8, sy+8, sx+13, sy+5); ctx.stroke();
+            ctx.strokeStyle='rgba(255,255,255,.3)';
+            ctx.beginPath(); ctx.moveTo(sx+3, sy+12); ctx.quadraticCurveTo(sx+7, sy+9, sx+12, sy+13); ctx.stroke();
+            break;
+          }
+          case T.PINE: {
+            ctx.fillStyle='rgba(0,0,0,.18)';
+            ctx.fillRect(sx+4, sy, 2, px); ctx.fillRect(sx+10, sy, 2, px);
+            ctx.fillStyle='rgba(255,255,255,.10)';
+            ctx.fillRect(sx+7, sy, 2, px);
+            break;
+          }
+          case T.RUIN_BRICK: case T.CITY_BRICK: case T.GOLD_BRICK: case T.CASTLE_BRICK: {
+            // aparejo de ladrillos
+            ctx.strokeStyle='rgba(0,0,0,.22)'; ctx.lineWidth=1;
+            ctx.strokeRect(sx+.5, sy+.5, px-1, px-1);
+            ctx.beginPath();
+            ctx.moveTo(sx, sy+8); ctx.lineTo(sx+px, sy+8); ctx.stroke();
+            ctx.beginPath();
+            if ((tx+ty)%2===0){ ctx.moveTo(sx+8, sy); ctx.lineTo(sx+8, sy+8); }
+            else { ctx.moveTo(sx+8, sy+8); ctx.lineTo(sx+8, sy+px); }
+            ctx.stroke();
+            if (t===T.GOLD_BRICK){ ctx.fillStyle='rgba(255,235,150,.25)'; ctx.fillRect(sx+2, sy+2, 4, 2); }
+            if (t===T.CASTLE_BRICK){ ctx.fillStyle='rgba(255,255,255,.08)'; ctx.fillRect(sx+3, sy+3, 3, 2); }
+            break;
+          }
+          case T.JUNGLE_TREE: {
+            ctx.fillStyle='rgba(0,0,0,.20)';
+            ctx.fillRect(sx+3, sy, 2, px); ctx.fillRect(sx+11, sy, 2, px);
+            ctx.fillStyle='rgba(255,255,255,.12)'; // lianas del tronco
+            ctx.fillRect(sx+6, sy+3, 1, 5); ctx.fillRect(sx+9, sy+8, 1, 6);
+            break;
+          }
+          case T.VINE: {
+            const sway = Math.sin(game.time*1.8 + tx*2)*2;
+            ctx.strokeStyle='#3f8f34'; ctx.lineWidth=2;
+            ctx.beginPath(); ctx.moveTo(sx+8, sy); ctx.quadraticCurveTo(sx+8+sway, sy+8, sx+8+sway*1.5, sy+px); ctx.stroke();
+            ctx.fillStyle='#5ab848';
+            ctx.beginPath(); ctx.ellipse(sx+6+sway, sy+6, 3, 2, .5, 0, Math.PI*2); ctx.fill();
+            ctx.beginPath(); ctx.ellipse(sx+10+sway, sy+11, 3, 2, -.4, 0, Math.PI*2); ctx.fill();
+            break;
+          }
+          case T.SWAMP_TREE: {
+            ctx.fillStyle='rgba(0,0,0,.18)';
+            ctx.fillRect(sx+4, sy, 3, px); ctx.fillRect(sx+10, sy, 2, px);
+            ctx.fillStyle='rgba(120,140,90,.4)'; // musgo
+            ctx.fillRect(sx+2, sy+4, 3, 2); ctx.fillRect(sx+11, sy+9, 3, 2);
+            break;
+          }
+          case T.PUDDLE: {
+            const rip = Math.sin(game.time*2.4 + tx)*1.2;
+            ctx.fillStyle='rgba(90,140,110,.75)';
+            ctx.fillRect(sx, sy+6+rip, px, px-6-rip);
+            ctx.fillStyle='rgba(200,230,210,.35)';
+            ctx.fillRect(sx+3, sy+7+rip, 6, 1);
+            ctx.fillStyle='rgba(90,140,110,.5)';
+            ctx.beginPath(); ctx.ellipse(sx+8, sy+8, 2.5, 1.5, 0, 0, Math.PI*2); ctx.fill(); // burbuja
+            break;
+          }
         }
 
         // Sombreado de borde superior (dar volumen)
@@ -2550,9 +3433,11 @@ class Renderer {
     }
   }
 
-  // ---------------- LUZ DE CAVERNA ----------------
-  // Modo: calcular "oscuridad" por área cerca de la cámara con luces de tiles emisores
+  // ---------------- LUZ (oscuridad según bioma: lighting.ambient) ----------------
   drawLighting(ctx, world, cam, game){
+    const biomeId = game.biome === 'caverna' ? 'caverna' : game.biome;
+    const b = BIOMES[biomeId] || BIOMES.bosque;
+    const ambient = b.lighting?.ambient ?? 0.9;
     // ¿Hay zonas subterráneas visibles?
     const x0 = Math.floor(cam.x/TILE), x1 = Math.ceil((cam.x+this.w)/TILE);
     const y0 = Math.floor(cam.y/TILE), y1 = Math.ceil((cam.y+this.h)/TILE);
@@ -2564,12 +3449,15 @@ class Renderer {
         lights.push({ x: tx*TILE+8, y: ty*TILE+8, r: 90 });
       }
     }
-    if (!undergroundVisible) return;
-
-    // Capa de oscuridad con agujeros radiales (composite)
+    // biomas oscuros (pantano, castillo, jefe) oscurecen también en superficie
+    const darkBiome = ambient < 0.75;
+    if (!undergroundVisible && !darkBiome) return;
+    // intensidad: caverna usa ambient del bioma caverna; superficie oscura usa alpha reducido
+    const base = undergroundVisible ? (1 - (BIOMES.caverna.lighting?.ambient ?? 0.45))
+                                     : (1 - ambient) * 0.7;
     const dark = ctx.createLinearGradient(0,0,0,this.h);
-    dark.addColorStop(0,'rgba(4,3,8,.62)');
-    dark.addColorStop(1,'rgba(2,1,4,.82)');
+    dark.addColorStop(0, `rgba(8,6,16,${(base*0.38).toFixed(2)})`);
+    dark.addColorStop(1, `rgba(4,3,10,${(base*0.58).toFixed(2)})`);
     ctx.save();
     ctx.fillStyle = dark;
     ctx.beginPath(); ctx.rect(0,0,this.w,this.h);
@@ -2577,16 +3465,15 @@ class Renderer {
       const sx = L.x - cam.x, sy = L.y - cam.y;
       if (sx<-L.r || sx>this.w+L.r || sy<-L.r || sy>this.h+L.r) continue;
       ctx.moveTo(sx + L.r, sy);
-      ctx.arc(sx, sy, L.r, 0, Math.PI*2, true); // agujero (sentido antihorario con evenodd no; usamos 'destination-out' luego)
+      ctx.arc(sx, sy, L.r, 0, Math.PI*2, true);
     }
-    // Usar 'evenodd' para recortar los agujeros
     ctx.fill('evenodd');
     // Resplandor cálido adicional sobre antorchas
     for (const L of lights){
       const sx = L.x - cam.x, sy = L.y - cam.y;
       if (sx<-L.r || sx>this.w+L.r || sy<-L.r || sy>this.h+L.r) continue;
       const g = ctx.createRadialGradient(sx, sy, 2, sx, sy, L.r*0.9);
-      g.addColorStop(0, 'rgba(255,190,90,.16)');
+      g.addColorStop(0, 'rgba(255,190,90,.18)');
       g.addColorStop(1, 'rgba(255,190,90,0)');
       ctx.fillStyle = g;
       ctx.beginPath(); ctx.arc(sx, sy, L.r*0.9, 0, Math.PI*2); ctx.fill();
@@ -2594,20 +3481,136 @@ class Renderer {
     ctx.restore();
   }
 
+  // ---------------- CLIMA (partículas por bioma) ----------------
+  // weatherFlakes: estado persistente de partículas (lo alimenta game.updateWeather)
+  initWeather(){
+    this.weatherFlakes = [];
+  }
+  // spawn según clima del bioma actual
+  updateWeather(dt, biomeId){
+    if (!this.weatherFlakes) this.initWeather();
+    const b = BIOMES[biomeId];
+    const w = b?.weather;
+    if (!w || !w.type || w.type==='none' || w.type===null){
+      this.weatherFlakes.length = 0;
+      return;
+    }
+    // densidad → partículas en pantalla (máx 140)
+    const target = Math.floor((w.density||0.2) * 140);
+    while (this.weatherFlakes.length < target){
+      this.weatherFlakes.push({
+        x: Math.random()*this.w, y: -10 - Math.random()*40,
+        vx: 0, vy: 0, seed: Math.random()*10, born: 0,
+      });
+    }
+    if (this.weatherFlakes.length > target) this.weatherFlakes.length = target;
+    const type = w.type;
+    for (const f of this.weatherFlakes){
+      f.born += dt;
+      switch(type){
+        case 'snow':  f.vy = 28 + f.seed*8; f.vx = Math.sin(f.born*1.5+f.seed)*14 - 8; break;
+        case 'rain':  f.vy = 160 + f.seed*60; f.vx = -30; break;
+        case 'leaves':f.vy = 18 + f.seed*6; f.vx = Math.sin(f.born+f.seed)*20 - 10; break;
+        case 'sand':  f.vy = 6 + f.seed*4; f.vx = -90 - f.seed*70; break;
+        case 'ash': case 'red_ash':
+                      f.vy = 12 + f.seed*10; f.vx = Math.sin(f.born*.8+f.seed)*8 - 6; break;
+        case 'petals':f.vy = 16 + f.seed*8; f.vx = Math.sin(f.born*1.8+f.seed)*16 - 8; break;
+        case 'wind':  f.vy = 4 + f.seed*3; f.vx = -120 - f.seed*90; break;
+        case 'fog':   f.vy = 2; f.vx = -10 - f.seed*8; break;
+      }
+      f.x += f.vx*dt; f.y += f.vy*dt;
+      if (f.y > this.h+12 || f.x < -14 || f.x > this.w+14){
+        f.x = Math.random()*this.w; f.y = -10;
+        if (type==='sand'||type==='wind') f.x = this.w + 8;
+      }
+    }
+  }
+  drawWeather(ctx){
+    if (!this.weatherFlakes || !this.weatherFlakes.length) return;
+    const biome = this._weatherBiome;
+    const b = BIOMES[biome];
+    const w = b?.weather;
+    if (!w) return;
+    const type = w.type;
+    for (const f of this.weatherFlakes){
+      const a = 0.35 + Math.sin(f.born*2+f.seed)*0.15;
+      switch(type){
+        case 'snow':
+          ctx.fillStyle=`rgba(255,255,255,${.7})`;
+          ctx.beginPath(); ctx.arc(f.x, f.y, 1.2+f.seed*0.12, 0, Math.PI*2); ctx.fill();
+          break;
+        case 'rain':
+          ctx.strokeStyle=`rgba(140,180,230,${a+.2})`; ctx.lineWidth=1;
+          ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.lineTo(f.x-2, f.y+7); ctx.stroke();
+          break;
+        case 'leaves':
+          ctx.fillStyle = `rgba(${120+f.seed*10|0},${190+f.seed*8|0},80,${a})`;
+          ctx.save(); ctx.translate(f.x,f.y); ctx.rotate(f.born*2+f.seed);
+          ctx.fillRect(-1.5,-2, 3, 4); ctx.restore();
+          break;
+        case 'sand':
+          ctx.fillStyle=`rgba(220,190,130,${a})`;
+          ctx.fillRect(f.x, f.y, 3, 1);
+          break;
+        case 'ash':
+          ctx.fillStyle=`rgba(150,140,130,${a})`;
+          ctx.fillRect(f.x, f.y, 1.5, 1.5);
+          break;
+        case 'red_ash':
+          ctx.fillStyle=`rgba(255,80,110,${a})`;
+          ctx.fillRect(f.x, f.y, 1.8, 1.8);
+          break;
+        case 'petals':
+          ctx.fillStyle=`rgba(255,190,210,${a})`;
+          ctx.save(); ctx.translate(f.x,f.y); ctx.rotate(f.born*1.5+f.seed);
+          ctx.beginPath(); ctx.ellipse(0,0, 2, 1.2, 0, 0, Math.PI*2); ctx.fill(); ctx.restore();
+          break;
+        case 'wind':
+          ctx.strokeStyle=`rgba(200,210,230,${a*.5})`; ctx.lineWidth=1;
+          ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.lineTo(f.x+18, f.y+1); ctx.stroke();
+          break;
+        case 'fog':
+          ctx.fillStyle=`rgba(180,190,170,${.05+f.seed*.03})`;
+          ctx.beginPath(); ctx.ellipse(f.x, f.y, 40+f.seed*20, 14, 0, 0, Math.PI*2); ctx.fill();
+          break;
+      }
+    }
+  }
+
+  // ---------------- VIBRANCIA (mundo vivo, no opaco) ----------------
+  // 1) 'overlay' cálido muy suave → levanta brillo sin lavar el color
+  // 2) 'saturation' +15% → colores más vivos (tiles, cielo, fauna)
+  drawVibrance(ctx){
+    ctx.save();
+    ctx.globalCompositeOperation = 'overlay';
+    ctx.globalAlpha = 0.10;
+    ctx.fillStyle = '#ffd98a';
+    ctx.fillRect(0, 0, this.w, this.h);
+    ctx.globalCompositeOperation = 'saturation';
+    ctx.globalAlpha = 0.15;
+    ctx.fillStyle = '#808080';
+    ctx.fillRect(0, 0, this.w, this.h);
+    ctx.restore();
+  }
+
   // ---------------- RESPLANDOR DEL JUGADOR (linterna suave) ----------------
-  drawPlayerGlow(ctx, cam, player, world){
-    if (!world.isUnderground(player.x/TILE, player.y/TILE)) return;
+  drawPlayerGlow(ctx, cam, player, world, biomeId){
+    const b = BIOMES[biomeId || 'caverna'];
+    const under = world.isUnderground(player.x/TILE, player.y/TILE);
+    const darkBiome = (b?.lighting?.ambient ?? 1) < 0.75;
+    if (!under && !darkBiome) return;
+    const strength = under ? 1 : (1 - (b?.lighting?.ambient ?? 1)) * 1.4;
     const sx = player.x - cam.x, sy = player.y - cam.y;
     const g = ctx.createRadialGradient(sx, sy, 8, sx, sy, 130);
-    g.addColorStop(0,'rgba(255,230,170,.14)');
+    g.addColorStop(0,`rgba(255,230,170,${.14*strength})`);
     g.addColorStop(1,'rgba(255,230,170,0)');
     ctx.fillStyle = g;
     ctx.beginPath(); ctx.arc(sx, sy, 130, 0, Math.PI*2); ctx.fill();
-    // reblandecer la oscuridad alrededor del jugador (agujero en la sombra)
+    // reblanecer la oscuridad alrededor del jugador (agujero en la sombra)
     ctx.save();
     ctx.globalCompositeOperation='destination-out';
     const g2 = ctx.createRadialGradient(sx, sy, 10, sx, sy, 110);
-    g2.addColorStop(0,'rgba(0,0,0,.55)');
+    g2.addColorStop(0,`rgba(0,0,0,${.55*strength})`);
     g2.addColorStop(1,'rgba(0,0,0,0)');
     ctx.fillStyle = g2;
     ctx.beginPath(); ctx.arc(sx, sy, 110, 0, Math.PI*2); ctx.fill();
@@ -2617,9 +3620,10 @@ class Renderer {
 
 // ====== main.js ======
 // ============================================================
-// ROTTEN EMPIRE — Fase 2 · main.js
+// ROTTEN EMPIRE — Fase 3 · main.js
 // Bucle principal, estado, HUD, paneles (mochila/crafteo/opciones/slots),
-// stats de nivel, biomas, spawn y guardado multirranura
+// stats de nivel, 12 biomas data-driven, spawn con pesos, clima,
+// entryLines, audio por bioma y guardado multirranura
 // ============================================================
 
 // ---------- DOM ----------
@@ -2637,7 +3641,7 @@ const touchHTML = `
     <div id="btn-pet" class="tbtn small"><svg viewBox="0 0 24 24"><path d="M12 21 C5 17 3 12 5.5 9 C8 6.5 11 8 12 10 C13 8 16 6.5 18.5 9 C21 12 19 17 12 21 Z" fill="#ff8aa0"/></svg></div>
   </div>
   <style>
-    #touch-ui{ position:fixed; inset:0; pointer-events:none; z-index:35; display:none; }
+    #touch-ui{ position:fixed; inset:0; pointer-events:none; z-index:50; display:none; }
     #touch-ui.on{ display:block; }
     .tbtn{ position:absolute; width:64px; height:64px; border-radius:50%;
       background:rgba(20,15,8,.55); border:2px solid rgba(150,120,60,.6);
@@ -2673,8 +3677,8 @@ class Game {
     this.floatTexts = new FloatTexts();
     this.curSlot = 1;
     this.seed = null;
-    this.biome = 'bosque';
-    this.zoneName = 'Bosque Marchito';
+    this.biome = 'reino_natal';
+    this.zoneName = 'Ruinas de tu Reino';
     this.buildHotbarDOM();
     this.bindUI();
     this.applyBtnScale();
@@ -2717,6 +3721,10 @@ class Game {
     this.playedTime = 0;
     this.cam = { x:0, y:0 };
     this.mineTile = null;
+    this.biome = 'reino_natal';
+    this.zoneName = BIOMES.reino_natal.name;
+    this._seenBiomes = new Set();
+    this.renderer.initWeather();
     this.applyLevelStats();
     this.startPlay(true);
   }
@@ -2734,7 +3742,7 @@ class Game {
     if (this.input.isMobile) $('touch-ui').classList.add('on');
     $('hunger-bar').style.display = this.options.get('hunger') ? 'block' : 'none';
     $('hud-fps').style.display = this.options.get('showFps') ? 'block' : 'none';
-    if (fresh) toast('Despiertas en el Bosque Marchito… Pica árboles (click) para empezar.', 3200);
+    if (fresh) toast('Despiertas entre las ruinas de tu reino… Pica árboles (click) para empezar.', 3200);
   }
 
   loadGame(slot){
@@ -2743,7 +3751,15 @@ class Game {
     this.curSlot = slot;
     this.seed = s.seed;
     this.world = new World(this.seed);
-    this.world.applyEdits(new Map(Object.entries(s.edits || {}).map(([k,v])=>[+k, v])));
+    // Migración F2→F3: si el guardado venía de un mundo de otro ancho,
+    // los índices de edits ya no corresponden → se descartan (partida intacta, mundo regenerado)
+    const saveW = s.worldW || 400; // F2 guardaba mundos de 400 tiles sin worldW
+    const editsMap = new Map(Object.entries(s.edits || {}).map(([k,v])=>[+k, v]));
+    if (saveW === this.world.w && editsMap.size){
+      this.world.applyEdits(editsMap);
+    } else if (editsMap.size){
+      toast('⚠ Guardado antiguo: el mundo se regeneró con el nuevo layout', 2600);
+    }
     this.player = new Player(s.px, s.py);
     Object.assign(this.player, { hp:s.hp, maxhp:s.maxhp, coins:s.coins||0, hunger:s.hunger??100, stam:s.stam??100 });
     this.inv = new Inventory(9, 27);
@@ -2759,8 +3775,12 @@ class Game {
     this.playedTime = s.playedTime || 0;
     this.cam = { x:s.camx||0, y:s.camy||0 };
     this.mineTile = null;
+    this._seenBiomes = new Set([s.biomeSeen||[]].flat());
+    this.renderer.initWeather();
     this.applyLevelStats();
     this.world.checkpoint = s.checkpoint || { x:this.world.spawnX, y:this.world.spawnY };
+    this.biome = this.world.biomeAt(Math.floor(s.px/TILE), Math.floor(s.py/TILE));
+    this.zoneName = (BIOMES[this.biome]||BIOMES.bosque).name;
     this.startPlay();
     toast('Partida cargada', 1600);
     return true;
@@ -2771,6 +3791,7 @@ class Game {
     const state = {
       saveVersion: SAVE_VERSION,
       seed: this.seed,
+      worldW: this.world.w,               // F3: ancho para migraciones futuras
       edits: this.world.edits ? Object.fromEntries(this.world.edits) : {},
       px: this.player.x, py: this.player.y,
       hp: this.player.hp, maxhp: this.player.maxhp,
@@ -2782,6 +3803,7 @@ class Game {
       playedTime: this.playedTime,
       checkpoint: this.world.checkpoint,
       zoneName: this.zoneName,
+      biomeSeen: [...(this._seenBiomes||[])],
     };
     const ok = Save.write(this.curSlot, state);
     if (!silent){
@@ -2864,12 +3886,19 @@ class Game {
     $('coins-num').textContent = fmt(this.player?.coins||0);
   }
   updateBiomeChip(){
-    const b = BIOMES[this.biome];
-    $('zone-chip').textContent = `${b.name} · Zona ${b.zone}`;
+    const b = BIOMES[this.biome] || BIOMES.bosque;
+    $('zone-chip').textContent = `${b.name} · T${b.tier}`;
     $('hud-biome').textContent = b.name;
     $('hud-biome').classList.add('show');
     clearTimeout(this._biomeT);
     this._biomeT = setTimeout(()=> $('hud-biome').classList.remove('show'), 2600);
+    // entryLine narrativa al entrar por primera vez en un bioma
+    if (b.entryLine && !this._seenBiomes) this._seenBiomes = new Set();
+    if (b.entryLine && !this._seenBiomes.has(this.biome)){
+      this._seenBiomes.add(this.biome);
+      toast(`✦ ${b.entryLine}`, 4200);
+      this.sfx('level');
+    }
   }
 
   // ---------- XP / NIVEL ----------
@@ -2917,11 +3946,10 @@ class Game {
     return true;
   }
 
-  // ---------- SPAWN POR BIOMA ----------
+  // ---------- SPAWN POR BIOMA (pesos data-driven) ----------
   populateAround(px, initial=false){
     const range = initial ? 900 : 480;
     const ptx = Math.floor(px/TILE);
-    // bioma del punto de spawn (cada enemigo nace en su bioma)
     const curBiome = this.world.biomeAt(ptx, Math.floor(this.player.y/TILE));
     const bDef = BIOMES[curBiome];
 
@@ -2934,7 +3962,7 @@ class Game {
         const ex = px + side * (280 + Math.random()*(range-280));
         const tx = clamp(Math.floor(ex/TILE), 2, this.world.w-3);
         if (Math.abs(tx - px/TILE) < 12) continue;
-        // 1) calcular posición de spawn según entorno (cueva vs superficie)
+        // 1) posición de spawn según entorno (cueva vs superficie)
         let sx2 = null, sy2 = null;
         if (pUnderground){
           if (Math.random()<.3){ // volador de cueva
@@ -2951,28 +3979,37 @@ class Game {
           if (this.world.get(tx, srf-1)===T.AIR){ sx2=tx; sy2=srf-1; }
         }
         if (sx2===null) continue;
-        // 2) el bioma lo decide el punto de spawn real
+        // 2) bioma por punto de spawn real → pool con pesos
         const spawnBiome = this.world.biomeAt(sx2, sy2);
         const poolHere = BIOMES[spawnBiome]?.enemies || BIOMES.bosque.enemies;
-        const typeHere = poolHere[Math.floor(Math.random()*poolHere.length)];
+        // filtro por nivel del jugador: enemigos con minLevel superior no aparecen
+        const pick = pickWeighted(poolHere, Math.random, e => {
+          const def = ENEMY_DEF[e.id];
+          return def && (e.minLevel===undefined || this.level >= e.minLevel);
+        });
+        if (!pick) continue;
+        const typeHere = pick.id;
         const defHere = ENEMY_DEF[typeHere];
-        // voladores (murciélago/buitre) flotan 2 tiles sobre la posición
+        // voladores flotan 2 tiles sobre la posición
         const ey = defHere.ai==='flyer' ? (sy2-2)*TILE : sy2*TILE;
         this.enemies.push(new Enemy(typeHere, sx2*TILE, ey));
       }
     }
-    // critters del bioma
+    // critters del bioma (pesos)
     this.critters = this.critters.filter(c=>!c.dead && Math.abs(c.x-px)<range*1.8);
     if (this.critters.length < 3 && Math.random()<.6){
       const pool = bDef.critters;
-      const type = pool[Math.floor(Math.random()*pool.length)];
-      const side = Math.random()<.5?-1:1;
-      const cx = clamp(Math.floor((px + side*(200+Math.random()*range))/TILE), 2, this.world.w-3);
-      const sy = this.world.surfaceY(cx);
-      if (!pUnderground && this.world.get(cx,sy-1)===T.AIR)
-        this.critters.push(new Critter(type, cx*TILE, (sy-1)*TILE));
-      else if (pUnderground && this.world.get(cx,sy)===T.AIR)
-        this.critters.push(new Critter(type, cx*TILE, sy*TILE));
+      const cpick = pickWeighted(pool);
+      if (cpick && CRITTERS[cpick.id]){
+        const type = cpick.id;
+        const side = Math.random()<.5?-1:1;
+        const cx = clamp(Math.floor((px + side*(200+Math.random()*range))/TILE), 2, this.world.w-3);
+        const sy = this.world.surfaceY(cx);
+        if (!pUnderground && this.world.get(cx,sy-1)===T.AIR)
+          this.critters.push(new Critter(type, cx*TILE, (sy-1)*TILE));
+        else if (pUnderground && this.world.get(cx,sy)===T.AIR)
+          this.critters.push(new Critter(type, cx*TILE, sy*TILE));
+      }
     }
   }
 
@@ -3227,7 +4264,7 @@ class Game {
       if (from==='craft') $('craft').classList.remove('on');
       this.state='pause';
       $('p-lvl').textContent = this.level;
-      $('p-zone').textContent = `${BIOMES[this.biome].zone} · ${BIOMES[this.biome].name}`;
+      $('p-zone').textContent = `${BIOMES[this.biome]?.name ?? '—'} · T${BIOMES[this.biome]?.tier ?? 1}`;
       $('p-seed').textContent = this.seed;
       $('pause').classList.add('on');
       this.saveGame(); // guardar al pausar
@@ -3372,6 +4409,11 @@ class Game {
         this.sfx('ui');
       }
     }
+  }
+  // cerrar cualquier panel de juego tocando el fondo oscuro (fuera del panel central)
+  backdropClose(){
+    if (this.state==='craft') this.toggleCraft();
+    else if (this.state==='bag') this.toggleBag();
   }
   renderCraftPanel(){
     const list = $('craft-list');
@@ -3581,6 +4623,9 @@ class Game {
     $('btn-pause').addEventListener('pointerdown', e=>{ e.stopPropagation(); this.togglePause(); });
     $('btn-craft-close').addEventListener('click', ()=> this.toggleCraft());
     $('btn-bag-close').addEventListener('click', ()=> this.toggleBag());
+    // tocar el fondo oscuro cierra el panel (los paneles centrales hacen stopPropagation)
+    $('craft').addEventListener('pointerdown', e=>{ if (e.target.id==='craft') this.backdropClose(); });
+    $('bag').addEventListener('pointerdown', e=>{ if (e.target.id==='bag') this.backdropClose(); });
     $('btn-bag-eat').addEventListener('click', ()=>{
       if (this.bagSel!==null){ this._bagUse(this.bagSel); this.bagSel=null; this.renderBag(); this.updateHotbar(); }
       else this.eatSelected();
@@ -3697,10 +4742,8 @@ class Game {
     this.floatTexts.update(dt);
     this.populateAround(p.x);
 
-    // bioma actual (por centro de cámara) + transición
-    const camTx = Math.floor((this.cam.x + this.renderer.w/2)/TILE);
-    const camTy = Math.floor((this.cam.y + this.renderer.h/2)/TILE);
-    const newBiome = this.world.biomeAt(camTx, camTy);
+    // bioma actual (sigue al JUGADOR, no a la cámara: la narrativa es tuya) + transición
+    const newBiome = this.world.biomeAt(Math.floor(p.x/TILE), Math.floor(p.y/TILE));
     if (newBiome !== this.biome){
       this.biome = newBiome;
       this.zoneName = BIOMES[newBiome].name;
@@ -3733,9 +4776,14 @@ class Game {
     this.autosaveT += dt;
     if (this.autosaveT > 30){ this.autosaveT = 0; this.saveGame(true); }
 
-    // música por bioma
+    // música por bioma (contrato biomas.js)
     const playerBiome = this.world.biomeAt(Math.floor(p.x/TILE), Math.floor(p.y/TILE));
-    this.audio.music(dt, this.world.isUnderground(p.x/TILE, p.y/TILE) ? 'caverna' : playerBiome);
+    const musicBiome = BIOMES[playerBiome] || BIOMES.bosque;
+    this.audio.music(dt, musicBiome);
+
+    // clima del bioma (nieve, lluvia, hojas, arena, ceniza, pétalos...)
+    this.renderer.updateWeather(dt, playerBiome);
+    this.renderer._weatherBiome = playerBiome;
     this.draw();
   }
 
@@ -3775,7 +4823,9 @@ class Game {
     this.floatTexts.draw(ctx, cam);
 
     this.renderer.drawLighting(ctx, this.world, cam, this);
-    this.renderer.drawPlayerGlow(ctx, cam, this.player, this.world);
+    this.renderer.drawPlayerGlow(ctx, cam, this.player, this.world, this.biome);
+    this.renderer.drawWeather(ctx);
+    this.renderer.drawVibrance(ctx);
     this.drawJoystick(ctx);
   }
 
