@@ -1,17 +1,20 @@
 // ============================================================
-// ROTTEN EMPIRE — Fase 3 · world.js
-// Mundo procedural con seed · 11 biomas horizontales en franjas
-// (transiciones suaves entre parámetros gen) + cavernas verticales
+// ROTTEN EMPIRE — Fase 3.3 · world.js
+// Mundo de 100 regiones × 400 tiles (40.000 × 128):
+// región 0 = reino_natal, región 99 = zona_jefe,
+// regiones intermedias = biomas ponderados por tier con progresión.
+// Determinista por seed; cavernas verticales conectan todo.
 // ============================================================
 import { T, TILE_DEF } from './data.js';
 import { BIOMES, BIOME_ORDER } from './biomas.js';
 import { makeRng, clamp } from './utils.js';
 
 export const TILE = 16;
-export const WORLD_W = 760;   // en tiles (11 biomas × ~70 + colchón)
-export const WORLD_H = 96;
+export const REGION_W = 400;     // tiles por región
+export const REGION_COUNT = 100; // zonas 1 → 100
+export const WORLD_W = REGION_W * REGION_COUNT; // 40.000 tiles
+export const WORLD_H = 128;
 
-// Ruido 1D suave (value noise con interpolación)
 function noise1D(rng, n){
   const pts = [];
   for (let i = 0; i <= n; i++) pts.push(rng());
@@ -22,21 +25,29 @@ function noise1D(rng, n){
     return a + (b-a)*t;
   };
 }
-
-// Franja horizontal de cada bioma: [x0, x1)
-export function biomeStrips(){
-  const strips = [];
-  for (const id of BIOME_ORDER){
-    const b = BIOMES[id];
-    const next = BIOME_ORDER[BIOME_ORDER.indexOf(id)+1];
-    const x1 = next ? BIOMES[next].x0 : WORLD_W;
-    strips.push({ id, x0: b.x0, x1 });
-  }
-  return strips;
-}
-
-const FADE = 24; // ancho de transición entre biomas (tiles)
 function lerpH(a,b,t){ return a+(b-a)*t; }
+
+// Lista de regiones: {index, biomeId} con progresión por tier
+export function buildRegions(seedStr){
+  const rng = makeRng(seedStr + ':regions');
+  const regions = [{ index:0, biomeId:'reino_natal' }];
+  const pool = BIOME_ORDER.filter(b => b !== 'reino_natal' && b !== 'zona_jefe');
+  for (let i = 1; i < REGION_COUNT - 1; i++){
+    // tier objetivo crece con la región; tope 7 = tier máximo del pool
+    // (el endgame previo al jefe se domina por el Castillo de Valen)
+    const targetTier = Math.min(7, 1 + Math.floor(i / (REGION_COUNT/10)));
+    const weights = pool.map(id => {
+      const dist = Math.abs(BIOMES[id].tier - targetTier);
+      return { id, w: Math.max(1, 10 - dist * 3) };
+    });
+    const total = weights.reduce((s,x)=>s+x.w, 0);
+    let r = rng() * total, pick = weights[0].id;
+    for (const x of weights){ r -= x.w; if (r <= 0){ pick = x.id; break; } }
+    regions.push({ index:i, biomeId:pick });
+  }
+  regions.push({ index: REGION_COUNT-1, biomeId:'zona_jefe' });
+  return regions;
+}
 
 export class World {
   constructor(seedStr){
@@ -46,7 +57,8 @@ export class World {
     this.edits = null;
     this.spawnX = 0; this.spawnY = 0;
     this.checkpoint = { x:0, y:0 };
-    this.strips = biomeStrips();
+    this.regions = buildRegions(this.seed);
+    this.discovered = new Set([0]); // regiones descubiertas (índices)
     this.generate();
   }
   idx(x,y){ return y * this.w + x; }
@@ -56,45 +68,35 @@ export class World {
   solid(x,y){ return TILE_DEF[this.get(x,y)].solid; }
   light(x,y){ return !!TILE_DEF[this.get(x,y)].light; }
 
-  // bioma por posición: subterráneo → caverna; si no, franja horizontal
+  regionAt(tx){ return clamp(Math.floor(tx / REGION_W), 0, REGION_COUNT-1); }
   biomeAt(tx, ty){
     if (ty !== undefined && this.isUnderground(tx, ty)) return 'caverna';
-    const s = this.stripAt(tx);
-    return s ? s.id : 'bosque';
+    return this.regions[this.regionAt(tx)].biomeId;
   }
-  stripAt(tx){
-    for (const s of this.strips) if (tx >= s.x0 && tx < s.x1) return BIOMES[s.id];
-    return BIOMES.bosque;
-  }
+  stripAt(tx){ return BIOMES[this.biomeAt(tx)]; }
 
   // ---------------- GENERACIÓN ----------------
   generate(){
-    const rng = makeRng(this.seed);
-    const base = noise1D(rng, 128);
-    const detail = noise1D(makeRng(this.seed+':det'), 256);
+    const base = noise1D(makeRng(this.seed), 256);
+    const detail = noise1D(makeRng(this.seed+':det'), 512);
 
-    // superficie por franjas: altura objetivo del bioma + ruido del bioma
+    // superficie por región (transición suave entre regiones)
     const surface = new Array(this.w);
+    const FADE = 24;
     for (let x = 0; x < this.w; x++){
-      const b = this.stripAt(x);
+      const r = this.regionAt(x);
+      const b = BIOMES[this.regions[r].biomeId];
       const gh = (b.gen.minHeight + b.gen.maxHeight) / 2;
       const rough = b.gen.rough ?? 8;
       let h = gh * this.h + (base(x/24) + detail(x/7) - 1) * rough * 0.7;
-      // transición suave con el bioma anterior (fundido de altura)
-      const sIdx = this.strips.findIndex(st => x >= st.x0 && x < st.x1);
-      if (sIdx > 0){
-        const s = this.strips[sIdx];
-        const d = x - s.x0;
-        if (d < FADE){
-          const prev = BIOMES[this.strips[sIdx-1].id];
-          const prevH = ((prev.gen.minHeight+prev.gen.maxHeight)/2) * this.h;
-          const t = d/FADE;
-          h = lerpH(prevH, h, t);
-        }
+      const d = x - r * REGION_W;
+      if (r > 0 && d < FADE){
+        const prevB = BIOMES[this.regions[r-1].biomeId];
+        const prevH = ((prevB.gen.minHeight+prevB.gen.maxHeight)/2) * this.h;
+        h = lerpH(prevH, h, d/FADE);
       }
       surface[x] = clamp(Math.floor(h), 8, this.h-30);
     }
-    // --- Suavizado final: ningún salto brusco entre columnas vecinas ---
     for (let x=1; x < this.w; x++){
       const d = surface[x] - surface[x-1];
       if (d > 5)  surface[x] = surface[x-1] + 5;
@@ -102,9 +104,9 @@ export class World {
     }
     this.surface = surface;
 
-    // --- Relleno por columnas con tiles del bioma ---
+    // relleno por columnas con tiles del bioma de cada región
     for (let x = 0; x < this.w; x++){
-      const b = this.stripAt(x);
+      const b = BIOMES[this.regions[this.regionAt(x)].biomeId];
       const s = surface[x];
       for (let y = 0; y < this.h; y++){
         let t = T.AIR;
@@ -117,15 +119,25 @@ export class World {
       }
     }
 
-    // --- Cavernas: random walk continuo, frecuencia según bioma ---
+    // vegetación y estructuras por región
+    for (const reg of this.regions) this._decorateRegion(reg);
+
+    // menas repartidas por todo el mundo (proporcional al ancho)
+    const scale = this.w / 400;
+    this.veins(makeRng(this.seed+':coal'), T.COAL, Math.floor(90*scale), 5, 9, 0.40);
+    this.veins(makeRng(this.seed+':iron'), T.IRON, Math.floor(55*scale), 4, 6, 0.45);
+    this.veins(makeRng(this.seed+':gold'), T.GOLD, Math.floor(34*scale), 3, 5, 0.55);
+    this.veins(makeRng(this.seed+':gem'),  T.GEM,  Math.floor(18*scale), 2, 4, 0.70);
+
+    // cavernas: random walk continuo a lo largo del mundo
     const caveRng = makeRng(this.seed + ':caves');
     let cx = 4 + Math.floor(caveRng()*(this.w-8));
     let cy = Math.floor(this.h*0.5 + caveRng()*this.h*0.25);
     let vx = caveRng() < .5 ? 1 : -1;
     let stepsTotal = 0;
-    const caveBudget = 3600;
+    const caveBudget = Math.floor(3600 * scale);
     while (stepsTotal < caveBudget){
-      const b = this.stripAt(cx);
+      const b = BIOMES[this.regions[this.regionAt(cx)].biomeId];
       const freq = b.gen.caveFreq ?? 0.25;
       const localSteps = Math.floor(20 + caveRng()*50);
       for (let i = 0; i < localSteps && stepsTotal < caveBudget; i++){
@@ -137,97 +149,15 @@ export class World {
                    surface[clamp(cx,0,this.w-1)] + 4, this.h-4);
         stepsTotal++;
       }
-      // biomas poco cavernosos: saltos más largos entre tramos
       const skip = Math.floor(10 + (1 - freq) * 90 * caveRng());
       cx = clamp(cx + skip * (caveRng()<.5?-1:1), 3, this.w-4);
       cy = Math.floor(this.h*(0.45 + caveRng()*0.35));
     }
 
-    // --- Menas en todo el mundo ---
-    this.veins(makeRng(this.seed+':coal'), T.COAL, 90, 5, 9, 0.40);
-    this.veins(makeRng(this.seed+':iron'), T.IRON, 55, 4, 6, 0.45);
-    this.veins(makeRng(this.seed+':gold'), T.GOLD, 34, 3, 5, 0.55);
-    this.veins(makeRng(this.seed+':gem'),  T.GEM,  18, 2, 4, 0.70);
-
-    // --- Vegetación y estructuras por bioma ---
-    for (const s of this.strips){
-      const b = BIOMES[s.id];
-      const vegRng = makeRng(this.seed + ':veg' + s.id);
-      const flat = (x)=> x+2 < this.w && Math.abs(surface[x]-surface[x+1]) <= 1;
-      if (b.deco?.treeDensity){
-        for (let x = s.x0+3; x < s.x1-3; x++){
-          if (vegRng() < b.deco.treeDensity && flat(x)){ this._tree(x, surface[x], vegRng); x += 2; }
-        }
-      }
-      if (b.deco?.pineDensity){
-        for (let x = s.x0+3; x < s.x1-3; x++){
-          if (vegRng() < b.deco.pineDensity && flat(x)){ this._pine(x, surface[x], vegRng); x += 2; }
-        }
-      }
-      if (b.deco?.jungleTreeDensity){
-        for (let x = s.x0+3; x < s.x1-3; x++){
-          if (vegRng() < b.deco.jungleTreeDensity){ this._jungleTree(x, surface[x], vegRng); x += 2; }
-        }
-        for (let x = s.x0+3; x < s.x1-3; x++){
-          if (vegRng() < (b.deco.vineDensity||0)){
-            const sy = surface[x];
-            for (let y = sy-1; y > sy-4; y--) if (this.get(x,y)===T.AIR) this.set(x,y,T.VINE);
-          }
-        }
-      }
-      if (b.deco?.cactusDensity){
-        for (let x = s.x0+6; x < s.x1-3; x++){
-          if (vegRng() < b.deco.cactusDensity && flat(x)){
-            const h2 = 2 + Math.floor(vegRng()*2);
-            for (let i = 1; i <= h2; i++) if (this.get(x,surface[x]-i)===T.AIR) this.set(x, surface[x]-i, T.CACTUS);
-            x += 3;
-          }
-        }
-      }
-      if (b.deco?.swampTreeDensity){
-        for (let x = s.x0+3; x < s.x1-3; x++){
-          if (vegRng() < b.deco.swampTreeDensity){ this._swampTree(x, surface[x], vegRng); x += 2; }
-        }
-        for (let x = s.x0+2; x < s.x1-2; x++){
-          if (vegRng() < (b.deco.puddleDensity||0)*0.3
-              && this.get(x, surface[x])!==T.BEDROCK && this.get(x, surface[x])!==T.AIR){
-            this.set(x, surface[x], T.PUDDLE);
-            if (vegRng()<.5 && x+1 < this.w && this.get(x+1, surface[x])!==T.BEDROCK && this.get(x+1, surface[x])!==T.AIR)
-              this.set(x+1, surface[x], T.PUDDLE);
-          }
-        }
-      }
-      if (b.deco?.spikeDensity){
-        for (let x = s.x0+3; x < s.x1-3; x++){
-          if (vegRng() < b.deco.spikeDensity && flat(x)){
-            const h2 = 1 + Math.floor(vegRng()*2);
-            for (let i = 1; i <= h2; i++) if (this.get(x,surface[x]-i)===T.AIR) this.set(x, surface[x]-i, T.STONE);
-          }
-        }
-      }
-      if (b.deco?.ruinDensity){
-        const r2 = makeRng(this.seed+':ruin'+s.id);
-        for (let x = s.x0+6; x < s.x1-8; x += 8 + Math.floor(r2()*14)){
-          if (r2() < b.deco.ruinDensity*3) this._ruin(x, surface, r2);
-        }
-      }
-      if (b.deco?.houseDensity){
-        const r3 = makeRng(this.seed+':house'+s.id);
-        for (let x = s.x0+6; x < s.x1-12; x += 14 + Math.floor(r3()*12)){
-          this._house(x, surface, r3, b);
-        }
-      }
-      if (b.deco?.castleDensity){
-        const r4 = makeRng(this.seed+':castle'+s.id);
-        for (let x = s.x0+10; x < s.x1-16; x += 40 + Math.floor(r4()*30)){
-          this._castle(x, surface, r4);
-        }
-      }
-    }
-
-    // --- Decoración de cavernas ---
+    // decoración de cavernas
     const decoRng = makeRng(this.seed+':deco');
-    for (let i = 0; i < 420; i++){
+    const decoCount = Math.floor(420 * scale);
+    for (let i = 0; i < decoCount; i++){
       const x = 2 + Math.floor(decoRng()*(this.w-4));
       const y = 2 + Math.floor(decoRng()*(this.h-4));
       if (this.get(x,y)===T.AIR && this.solid(x,y+1) && y > surface[clamp(x,0,this.w-1)]+4){
@@ -236,31 +166,100 @@ export class World {
       }
     }
 
-    // --- Lava profunda ---
+    // lava profunda
     const lavaRng = makeRng(this.seed+':lava');
-    for (let i = 0; i < 30; i++){
+    for (let i = 0; i < Math.floor(30*scale); i++){
       const x = 3 + Math.floor(lavaRng()*(this.w-6));
       const y = this.h - 6 + Math.floor(lavaRng()*3);
       if (this.get(x,y)===T.AIR || this.get(x,y)===T.STONE)
         this.blob(x, y, 1.2+lavaRng()*1.6, T.LAVA, (t)=> t!==T.BEDROCK && (t===T.AIR||t===T.STONE));
     }
 
-    // --- Playa inicial ---
-    for (let x = 0; x < 10; x++){
-      const s = surface[x];
-      for (let y = s; y <= s+2; y++){
-        const cur = this.get(x,y);
-        if (cur===T.GRASS || cur===T.DIRT) this.set(x,y,T.SAND);
-      }
-    }
-
-    // --- Spawn en el reino natal (zona plana) ---
+    // spawn en el reino natal (región 0, zona plana)
     let sx = 20;
-    for (let x = 12; x < 38; x++){
+    for (let x = 12; x < 60; x++){
       if (Math.abs(surface[x]-surface[x+1])===0 && this.get(x, surface[x]-1)===T.AIR){ sx = x; break; }
     }
     this.spawnX = sx * TILE; this.spawnY = (surface[sx]-3) * TILE;
     this.checkpoint = { x: this.spawnX, y: this.spawnY };
+  }
+
+  // vegetación/estructuras de una región completa
+  _decorateRegion(reg){
+    const b = BIOMES[reg.biomeId];
+    const x0 = reg.index * REGION_W, x1 = x0 + REGION_W;
+    const vegRng = makeRng(this.seed + ':veg' + reg.index);
+    const surface = this.surface;
+    const flat = (x)=> x+2 < this.w && Math.abs(surface[x]-surface[x+1]) <= 1;
+    if (b.deco?.treeDensity){
+      for (let x = x0+3; x < x1-3; x++){
+        if (vegRng() < b.deco.treeDensity && flat(x)){ this._tree(x, surface[x], vegRng); x += 2; }
+      }
+    }
+    if (b.deco?.pineDensity){
+      for (let x = x0+3; x < x1-3; x++){
+        if (vegRng() < b.deco.pineDensity && flat(x)){ this._pine(x, surface[x], vegRng); x += 2; }
+      }
+    }
+    if (b.deco?.jungleTreeDensity){
+      for (let x = x0+3; x < x1-3; x++){
+        if (vegRng() < b.deco.jungleTreeDensity){ this._jungleTree(x, surface[x], vegRng); x += 2; }
+      }
+      for (let x = x0+3; x < x1-3; x++){
+        if (vegRng() < (b.deco.vineDensity||0)){
+          const sy = surface[x];
+          for (let y = sy-1; y > sy-4; y--) if (this.get(x,y)===T.AIR) this.set(x,y,T.VINE);
+        }
+      }
+    }
+    if (b.deco?.cactusDensity){
+      for (let x = x0+6; x < x1-3; x++){
+        if (vegRng() < b.deco.cactusDensity && flat(x)){
+          const h2 = 2 + Math.floor(vegRng()*2);
+          for (let i = 1; i <= h2; i++) if (this.get(x,surface[x]-i)===T.AIR) this.set(x, surface[x]-i, T.CACTUS);
+          x += 3;
+        }
+      }
+    }
+    if (b.deco?.swampTreeDensity){
+      for (let x = x0+3; x < x1-3; x++){
+        if (vegRng() < b.deco.swampTreeDensity){ this._swampTree(x, surface[x], vegRng); x += 2; }
+      }
+      for (let x = x0+2; x < x1-2; x++){
+        if (vegRng() < (b.deco.puddleDensity||0)*0.3
+            && this.get(x, surface[x])!==T.BEDROCK && this.get(x, surface[x])!==T.AIR){
+          this.set(x, surface[x], T.PUDDLE);
+          if (vegRng()<.5 && x+1 < this.w && this.get(x+1, surface[x])!==T.BEDROCK && this.get(x+1, surface[x])!==T.AIR)
+            this.set(x+1, surface[x], T.PUDDLE);
+        }
+      }
+    }
+    if (b.deco?.spikeDensity){
+      for (let x = x0+3; x < x1-3; x++){
+        if (vegRng() < b.deco.spikeDensity && flat(x)){
+          const h2 = 1 + Math.floor(vegRng()*2);
+          for (let i = 1; i <= h2; i++) if (this.get(x,surface[x]-i)===T.AIR) this.set(x, surface[x]-i, T.STONE);
+        }
+      }
+    }
+    if (b.deco?.ruinDensity){
+      const r2 = makeRng(this.seed+':ruin'+reg.index);
+      for (let x = x0+6; x < x1-8; x += 8 + Math.floor(r2()*14)){
+        if (r2() < b.deco.ruinDensity*3) this._ruin(x, surface, r2);
+      }
+    }
+    if (b.deco?.houseDensity){
+      const r3 = makeRng(this.seed+':house'+reg.index);
+      for (let x = x0+6; x < x1-12; x += 14 + Math.floor(r3()*12)){
+        this._house(x, surface, r3, b);
+      }
+    }
+    if (b.deco?.castleDensity){
+      const r4 = makeRng(this.seed+':castle'+reg.index);
+      for (let x = x0+10; x < x1-16; x += 40 + Math.floor(r4()*30)){
+        this._castle(x, surface, r4);
+      }
+    }
   }
 
   // superficie según bioma
@@ -340,37 +339,29 @@ export class World {
     }
   }
   _house(x, surface, rng, b){
-    // casita urbana: paredes de ladrillo, techo plano, antorcha dentro
     const wdt = 6 + Math.floor(rng()*3), h = 4;
     const brick = b.id==='ciudad_rica' ? T.GOLD_BRICK : T.CITY_BRICK;
     const x0 = clamp(x, 2, this.w-3-wdt);
     const sy = surface[clamp(x0+(wdt>>1),0,this.w-1)];
-    // aplanar y construir
     for (let dx=0; dx<wdt; dx++){
       const col = clamp(x0+dx, 1, this.w-2);
-      // rellenar bajo el nivel del suelo
       for (let y=surface[col]; y<sy; y++) this.set(col,y, brick);
       for (let y=sy+1; y<sy+5; y++) if (this.solid(col,y) && this.get(col,y)!==T.BEDROCK) this.set(col,y,T.DIRT);
-      // limpiar arriba
       for (let i=1; i<=h+2; i++) if (this.get(col, sy-i)!==T.BEDROCK) this.set(col, sy-i, T.AIR);
       surface[col] = sy;
-      // suelo
       this.set(col, sy, brick);
     }
-    // paredes y techo
     for (let i=1; i<=h; i++){
       this.set(x0, sy-i, brick);
       this.set(x0+wdt-1, sy-i, brick);
     }
     for (let dx=0; dx<wdt; dx++) this.set(clamp(x0+dx,0,this.w-1), sy-h-1, brick);
-    // interior hueco + puerta + antorcha
     for (let dx=1; dx<wdt-1; dx++)
       for (let i=1; i<=h-1; i++) this.set(x0+dx, sy-i, T.AIR);
     this.set(x0+(wdt>>1), sy-1, T.AIR); // puerta
     this.set(x0+1, sy-2, T.TORCH);
   }
   _castle(x, surface, rng){
-    // torre con almenas y antorcha interior
     const h = 8 + Math.floor(rng()*5), wdt = 5;
     const x0 = clamp(x, 2, this.w-3-wdt);
     const sy = surface[clamp(x0+2,0,this.w-1)];
@@ -379,13 +370,12 @@ export class World {
       for (let y=surface[col]; y<=sy; y++) if (this.get(col,y)!==T.BEDROCK) this.set(col,y, T.CASTLE_BRICK);
       for (let i=1; i<=h; i++) this.set(col, sy-i, T.CASTLE_BRICK);
       surface[col] = sy;
-      if (dx===0 || dx===wdt-1 || dx===2) this.set(col, sy-h-1, T.CASTLE_BRICK); // almenas
+      if (dx===0 || dx===wdt-1 || dx===2) this.set(col, sy-h-1, T.CASTLE_BRICK);
     }
-    // interior hueco
     for (let i=2; i<=h-1; i++)
       for (let dx=1; dx<wdt-1; dx++) this.set(clamp(x0+dx,0,this.w-1), sy-i, T.AIR);
     this.set(clamp(x0+2,0,this.w-1), sy-2, T.TORCH);
-    this.set(clamp(x0+2,0,this.w-1), sy-1, T.AIR); // puerta
+    this.set(clamp(x0+2,0,this.w-1), sy-1, T.AIR);
   }
 
   // ---------- helpers ----------
@@ -421,6 +411,13 @@ export class World {
   isUnderground(x,y){
     const s = this.surface ? this.surface[clamp(Math.floor(x),0,this.w-1)] : Math.floor(this.h*0.3);
     return y > s + 1;
+  }
+  // descubre la región de la posición; devuelve el índice si ES nueva
+  discover(tx){
+    const r = this.regionAt(tx);
+    const isNew = !this.discovered.has(r);
+    this.discovered.add(r);
+    return isNew ? r : null;
   }
   editsMap(){ return this.edits ?? (this.edits = new Map()); }
   recordEdit(x,y,t){ this.editsMap().set(this.idx(x,y), t); }

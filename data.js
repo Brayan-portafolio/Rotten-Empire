@@ -102,6 +102,13 @@ export const ITEMS = {
     fiber:   { name:'Fibra',       icon:'🌿', desc:'De hierbas silvestres.' },
     slime:   { name:'Gelatina',   icon:'🫧', desc:'Residuo elástico de limo.' },
     arrow:   { name:'Flecha',      icon:'🪶', desc:'Munición para el arco.' },
+    // ---- narrativos (F4) ----
+    carta_real:  { name:'Carta del Rey',   icon:'📜', rarity:'rare', desc:'Una misiva que el Consejo no quería que existiera. Huele a tinta y a traición.' },
+    pase_mercado:{ name:'Pase de mercado', icon:'🎫', rarity:'rare', desc:'Robado a un mensajero del Consejo. Abre puertas en la Ciudad Dorada.' },
+    rumor_carta: { name:'Rumor anotado',   icon:'📝', desc:'Un dato de Tobias. "El sello no era del Rey."' },
+    flor_jungla: { name:'Flor de los dioses verdes', icon:'🌺', rarity:'rare', desc:'Solo crece en lo profundo de la jungla. Fenn la quiere.' },
+    esquirla_legendaria: { name:'Esquirla del Monstruo', icon:'🦴', rarity:'legendary', desc:'Un fragmento de la bestia. Vibra con odio antiguo.' },
+    esquirla_runa: { name:'Runa del Pacto', icon:'🔯', rarity:'epic', desc:'Una runa del ritual prohibido. Se oye un susurro al sostenerla.' },
   },
   tool: {
     wood_pick:   { name:'Pico de madera',  icon:'⛏️', rarity:'common', dmg:5,  speed:1.0, range:3.6, desc:'Pica tierra y madera.' },
@@ -113,11 +120,14 @@ export const ITEMS = {
     iron_sword:  { name:'Espada de hierro', icon:'⚔️', rarity:'rare', dmg:22, kb:7, desc:'Arma de soldado.' },
     steel_sword: { name:'Espada de acero',  icon:'⚔️', rarity:'epic', dmg:32, kb:8, desc:'La hoja de un príncipe.' },
     bow:         { name:'Arco',            icon:'🏹', rarity:'rare', dmg:11, ranged:true, desc:'Consume flechas del inventario.' },
+    net:         { name:'Red de captura',  icon:'🥅', rarity:'common', capture:true, desc:'Captura animalitos con E para tu colección.' },
+    kingslayer:  { name:'Espada del Reclamo', icon:'🗡️', rarity:'legendary', dmg:48, kb:9, desc:'Forjada con la esquirla del Monstruo. La hoja que reclama coronas.' },
   },
   armor: {
     fiber_vest: { name:'Chaleco de fibra', icon:'🧥', rarity:'common', def:2, desc:'Abrigo humilde.' },
     leather_vest:{name:'Armadura de cuero', icon:'🧥', rarity:'common', def:4, desc:'Cuero curtido.' },
     iron_vest:  { name:'Coraza de hierro', icon:'🥼', rarity:'rare', def:7, desc:'Protección seria.' },
+    kingsguard: { name:'Coraza del Reclamo', icon:'🛡️', rarity:'legendary', def:14, desc:'Armadura forjada para el heredero de Valen.' },
   },
   food: {
     berry:  { name:'Bayas',  icon:'🫐', heal:10, desc:'Dulces y jugosas.' },
@@ -160,6 +170,7 @@ export const RECIPES = [
   { out:'tool:stone_sword', n:1, need:{ 'tile:3':6, 'tile:6':3 }, station:'craft', lvl:3 },
   { out:'armor:fiber_vest', n:1, need:{ 'mat:fiber':6 }, station:'craft', lvl:2 },
   { out:'tool:bow', n:1, need:{ 'tile:4':3, 'mat:fiber':4 }, station:'craft', lvl:4 },
+  { out:'tool:net', n:1, need:{ 'tile:5':2, 'mat:fiber':6 }, station:'craft', lvl:3 },
   { out:'mat:arrow', n:4, need:{ 'tile:4':1, 'tile:3':1, 'mat:fiber':1 }, station:'craft', lvl:4 },
   { out:'armor:leather_vest', n:1, need:{ 'mat:fiber':4, 'mat:slime':4 }, station:'craft', lvl:5 },
   { out:'tile:19', n:1, need:{ 'mat:rawIron':5, 'tile:3':3 }, station:'smelt', lvl:6 },
@@ -172,6 +183,9 @@ export const RECIPES = [
   { out:'tool:iron_sword', n:1, need:{ 'mat:coal':3, 'mat:rawIron':5 }, station:'forge', lvl:7 },
   { out:'armor:iron_vest', n:1, need:{ 'mat:rawIron':8, 'mat:fiber':2 }, station:'forge', lvl:8 },
   { out:'power:heart_amulet', n:1, need:{ 'mat:gem':2, 'mat:rawGold':3 }, station:'forge', lvl:12 },
+  // ---- legendarias (F4: se desbloquean en Acto IV, crafteo solo en yunque) ----
+  { out:'tool:kingslayer', n:1, need:{ 'mat:esquirla_legendaria':1, 'mat:gem':3, 'mat:rawIron':10 }, station:'forge', lvl:45 },
+  { out:'armor:kingsguard', n:1, need:{ 'mat:esquirla_runa':1, 'mat:rawIron':12, 'mat:rawGold':4 }, station:'forge', lvl:45 },
   { out:'tool:steel_pick', n:1, need:{ 'mat:gem':2, 'mat:rawIron':8, 'mat:coal':8 }, station:'forge', lvl:15 },
   { out:'tool:steel_sword', n:1, need:{ 'mat:gem':3, 'mat:rawIron':10, 'mat:coal':6 }, station:'forge', lvl:15 },
 ];
@@ -273,6 +287,8 @@ export const SFX = {
   dash:   { f:640, slide:220, dur:.14, type:'sawtooth', vol:.14 },
   shot:   { f:900, slide:300, dur:.09, type:'sine', vol:.12 },
   pet:    { f:700, seq:[700,880], dur:.09, type:'sine', vol:.14 },
+  net:    { f:600, slide:900, dur:.12, type:'sine', vol:.13 },
+  capture:{ f:660, seq:[660,990,1320], dur:.09, type:'sine', vol:.18 },
   eat:    { f:350, seq:[300,380,320], dur:.07, type:'triangle', vol:.15 },
   error:  { f:180, slide:120, dur:.14, type:'square', vol:.12 },
   level:  { f:523, seq:[523,659,784,1046], dur:.1, type:'triangle', vol:.2 },

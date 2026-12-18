@@ -32,16 +32,29 @@ export class Input {
         this.game.toggleBag(); e.preventDefault();
       }
       if (e.code==='KeyC') this.game.toggleCraft();
+      if (e.code==='KeyJ') this.game.toggleJournal(); // F4: diario de misiones
       if (e.code==='Escape'){
-        // cerrar en cascada: opciones > mochila > crafteo > pausa
+        // cerrar en cascada: opciones > tienda > diario > mochila > crafteo > diálogo > pausa
         const g = this.game;
         if (g.state==='craft'){ g.toggleCraft(); }
         else if (g.state==='bag'){ g.toggleBag(); }
         else if (g.state==='options'){ g.toggleOptions(); }
+        else if (g.state==='shop'){ g.closeShop(); }
+        else if (g.state==='journal'){ g.toggleJournal(); }
+        else if (g.state==='dialogue'){ g.closeDialogue(); }
+        else if (g.state==='memory'){ g.closeMemory(); }
         else g.togglePause();
       }
       if (e.code==='KeyM') this.game.toggleMobileUI();
-      if (e.code==='KeyE') this.game.interact();   // acariciar / recoger
+      if (e.code==='KeyE'){
+        // E: hablar con NPC / acariciar / recoger (solo en juego, no en paneles)
+        if (this.game.state==='play') this.game.interact();
+        else if (this.game.state==='dialogue'){
+          // E en diálogo = botón "continuar/cerrar" (primera opción visible)
+          const btn = document.querySelector('#dlg-options .dlg-option');
+          if (btn) btn.click();
+        }
+      }
       if (e.code==='KeyF') this.game.eatSelected(); // comer de la hotbar
       // hotbar 1-9
       if (/^Digit[1-9]$/.test(e.code)) this.game.selectSlot(parseInt(e.code[5])-1);
@@ -138,6 +151,8 @@ export class Input {
     this._bindBtn('btn-bag',   ()=>{ this.game.toggleBag(); },
                           ()=>{});
     this._bindBtn('btn-pet',   ()=>{ this.game.interact(); },
+                          ()=>{});
+    this._bindBtn('btn-journal', ()=>{ this.game.toggleJournal(); },
                           ()=>{});
   }
 

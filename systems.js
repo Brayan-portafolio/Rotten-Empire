@@ -139,7 +139,7 @@ export class Crafting {
 const SAVE_PREFIX = 'rotten_empire_v2_slot';
 const OPTIONS_KEY = 'rotten_empire_v2_options';
 const RECORD_KEY  = 'rotten_empire_v2_record';
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 4; // F4: narrativa (flags, quests, rep, memorias, actos)
 
 export const Save = {
   key(slot){ return `${SAVE_PREFIX}${slot}`; },
@@ -253,19 +253,37 @@ export class AudioSys {
     if (def.seq){ def.seq.forEach((f,i)=> this.tone(f, f, def.dur, def.type, def.vol*vol, i*def.dur*0.9)); }
     else this.tone(def.f, def.slide ?? def.f, def.dur, def.type, def.vol*vol);
   }
-  // Música ambiente procedural por bioma (escala del contrato biomas.js)
-  // biomeDef = objeto del bioma con {music:{scale, t}} (para no importar biomas.js aquí)
+  // Música ambiente procedural por bioma (escala del contrato biomas.js).
+  // F3.5: al cambiar de bioma, la nueva escala entra con una rampa suave de volumen
+  // (crossfade sintético: las notas nuevas suenan más flojas al principio).
   music(dt, biomeDef){
     if (!this.enabled || !this.musicOn || !this.ctx) return;
     const mvol = this.options?.get?.('musicVol') ?? 0.6;
     if (mvol <= 0) return;
     const b = biomeDef?.music || { scale:[220, 261.6, 293.7, 349.2, 392, 440, 523.2], t:.65 };
+    // ¿cambio de bioma? → reiniciar rampa de entrada
+    if (this._musicBiome !== biomeDef){
+      this._musicBiome = biomeDef;
+      this._musicFade = 0;          // 0 → 1 en ~2.5 s
+      this._musicPrevDef = this._lastDef || null; // para nota de despedida
+    }
+    this._lastDef = biomeDef;
+    if (this._musicFade < 1) this._musicFade = Math.min(1, this._musicFade + dt/2.5);
+    const fade = this._musicFade;
     this.musicT -= dt;
+    if (this._musicPrevDef && this._musicFade < 1){
+      // nota ocasional del bioma anterior, apagándose
+      const pb = this._musicPrevDef.music;
+      if (pb && Math.random() < dt/(pb.t*3)){
+        const f = pb.scale[Math.floor(Math.random()*pb.scale.length)];
+        this.tone(f, f, .6, 'sine', .04*mvol*(1-fade));
+      }
+    }
     if (this.musicT <= 0){
       this.musicT = b.t;
       const f = b.scale[Math.floor(Math.random()*b.scale.length)];
-      this.tone(f, f, .5, 'sine', .05*mvol);
-      if (Math.random()<.4) this.tone(f*2, f*2, .35, 'sine', .025*mvol, .12);
+      this.tone(f, f, .5, 'sine', .05*mvol*fade);
+      if (Math.random()<.4) this.tone(f*2, f*2, .35, 'sine', .025*mvol*fade, .12);
     }
   }
 }

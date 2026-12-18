@@ -1,15 +1,18 @@
 // ============================================================
-// ROTTEN EMPIRE — Fase 3 · main.js
+// ROTTEN EMPIRE — Fase 4 · main.js
 // Bucle principal, estado, HUD, paneles (mochila/crafteo/opciones/slots),
 // stats de nivel, 12 biomas data-driven, spawn con pesos, clima,
-// entryLines, audio por bioma y guardado multirranura
+// entryLines, audio por bioma, guardado multirranura y
+// NARRATIVA: NPCs, diálogos, misiones, reputación, actos (F4)
 // ============================================================
 import { T, TILE_DEF, ITEMS, RECIPES, itemInfo, SFX, ENEMY_DEF, LOOT, RARITY_COLORS } from './data.js';
 import { BIOMES, BIOME_ORDER, pickWeighted } from './biomas.js';
 import { CRITTERS } from './critters.js';
 import { World, TILE } from './world.js';
-import { Player, Enemy, Critter, Particles, FloatTexts, moveCollide } from './entities.js';
+import { Player, Enemy, Critter, NPC, Particles, FloatTexts, moveCollide } from './entities.js';
 import { Inventory, Crafting, Save, AudioSys, Options, SAVE_VERSION, toast } from './systems.js';
+import { DialogueSystem, QuestSystem, ReputationSystem, MemorySystem, StorySystem, checkCondition } from './rpg.js';
+import { NPCS, DIALOGUES, QUESTS, MEMORIES, STORY, FACTIONS } from './historia.js';
 import { Input } from './input.js';
 import { Renderer } from './render.js';
 import { clamp, xpForLevel, fmt, fmtTime, statsForLevel, abilitiesForLevel, ABILITIES } from './utils.js';
@@ -27,6 +30,7 @@ const touchHTML = `
     <div id="btn-craft" class="tbtn small"><svg viewBox="0 0 24 24"><path d="M14 4 l6 6 -4 4 -6-6 z M4 20 l6-6 M10 14 l4 4" stroke="#f0e4c8" stroke-width="2" fill="none" stroke-linecap="round"/></svg></div>
     <div id="btn-bag" class="tbtn small"><svg viewBox="0 0 24 24"><path d="M6 8 h12 l-2 12 H8 z M9 8 V6 a3 3 0 0 1 6 0 v2" stroke="#f0e4c8" stroke-width="2" fill="none" stroke-linecap="round"/></svg></div>
     <div id="btn-pet" class="tbtn small"><svg viewBox="0 0 24 24"><path d="M12 21 C5 17 3 12 5.5 9 C8 6.5 11 8 12 10 C13 8 16 6.5 18.5 9 C21 12 19 17 12 21 Z" fill="#ff8aa0"/></svg></div>
+    <div id="btn-journal" class="tbtn small"><svg viewBox="0 0 24 24"><path d="M6 3 h10 a2 2 0 0 1 2 2 v14 a2 2 0 0 1 -2 2 H6 a2 2 0 0 1 -2 -2 V5 a2 2 0 0 1 2 -2 z M8 7 h7 M8 11 h7 M8 15 h5" stroke="#f0e4c8" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg></div>
   </div>
   <style>
     #touch-ui{ position:fixed; inset:0; pointer-events:none; z-index:50; display:none; }
@@ -44,6 +48,7 @@ const touchHTML = `
     #btn-craft{ right:calc(150px + env(safe-area-inset-right)); bottom:calc(10px + env(safe-area-inset-bottom)); }
     #btn-bag{ right:calc(150px + env(safe-area-inset-right)); bottom:calc(62px + env(safe-area-inset-bottom)); }
     #btn-pet{ right:calc(200px + env(safe-area-inset-right)); bottom:calc(10px + env(safe-area-inset-bottom)); }
+    #btn-journal{ right:calc(200px + env(safe-area-inset-right)); bottom:calc(62px + env(safe-area-inset-bottom)); }
     #joy-indicator{ position:fixed; width:92px; height:92px; border-radius:50%; border:2px solid rgba(150,120,60,.5);
       background:rgba(20,15,8,.35); pointer-events:none; z-index:34; display:none; }
     #joy-knob{ position:fixed; width:40px; height:40px; border-radius:50%; background:rgba(240,228,200,.8);
@@ -112,6 +117,10 @@ class Game {
     this.biome = 'reino_natal';
     this.zoneName = BIOMES.reino_natal.name;
     this._seenBiomes = new Set();
+    this.critterCollection = {}; // F3.4: pokédex de animalitos
+    this._savedRep = null; this._savedAct = null; this._savedMemories = null; this._savedMilestones = null;
+    this.initNarrative();        // F4: flags, quests, rep, actos
+    this.playMemory('mem_inicio'); // prólogo
     this.renderer.initWeather();
     this.applyLevelStats();
     this.startPlay(true);
@@ -139,16 +148,28 @@ class Game {
     this.curSlot = slot;
     this.seed = s.seed;
     this.world = new World(this.seed);
-    // Migración F2→F3: si el guardado venía de un mundo de otro ancho,
-    // los índices de edits ya no corresponden → se descartan (partida intacta, mundo regenerado)
-    const saveW = s.worldW || 400; // F2 guardaba mundos de 400 tiles sin worldW
+    // Migración de guardados antiguos (F2 400 tiles / F3.1 760 tiles → mundo 40.000):
+    // los índices de edits ya no corresponden → se descartan, la posición del
+    // jugador se recalcula sobre superficie segura y la partida (nivel/inventario) se conserva.
+    const saveW = s.worldW || 400;
     const editsMap = new Map(Object.entries(s.edits || {}).map(([k,v])=>[+k, v]));
-    if (saveW === this.world.w && editsMap.size){
-      this.world.applyEdits(editsMap);
+    let migrated = false;
+    if (saveW !== this.world.w){
+      migrated = true;
+      if (editsMap.size) editsMap.clear();
+      s.px = this.world.spawnX; s.py = this.world.spawnY;
+      s.checkpoint = { x:this.world.spawnX, y:this.world.spawnY };
     } else if (editsMap.size){
-      toast('⚠ Guardado antiguo: el mundo se regeneró con el nuevo layout', 2600);
+      this.world.applyEdits(editsMap);
     }
+    // regiones descubiertas (F3.3): región 0 siempre; el resto desde el save
+    this.world.discovered = new Set([...(s.discovered||[]), 0]);
     this.player = new Player(s.px, s.py);
+    // si el guardado trae una posición fuera del nuevo mundo, reubicar en superficie
+    if (this.player.x < 0 || this.player.x > this.world.w*TILE){
+      this.player.x = this.world.spawnX; this.player.y = this.world.spawnY;
+      migrated = true;
+    }
     Object.assign(this.player, { hp:s.hp, maxhp:s.maxhp, coins:s.coins||0, hunger:s.hunger??100, stam:s.stam??100 });
     this.inv = new Inventory(9, 27);
     this.inv.load(s.inv);
@@ -164,13 +185,27 @@ class Game {
     this.cam = { x:s.camx||0, y:s.camy||0 };
     this.mineTile = null;
     this._seenBiomes = new Set([s.biomeSeen||[]].flat());
+    this.critterCollection = s.critterCollection || {}; // F3.4
+    // F4: restaurar narrativa (guardado v4; v3 migra con narrativa vacía)
+    this._savedRep = s.reputation || null;
+    this._savedAct = s.currentAct || null;
+    this._savedMemories = s.memoriesPlayed || null;
+    this._savedMilestones = s.milestones || null;
+    this.initNarrative();
+    if (s.flags) Object.assign(this.flags, s.flags);
+    if (s.questsActive) Object.assign(this.quests.active, s.questsActive);
+    if (s.questsCompleted) Object.assign(this.quests.completed, s.questsCompleted);
     this.renderer.initWeather();
     this.applyLevelStats();
     this.world.checkpoint = s.checkpoint || { x:this.world.spawnX, y:this.world.spawnY };
     this.biome = this.world.biomeAt(Math.floor(s.px/TILE), Math.floor(s.py/TILE));
     this.zoneName = (BIOMES[this.biome]||BIOMES.bosque).name;
     this.startPlay();
+    this.updateQuestHud();          // F4: HUD de misión activa al cargar
+    this.updateStory();             // F4: acto e hitos al día
     toast('Partida cargada', 1600);
+    if (migrated)
+      setTimeout(()=> toast('⚠ Mundo ampliado a 100 zonas: tu partida se conservó, vuelve a empezar la exploración', 4200), 700);
     return true;
   }
 
@@ -192,6 +227,16 @@ class Game {
       checkpoint: this.world.checkpoint,
       zoneName: this.zoneName,
       biomeSeen: [...(this._seenBiomes||[])],
+      critterCollection: this.critterCollection || {},   // F3.4: colección
+      discovered: [...(this.world?.discovered||[0])],      // F3.3: regiones descubiertas
+      // ---- F4: narrativa ----
+      flags: this.flags || {},
+      questsActive: this.quests ? {...this.quests.active} : {},
+      questsCompleted: this.quests ? {...this.quests.completed} : {},
+      reputation: this.rep ? {...this.rep.rep} : {},
+      memoriesPlayed: [...(this.memorySys?.played||[])],
+      milestones: [...(this.storySys?.milestones||[])],
+      currentAct: this.currentAct || 'act1',
     };
     const ok = Save.write(this.curSlot, state);
     if (!silent){
@@ -275,7 +320,8 @@ class Game {
   }
   updateBiomeChip(){
     const b = BIOMES[this.biome] || BIOMES.bosque;
-    $('zone-chip').textContent = `${b.name} · T${b.tier}`;
+    const zone = (this.world.regionAt(Math.floor(this.player.x/TILE)) ?? 0) + 1;
+    $('zone-chip').textContent = `${b.name} · Zona ${zone}/100`;
     $('hud-biome').textContent = b.name;
     $('hud-biome').classList.add('show');
     clearTimeout(this._biomeT);
@@ -383,9 +429,10 @@ class Game {
         this.enemies.push(new Enemy(typeHere, sx2*TILE, ey));
       }
     }
-    // critters del bioma (pesos)
+    // critters del bioma (pesos) — UX: 8-12 por pantalla como máximo, aparecen en tandas
     this.critters = this.critters.filter(c=>!c.dead && Math.abs(c.x-px)<range*1.8);
-    if (this.critters.length < 3 && Math.random()<.6){
+    const wantCritters = 8 + Math.floor(Math.random()*5); // 8-12
+    if (this.critters.length < wantCritters && Math.random()<.6){
       const pool = bDef.critters;
       const cpick = pickWeighted(pool);
       if (cpick && CRITTERS[cpick.id]){
@@ -470,6 +517,17 @@ class Game {
     const t = this.world.get(tx,ty);
     const d = TILE_DEF[t];
     if (t===T.AIR) return;
+    // Talado estilo Terraria: romper un tronco tumba el árbol entero
+    if ([T.WOOD, T.PINE, T.JUNGLE_TREE, T.SWAMP_TREE].includes(t)){
+      this.fellTree(tx,ty);
+      return;
+    }
+    this._harvestTile(tx,ty,t,d);
+    this.updateStationNear();
+  }
+
+  // Recolección de un bloque individual (sin recursión de árbol)
+  _harvestTile(tx,ty,t,d){
     this.world.set(tx,ty,T.AIR);
     this.world.recordEdit(tx,ty,T.AIR);
     this.audio.play(SFX.break);
@@ -479,6 +537,72 @@ class Game {
       if (d.n) n = d.n[0] + Math.floor(Math.random()*(d.n[1]-d.n[0]+1));
       this.spawnDrop(tx*TILE+8, ty*TILE+8, d.drop, n);
     }
+    // F4 narrativa: la carta del Rey está escondida en las ruinas del reino natal
+    if (t===T.RUIN_BRICK && this.quests?.active?.q_main_02_carta
+        && this.world.regionAt(tx)===0 && Math.random() < 0.35){
+      this.spawnDrop(tx*TILE+8, ty*TILE+8, 'mat:carta_real', 1);
+      toast('📜 ¡Algo viejo cae de entre los ladrillos!', 2400);
+    }
+    // F4: la flor de los dioses verdes brota de la superficie de la jungla
+    if (t===T.JUNGLE_TREE && this.quests?.active?.q_side_04_ciudad_rica && Math.random() < 0.10){
+      this.spawnDrop(tx*TILE+8, ty*TILE+8, 'mat:flor_jungla', 1);
+      toast('🌺 Una flor extraña cae del árbol', 2400);
+    }
+  }
+
+  // Tala el árbol completo conectado al tronco (tx,ty):
+  // BFS sobre troncos 4-conectados (hacia arriba) y luego hojas/lianas de la copa.
+  fellTree(tx,ty){
+    const TRUNKS = [T.WOOD, T.PINE, T.JUNGLE_TREE, T.SWAMP_TREE];
+    const CANOPY = [T.LEAF, T.VINE];
+    const isTrunk = (x,y)=> TRUNKS.includes(this.world.get(x,y));
+    const isCanopy = (x,y)=> CANOPY.includes(this.world.get(x,y));
+    const seen = new Set();
+    const trunks = [];
+    const canopy = [];
+    // 1) troncos conectados (suben desde el bloque roto y abrazan ramas bajas)
+    const q = [[tx,ty]];
+    seen.add(this.world.idx(tx,ty));
+    let guard = 0;
+    while (q.length && guard++ < 300){
+      const [x,y] = q.shift();
+      trunks.push([x,y]);
+      for (const [dx,dy] of [[0,-1],[0,1],[-1,0],[1,0]]){ // arriba primero
+        const nx=x+dx, ny=y+dy, k=this.world.idx(nx,ny);
+        if (!seen.has(k) && this.world.inBounds(nx,ny) && isTrunk(nx,ny)){
+          seen.add(k); q.push([nx,ny]);
+        }
+      }
+    }
+    // 2) copa: hojas/lianas 4-conectadas a los troncos (y entre sí)
+    const q2 = trunks.slice();
+    guard = 0;
+    while (q2.length && guard++ < 400){
+      const [x,y] = q2.shift();
+      for (const [dx,dy] of [[0,-1],[0,1],[-1,0],[1,0]]){
+        const nx=x+dx, ny=y+dy, k=this.world.idx(nx,ny);
+        if (!seen.has(k) && this.world.inBounds(nx,ny) && isCanopy(nx,ny)){
+          seen.add(k); canopy.push([nx,ny]); q2.push([nx,ny]);
+        }
+      }
+    }
+    // 3) cosechar todo: drops de cada bloque + XP
+    let blocks = 0;
+    for (const [x,y] of trunks){
+      const t = this.world.get(x,y);
+      if (t===T.AIR) continue;
+      this._harvestTile(x,y,t,TILE_DEF[t]);
+      this.gainXP(1);
+      blocks++;
+    }
+    for (const [x,y] of canopy){
+      const t = this.world.get(x,y);
+      if (t===T.AIR) continue;
+      this._harvestTile(x,y,t,TILE_DEF[t]);
+      blocks++;
+    }
+    if (blocks > 0) toast(`🪓 Árbol talado (+${blocks} bloques)`, 1400);
+    this.mineTile = null;
     this.updateStationNear();
   }
 
@@ -576,12 +700,451 @@ class Game {
   }
 
   // ---------- INTERACCIÓN (acariciar / recoger) ----------
+  // ============================================================
+  // FASE 4 — NARRATIVA Y RPG
+  // ============================================================
+  // Estado canónico para condiciones de diálogo/misión/acto
+  rpgState(){
+    return {
+      level: this.level,
+      regionIndex: this.world ? this.world.regionAt(Math.floor(this.player.x/TILE)) : 0,
+      flags: this.flags,
+      inventory: this.inv ? { ...this.inv.countMap?.() } : {},
+      quests: { active: this.quests?.active || {}, completed: this.quests?.completed || {} },
+      reputation: this.rep?.rep || {},
+      memoriesPlayed: this.memoriesPlayed,
+      milestones: this.milestones,
+      currentAct: this.currentAct,
+      showMemory: m => this.showNextMemoryFromQuest(m),
+      giveXp: n => this.gainXP(n),
+      giveCoins: n => { this.player.coins += n; this.updateBars(); },
+      giveItem: (key, qty) => { this.inv.add(key, qty); this.updateHotbar(); },
+      takeItem: (key, qty) => { this.inv.take(key, qty); this.updateHotbar(); },
+      addRep: (f, v) => { this.rep.add(f, v); this.toastRep(f, v); },
+      playMemory: id => this.playMemory(id),
+    };
+  }
+
+  initNarrative(){
+    this.flags = {};                 // banderas narrativas
+    this.npcs = [];                   // NPCs vivos en el mundo
+    this.shopOpenNpc = null;         // tienda abierta
+    this.memQueue = [];              // memorias en cola (se muestran de 1 en 1)
+    this.rep = new ReputationSystem(this._savedRep);
+    this.quests = new QuestSystem();
+    this.dialogue = new DialogueSystem((effects, state)=> this.applyEffects(effects, state));
+    this.memorySys = new MemorySystem(this.rpgState());
+    this.storySys = new StorySystem(this.rpgState());
+    this.currentAct = this._savedAct || 'act1';
+    this.memoriesPlayed = this._savedMemories || [];
+    this.milestones = this._savedMilestones || [];
+  }
+
+  // Handler de effects de diálogo/misión
+  applyEffects(effects, state){
+    if (effects.setFlags)  Object.assign(this.flags, effects.setFlags);
+    if (effects.giveQuest) this.giveQuest(effects.giveQuest);
+    if (effects.giveItem)  { this.inv.add(effects.giveItem.key, effects.giveItem.qty); this.updateHotbar(); }
+    if (effects.giveXp)    this.gainXP(effects.giveXp);
+    if (effects.takeItem)  { this.inv.take(effects.takeItem.key, effects.takeItem.qty); this.updateHotbar(); }
+    if (effects.addRep)    for (const [f,v] of Object.entries(effects.addRep)){ this.rep.add(f, v); this.toastRep(f, v); }
+    if (effects.playMemory) this.playMemory(effects.playMemory);
+    if (effects.openShop)  this.openShop(effects.openShop);
+  }
+
+  giveQuest(qid){
+    if (!this.quests) return;
+    const def = QUESTS[qid];
+    if (!def) return;
+    if (this.quests.give(qid, this.rpgState())){
+      toast(`📜 Nueva misión: ${def.title}`, 2800);
+      this.audio.play(SFX.level);
+      this.updateQuestHud();
+      this.saveGame(true);
+    }
+  }
+
+  // Evento del juego → misiones (collect/craft/talk/visit/kill/pet)
+  questEvent(type, payload){
+    if (!this.quests) return;
+    const changes = this.quests.onEvent(type, payload, this.rpgState());
+    for (const ch of changes){
+      if (ch.completed){
+        const def = QUESTS[ch.qid];
+        toast(`✔ ¡${ch.title} completada! (+${def.rewards?.xp||0} XP)`, 3200);
+        this.audio.play(SFX.level);
+        this.floatTexts.add(this.player.x, this.player.y-30, '📜 ✔', '#ffd700');
+        if (def.rewards?.coins) this.spawnCoins(this.player.x, this.player.y-10, def.rewards.coins);
+        // las misiones de entrega consumen sus objetos
+        if (ch.qid === 'q_side_02_minero') this.inv.take('mat:rawIron', 10), this.updateHotbar();
+        if (ch.qid === 'q_side_04_ciudad_rica') this.inv.take('mat:flor_jungla', 1), this.updateHotbar();
+      } else {
+        toast(`○ ${ch.text} (${ch.now}/${ch.target})`, 1500);
+      }
+    }
+    if (changes.length) this.updateQuestHud();
+  }
+
+  toastRep(faction, delta){
+    if (!delta) return;
+    const f = FACTIONS[faction];
+    if (f) toast(`${delta>0?'+':''}${delta} reputación con ${f.name}`, 1600);
+  }
+
+  // ---------- NPCs ----------
+  // Spawn por bioma: 1 instancia por NPC cuyo hábitat coincida,
+  // posicionada en superficie cerca del jugador (no en cuevas)
+  spawnNpcsAround(){
+    if (!this.npcs) return;
+    const p = this.player;
+    // limpiar lejanos
+    this.npcs = this.npcs.filter(n => Math.abs(n.x - p.x) < 2200 || n.def.essential);
+    const present = new Set(this.npcs.map(n=>n.id));
+    const region = this.world.regionAt(Math.floor(p.x/TILE));
+    const biomeId = this.world.regions[region].biomeId;
+    for (const [id, def] of Object.entries(NPCS)){
+      if (def.onlyInMemory || present.has(id)) continue;
+      const inBiome = def.regions.includes('*') || def.regions.includes(biomeId);
+      if (!inBiome) continue;
+      // '* ' (mercader viajero): solo con suerte y lejos de otros
+      const rare = def.regions.includes('*');
+      if (rare && Math.random() > 0.35) continue;
+      // posición: superficie a 300-900px del jugador
+      const side = Math.random()<.5 ? -1 : 1;
+      const tx = clamp(Math.floor(p.x/TILE) + side*(20 + Math.floor(Math.random()*40)), 3, this.world.w-4);
+      const sy = this.world.surfaceY(tx);
+      if (this.world.get(tx, sy-1) !== T.AIR) continue;   // sin hueco (árbol/casa)
+      this.npcs.push(new NPC(id, tx*TILE+8, (sy)*TILE - def.size[1]/2 - 2));
+    }
+  }
+
+  talkToNpc(npc){
+    if (this.state !== 'play') return;
+    npc.talked = true;
+    npc.facing = Math.sign(this.player.x - npc.x) || 1;
+    this.audio.play(SFX.ui);
+    const st = this.rpgState();
+    if (!this.dialogue.start(npc.id, st)){
+      // sin nodo disponible: réplica corta genérica
+      toast(`${npc.def.name}: "…"`, 1400);
+      return;
+    }
+    this.state = 'dialogue';
+    this.questEvent('npc_talked', { id: npc.id });
+    this.renderDialogue();
+  }
+
+  renderDialogue(){
+    const node = this.dialogue.current;
+    const npc = this.dialogue.currentNpc;  // def de NPCS (no instancia)
+    if (!node){ this.closeDialogue(); return; }
+    $('dlg').classList.add('on');
+    $('dlg-portrait').textContent = npc ? npc.icon : (node.speaker==='narrador' ? '📖' : '🧒');
+    $('dlg-speaker').textContent = npc ? npc.name
+      : (node.speaker==='narrador' ? 'Narrador' : 'El Príncipe');
+    $('dlg-text').textContent = node.text;
+    const optsEl = $('dlg-options');
+    optsEl.innerHTML = '';
+    const st = this.rpgState();
+    const options = this.dialogue.availableOptions(st);
+    if (options.length){
+      for (const opt of options){
+        const b = document.createElement('button');
+        b.className = 'dlg-option';
+        b.textContent = opt.text;
+        b.onclick = ()=>{ this.chooseDialogueOption(opt.i); };
+        optsEl.appendChild(b);
+      }
+    } else {
+      const b = document.createElement('button');
+      b.className = 'dlg-option dlg-continue';
+      b.textContent = node.end ? 'Cerrar ✕' : 'Continuar ▸';
+      b.onclick = ()=>{
+        if (node.end || !node.next){ this.closeDialogue(); }
+        else { this.dialogue._enter(DIALOGUES[node.next], st); this.renderDialogue(); }
+      };
+      optsEl.appendChild(b);
+    }
+  }
+
+  chooseDialogueOption(i){
+    const st = this.rpgState();
+    const res = this.dialogue.choose(i, st);
+    if (res === 'shop'){ this.closeDialogue(false); this.updateQuestHud(); return; }
+    if (!this.dialogue.isOpen || this.dialogue.current?.end && !this.dialogue.current?.options?.length){
+      // el nodo termina
+      if (this.dialogue.current?.end){ this.closeDialogue(); return; }
+    }
+    if (!this.dialogue.isOpen){ this.closeDialogue(); return; }
+    this.renderDialogue();
+    this.updateQuestHud();
+  }
+
+  closeDialogue(save=true){
+    this.dialogue.close();
+    $('dlg').classList.remove('on');
+    if (this.state === 'dialogue') this.state = 'play';
+    if (save) this.saveGame(true);
+  }
+
+  // ---------- TIENDA ----------
+  openShop(npcId){
+    const def = NPCS[npcId];
+    if (!def?.shop) return;
+    this.shopOpenNpc = npcId;
+    this.state = 'shop';
+    $('shop-title').textContent = `🛒 ${def.name}`;
+    const tier = this.rep.tier('mercaderes');
+    const mult = this.rep.priceMultiplier('mercaderes');
+    $('shop-rep').textContent =
+      `Gremio de Mercaderes te ve como ${tier.name} — precios ×${mult.toFixed(2)}`;
+    const list = $('shop-list');
+    list.innerHTML = '';
+    for (const key of def.shop.items){
+      const info = itemInfo(key);
+      if (!info) continue;
+      const base = def.shop.prices?.[key] ?? 10;
+      const price = Math.max(1, Math.round(base * mult));
+      const row = document.createElement('div');
+      row.className = 'shop-row';
+      row.innerHTML = `<div class="ic">${info.icon}</div>
+        <div class="info"><b>${info.name}</b><small>${info.desc||''}</small></div>
+        <span class="coins-price">🪙 ${price}</span>`;
+      const btn = document.createElement('button');
+      btn.textContent = 'Comprar';
+      btn.disabled = this.player.coins < price;
+      btn.onclick = ()=>{
+        if (this.player.coins < price) return;
+        this.player.coins -= price;
+        if (this.inv.add(key, 1)){
+          this.audio.play(SFX.coin);
+          this.questEvent('item_collected', { id: key, amount: 1 });
+          toast(`Comprado: ${info.name}`, 1200);
+          this.updateHotbar(); this.updateBars();
+          this.openShop(npcId); // refrescar precios/disabled
+        } else {
+          this.player.coins += price;
+          toast('Inventario lleno', 1400);
+        }
+      };
+      row.appendChild(btn);
+      list.appendChild(row);
+    }
+    // sección de venta: vender materiales y tiles con valor
+    const sellable = this.inv.items.filter(s => s && s.n > 0 &&
+      (s.key.startsWith('mat:') || s.key.startsWith('tile:')) && s.key !== 'mat:pase_mercado' && s.key !== 'mat:carta_real');
+    if (sellable.length){
+      const h = document.createElement('div');
+      h.innerHTML = '<div style="color:#a08c68; font-size:.72rem; letter-spacing:2px; margin:10px 0 4px;">VENDER</div>';
+      list.appendChild(h);
+      for (const s of sellable.slice(0, 8)){
+        const info = itemInfo(s.key);
+        const value = Math.max(1, Math.round((info?.rarity==='epic'?6 : info?.rarity==='rare'?4 : 1)));
+        const row = document.createElement('div');
+        row.className = 'shop-row';
+        row.innerHTML = `<div class="ic">${info?.icon||'📦'}</div>
+          <div class="info"><b>${info?.name||s.key}</b><small>tienes ${s.n}</small></div>
+          <span class="coins-price">🪙 ${value}</span>`;
+        const btn = document.createElement('button');
+        btn.textContent = 'Vender';
+        btn.onclick = ()=>{
+          this.inv.take(s.key, 1);
+          this.player.coins += value;
+          this.audio.play(SFX.coin);
+          this.score += 2;
+          this.updateHotbar(); this.updateBars();
+          this.openShop(npcId);
+        };
+        row.appendChild(btn);
+        list.appendChild(row);
+      }
+    }
+    $('shop').classList.add('on');
+  }
+  closeShop(){
+    this.shopOpenNpc = null;
+    $('shop').classList.remove('on');
+    if (this.state === 'shop') this.state = 'play';
+    this.saveGame(true);
+  }
+
+  // ---------- DIARIO ----------
+  toggleJournal(){
+    if (this.state === 'journal'){
+      $('journal').classList.remove('on');
+      this.state = 'play';
+      return;
+    }
+    if (this.state !== 'play') return;
+    this.state = 'journal';
+    const act = STORY.acts.find(a=>a.id===this.currentAct);
+    $('journal-act').textContent =
+      `Acto ${act ? STORY.acts.indexOf(act)+1 : 1}: ${act?.name||'El Exilio'} — “${act ? 'cada acto duplica lo que crees saber.' : ''}”`;
+    const list = $('journal-list');
+    list.innerHTML = '';
+    const actives = this.quests.activeList();
+    if (!actives.length) list.innerHTML = '<div class="qj-quest"><p>Sin misiones activas. Explora y habla con la gente.</p></div>';
+    for (const q of actives){
+      const div = document.createElement('div');
+      div.className = 'qj-quest' + (q.type==='main' ? ' main-quest' : '');
+      const objs = q.objectives.map(o=>{
+        const pr = q.progress[o.id]||0, tot = o.amount||1, done = pr>=tot;
+        return `<div class="qj-obj ${done?'done':''}">${done?'✔':'○'} ${o.text} ${o.amount?`(${pr}/${tot})`:''}</div>`;
+      }).join('');
+      div.innerHTML = `<span class="qj-type">[${q.type==='main'?'PRINCIPAL':'SECUNDARIA'}]</span>
+        <h4>${q.title}</h4><p>${q.description}</p>${objs}`;
+      list.appendChild(div);
+    }
+    if (Object.keys(this.quests.completed).length){
+      const h = document.createElement('div');
+      h.style.cssText = 'color:#8ad04a; font-size:.78rem; margin:8px 0 4px; letter-spacing:2px;';
+      h.textContent = `COMPLETADAS (${Object.keys(this.quests.completed).length})`;
+      list.appendChild(h);
+      for (const id of Object.keys(this.quests.completed)){
+        const d = document.createElement('div');
+        d.className = 'qj-obj done';
+        d.textContent = `✔ ${QUESTS[id]?.title || id}`;
+        list.appendChild(d);
+      }
+    }
+    // reputación
+    const rep = $('journal-rep');
+    rep.innerHTML = '<div style="color:#a08c68; font-size:.72rem; letter-spacing:2px; margin:10px 0 4px;">REPUTACIÓN</div>';
+    for (const [id, f] of Object.entries(FACTIONS)){
+      const v = this.rep.get(id);
+      const tier = this.rep.tier(id);
+      const pct = (v + 100) / 2; // -100..100 → 0..100
+      rep.innerHTML += `<div class="qj-rep-row"><span style="color:${f.color}">${f.name}</span>
+        <span class="bar"><i style="width:${pct}%; background:${f.color}"></i></span>
+        <span>${tier.name} (${v})</span></div>`;
+    }
+    $('journal').classList.add('on');
+  }
+
+  // ---------- MEMORIAS ----------
+  playMemory(id){
+    if (!this.memQueue.find(m=>m===id) && !this.memorySys.played.has(id)){
+      this.memQueue.push(id);
+    }
+    this.showNextMemory();
+  }
+  // memoria disparada por reward/trigger externo (encola y muestra)
+  showNextMemoryFromQuest(m){
+    if (m?.id && !this.memorySys.played.has(m.id)) this.playMemory(m.id);
+  }
+  showNextMemory(){
+    if (this.memoryShown || !this.memQueue.length) return;
+    const id = this.memQueue.shift();
+    const m = MEMORIES[id];
+    if (!m) return;
+    this.memoryShown = id;
+    this.prevState = this.state === 'play' ? 'play' : this.state;
+    this.state = 'memory';
+    $('mem-icon').textContent = m.icon;
+    $('mem-title').textContent = m.title;
+    $('mem-text').textContent = m.text;
+    $('memory').classList.add('on');
+    // autocompletar tras duration
+    clearTimeout(this._memT);
+    this._memT = setTimeout(()=> this.closeMemory(), m.duration || 6000);
+  }
+  closeMemory(){
+    if (!this.memoryShown) return;
+    this.memorySys.play(this.memoryShown);
+    if (!this.memQueue.length) this.memorySys.played.add(this.memoryShown); // ya registrado
+    this.memoryShown = null;
+    $('memory').classList.remove('on');
+    if (this.state === 'memory') this.state = 'play';
+    this.saveGame(true);
+    // ¿más en cola?
+    if (this.memQueue.length) this.showNextMemory();
+  }
+
+  // ---------- ACTOS ----------
+  updateStory(){
+    const st = this.rpgState();
+    this.storySys.state = st;   // refrescar estado (nível/región cambian)
+    this.memorySys.state = st;
+    const out = this.storySys.update();
+    if (out.newAct){
+      this.currentAct = out.newAct.id;
+      this.showActBanner(out.newAct);
+      // memorias del acto nuevo
+      for (const mid of out.newAct.memories || []) this.playMemory(mid);
+    }
+    for (const t of out.newMilestones) toast(`✦ Hito: ${t}`, 2600);
+    const memId = this.memorySys.check();
+    if (memId) this.playMemory(memId);
+    // HUD acto
+    const actEl = $('hud-act');
+    const act = STORY.acts.find(a=>a.id===this.currentAct);
+    if (act){
+      actEl.style.display = 'block';
+      actEl.textContent = `Acto ${STORY.acts.indexOf(act)+1} · ${act.name}`;
+    }
+  }
+  showActBanner(act){
+    const el = $('act-banner');
+    $('act-banner-inner').innerHTML =
+      `<div class="a1">ACTO ${STORY.acts.indexOf(act)+1}</div><div class="a2">${act.name}</div>`;
+    el.classList.remove('show');
+    void el.offsetWidth; // reiniciar animación
+    el.classList.add('show');
+    setTimeout(()=> el.classList.remove('show'), 4600);
+    this.audio.play(SFX.level);
+  }
+
+  // HUD de misión activa (principal > primera secundaria)
+  updateQuestHud(){
+    const el = $('hud-quest');
+    if (!this.quests){ el.style.display='none'; return; }
+    const list = this.quests.activeList();
+    if (!list.length){ el.style.display='none'; return; }
+    const q = list[0];
+    const nextObj = q.objectives.find(o=>(q.progress[o.id]||0) < (o.amount||1));
+    el.style.display = 'block';
+    el.innerHTML = `<b>📜 ${q.title}</b> — ${nextObj ? nextObj.text : '¡completar con el NPC!'}`;
+  }
+
+  // dibujo de NPCs + prompt de interacción (llamado desde draw)
+  drawNpcs(){
+    if (!this.npcs) return;
+    const ctx = this.renderer.ctx, cam = this.cam;
+    for (const n of this.npcs){
+      n.draw(ctx, cam);
+      if (n.canInteract(this.player)){
+        const sx = n.x - cam.x, sy = n.y - cam.y;
+        ctx.fillStyle = 'rgba(255,215,0,.9)';
+        ctx.font = 'bold 11px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('E 💬', sx, sy - n.h/2 - 16);
+      }
+    }
+  }
+
   interact(){
     const p = this.player;
-    // 1) acariciar critter cercano
+    // 0) NPC cercano → diálogo (F4, prioridad sobre critters)
+    if (this.npcs){
+      for (const n of this.npcs){
+        if (n.canInteract(p)){ this.talkToNpc(n); return; }
+      }
+    }
+    // 1) acariciar o capturar critter cercano (red seleccionada = captura)
+    const sel = this.selectedItem();
+    const selInfo = sel ? itemInfo(sel.key) : null;
+    const hasNet = selInfo?.capture === true;
     for (const c of this.critters){
       if (!c.dead && Math.hypot(c.x-p.x, c.y-p.y) < 30){
+        if (hasNet && !c.captured){
+          this.captureCritter(c);
+          return;
+        }
+        const was = c.petted;
         c.pet(this);
+        // ver en colección también al acariciar
+        this.registerCritterSeen(c.type);
+        if (!was) this.questEvent('critter_petted', { id: c.type });
         return;
       }
     }
@@ -593,12 +1156,43 @@ class Game {
           dr.dead = true;
           this.audio.play(SFX.coin);
           this.updateHotbar();
+          this.questEvent('item_collected', { id: dr.key, amount: dr.n }); // F4
           toast(`+${dr.n} ${itemInfo(dr.key)?.name||''}`, 1200);
           took = true;
         }
       }
     }
     if (took) this.drops = this.drops.filter(d=>!d.dead);
+  }
+
+  // ---------- COLECCIÓN / CAPTURA (F3.4) ----------
+  registerCritterSeen(type){
+    if (!this.critterCollection) this.critterCollection = {};
+    if (!this.critterCollection[type]){
+      this.critterCollection[type] = { petted:true, captured:false };
+    }
+  }
+  captureCritter(c){
+    // la red se consume; el animalito va a tu colección
+    const sel = this.selectedItem();
+    if (!sel) return;
+    this.inv.take(sel.key, 1);
+    this.updateHotbar();
+    c.captured = true;
+    c.dead = true;
+    if (!this.critterCollection) this.critterCollection = {};
+    const isNew = !this.critterCollection[c.type];
+    this.critterCollection[c.type] = { petted:true, captured:true };
+    this.audio.play(SFX.capture);
+    this.particles.burst(c.x, c.y-6, 12, '#a8e8c0', 60);
+    this.floatTexts.add(c.x, c.y-18, '🥅', '#a8e8c0');
+    const def = CRITTERS[c.type];
+    const total = Object.keys(this.critterCollection).length;
+    toast(isNew
+      ? `¡${def.name} capturado! Colección: ${total}/${Object.keys(CRITTERS).length}`
+      : `${def.name} capturado de nuevo (ya lo tenías)`, 2200);
+    this.critters = this.critters.filter(q=>q!==c);
+    this.saveGame(true);
   }
 
   // comer desde la hotbar (F)
@@ -832,6 +1426,7 @@ class Game {
         if (made){
           this.sfx('craft');
           this.gainXP(2); // XP por craftear
+          this.questEvent('item_crafted', { id: r.out }); // F4
           toast(`✔ ${outInfo?.name} creado`, 1200);
           this.updateHotbar();
           this.renderCraftPanel();
@@ -896,6 +1491,14 @@ class Game {
       $('hud-fps').style.display = o.get('showFps') ? 'block' : 'none';
     });
     $('btn-opt-close').addEventListener('click', ()=> this.toggleOptions());
+    // F4: paneles narrativos
+    $('btn-shop-close').addEventListener('click', ()=> this.closeShop());
+    $('btn-journal-close').addEventListener('click', ()=> this.toggleJournal());
+    $('btn-mem-close').addEventListener('click', ()=> this.closeMemory());
+    // tocar el fondo cierra el diario y la tienda
+    for (const [id, close] of [['journal', ()=>this.toggleJournal()], ['shop', ()=>this.closeShop()]]){
+      $(id).addEventListener('pointerdown', e=>{ if (e.target.id===id) close(); });
+    }
   }
 
   // ----- Ranuras de guardado -----
@@ -920,8 +1523,14 @@ class Game {
         ${pv ? `<button class="del" data-del="${s}">Borrar</button>` : ''}`;
       row.addEventListener('click', e=>{
         if (e.target.dataset?.del){ e.stopPropagation(); Save.clear(+e.target.dataset.del); this.renderSlots(); this.refreshContinueBtn(); return; }
-        if (pv){ this.loadGame(s); $('slots').classList.remove('on'); }
-        else { const seedVal = $('seed-input').value.trim(); this.newGame(seedVal, s); $('slots').classList.remove('on'); }
+        // la regeneración del mundo de 100 zonas tarda unos segundos: avisar y ceder un frame
+        toast(pv ? '📖 Reconstruyendo tu mundo de 100 zonas…' : '⚒️ Forjando un mundo de 100 zonas…', 6000);
+        $('slots-list').style.pointerEvents = 'none';
+        setTimeout(()=>{
+          if (pv){ this.loadGame(s); $('slots').classList.remove('on'); }
+          else { const seedVal = $('seed-input').value.trim(); this.newGame(seedVal, s); $('slots').classList.remove('on'); }
+          $('slots-list').style.pointerEvents = '';
+        }, 60);
       });
       list.appendChild(row);
     }
@@ -946,7 +1555,10 @@ class Game {
       // ranura: la primera libre, o la 1
       let slot = 1;
       for (let s=1;s<=3;s++) if (!Save.has(s)){ slot=s; break; }
-      this.newGame(seedVal, slot);
+      // la generación de 100 zonas tarda unos segundos: avisar y ceder un frame al render
+      toast('⚒️ Forjando un mundo de 100 zonas…', 6000);
+      $('btn-new').disabled = true;
+      setTimeout(()=>{ this.newGame(seedVal, slot); $('btn-new').disabled = false; }, 60);
     });
     $('btn-continue').addEventListener('click', ()=>{
       const s = Save.anySlot();
@@ -1094,6 +1706,7 @@ class Game {
         if (this.inv.add(dr.key, dr.n)){
           dr.dead=true; this.updateHotbar();
           this.audio.play(SFX.coin);
+          this.questEvent('item_collected', { id: dr.key, amount: dr.n }); // F4
         }
       }
     }
@@ -1120,22 +1733,43 @@ class Game {
     }
     this.enemyShots = this.enemyShots.filter(sh=>!sh.dead && sh.t<4);
 
-    // enemigos / critters
+    // enemigos / critters / NPCs
     for (const e of this.enemies) if (!e.dead) e.update(dt, this.world, this);
     this.enemies = this.enemies.filter(e=>!e.dead);
     for (const c of this.critters) c.update(dt, this.world, this);
     this.critters = this.critters.filter(c=>!c.dead);
+    if (this.npcs){
+      for (const n of this.npcs) n.update(dt, this.player, this.world);
+      this.spawnNpcsAround();
+    }
+    // narrativa F4: actos, hitos, memorias (barato: cada 0.5 s)
+    this._storyT = (this._storyT||0) + dt;
+    if (this._storyT > 0.5){
+      this._storyT = 0;
+      this.updateStory();
+    }
 
     this.particles.update(dt);
     this.floatTexts.update(dt);
     this.populateAround(p.x);
 
-    // bioma actual (sigue al JUGADOR, no a la cámara: la narrativa es tuya) + transición
-    const newBiome = this.world.biomeAt(Math.floor(p.x/TILE), Math.floor(p.y/TILE));
+    // bioma actual (sigue al JUGADOR) + descubrimiento de zonas (F3.3)
+    const ptx = Math.floor(p.x/TILE);
+    const newBiome = this.world.biomeAt(ptx, Math.floor(p.y/TILE));
+    // ¿región nueva descubierta? → "Zona N/100" + aviso de nivel recomendado
+    const newRegion = this.world.discover(ptx);
+    if (newRegion !== null && newRegion !== undefined){
+      const rb = BIOMES[this.world.regions[newRegion].biomeId];
+      toast(`🗺️ Zona ${newRegion+1}/100 — ${rb.name}`, 3200);
+      if (rb.unlockLevel > this.level)
+        toast(`⚠ Nivel recomendado: ${rb.unlockLevel} (tú: ${this.level})`, 3400);
+      this.saveGame(true);
+    }
     if (newBiome !== this.biome){
       this.biome = newBiome;
       this.zoneName = BIOMES[newBiome].name;
       this.updateBiomeChip();
+      this.questEvent('biome_visited', { id: newBiome }); // F4: misiones de viaje
       this.saveGame(true); // guardar al cambiar de zona
     }
 
@@ -1152,8 +1786,8 @@ class Game {
     this.updateBars();
 
     // checkpoint por avance en superficie
-    const ptx = Math.floor(p.x/TILE), pty = Math.floor(p.y/TILE);
-    if (p.onGround && this.world.get(ptx, pty-1)===T.AIR && !this.world.isUnderground(ptx,pty)){
+    const cptx = Math.floor(p.x/TILE), cpty = Math.floor(p.y/TILE);
+    if (p.onGround && this.world.get(cptx, cpty-1)===T.AIR && !this.world.isUnderground(cptx,cpty)){
       if (Math.abs(p.x - this.world.checkpoint.x) > 480){
         this.world.checkpoint = { x:p.x, y:p.y - 8 };
         toast('⚑ Punto de control', 1400);
@@ -1206,6 +1840,7 @@ class Game {
     }
     for (const c of this.critters) c.draw(ctx, cam);
     for (const e of this.enemies) e.draw(ctx, cam, this);
+    this.drawNpcs(); // F4: NPCs + prompt E
     this.player.draw(ctx, cam, this);
     this.particles.draw(ctx, cam);
     this.floatTexts.draw(ctx, cam);

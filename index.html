@@ -235,6 +235,93 @@ canvas#game{ display:block; width:100%; height:100%; image-rendering: pixelated;
 /* Crosshair de minado (escritorio) */
 #cursor-tile{ position:fixed; width:34px; height:34px; border:2px solid rgba(255,255,255,.75); border-radius:4px;
   pointer-events:none; z-index:32; display:none; box-shadow:0 0 0 1px rgba(0,0,0,.6); }
+
+/* ============ FASE 4: NARRATIVA ============ */
+/* HUD misión activa + acto */
+#hud-quest{ position:absolute; left:calc(12px + env(safe-area-inset-left)); bottom:calc(86px + env(safe-area-inset-bottom));
+  max-width:46vw; padding:5px 12px; border-radius:8px; background:rgba(18,13,9,.55); border:1px solid rgba(120,95,50,.5);
+  font-size:.72rem; color:#e8dcc0; pointer-events:none; display:none; }
+#hud-quest b{ color:#e8b23a; }
+#hud-act{ position:absolute; right:calc(12px + env(safe-area-inset-right)); bottom:calc(86px + env(safe-area-inset-bottom));
+  padding:4px 10px; border-radius:8px; background:rgba(18,13,9,.55); border:1px solid rgba(120,95,50,.5);
+  font-size:.68rem; color:#cbb87e; font-style:italic; pointer-events:none; display:none; }
+
+/* Diálogo */
+#dlg{ background:transparent; pointer-events:none; }
+#dlg.on{ pointer-events:auto; }
+#dlg-box{ position:absolute; left:50%; bottom:calc(14px + env(safe-area-inset-bottom)); transform:translateX(-50%);
+  display:flex; gap:12px; width:min(720px, 94%); background:linear-gradient(180deg, rgba(27,27,42,.96), rgba(20,18,30,.96));
+  border:2px solid #c0a050; border-radius:12px; padding:12px 14px; box-shadow:0 6px 24px rgba(0,0,0,.5); }
+#dlg-portrait{ width:64px; height:64px; flex-shrink:0; border-radius:10px; border:2px solid #c0a050;
+  background:#2a2a3a; display:flex; align-items:center; justify-content:center; font-size:34px; }
+#dlg-content{ flex:1; display:flex; flex-direction:column; gap:6px; min-width:0; }
+#dlg-speaker{ color:#ffd700; font-weight:700; font-size:.95rem; letter-spacing:.5px; }
+#dlg-text{ color:#eee; line-height:1.45; font-size:.88rem; min-height:2.6em; }
+#dlg-options{ display:flex; flex-direction:column; gap:5px; }
+.dlg-option{ text-align:left; padding:7px 12px; background:#2a2a3a; color:#eee; border:1px solid #555;
+  border-radius:6px; cursor:pointer; font-size:.82rem; font-family:inherit; }
+.dlg-option:hover{ background:#3a3a4a; border-color:#c0a050; }
+.dlg-option.dlg-continue{ border-color:#c0a050; color:#e8b23a; font-weight:700; }
+
+/* Diario */
+.journal-panel{ position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+  width:min(640px, 94%); max-height:88vh; overflow-y:auto; background:linear-gradient(180deg,#1d1a12,#141210);
+  border:2px solid #c0a050; border-radius:14px; padding:16px 18px; }
+.journal-panel h2{ color:#e8b23a; letter-spacing:3px; margin-bottom:6px; }
+#journal-act{ color:#cbb87e; font-style:italic; font-size:.8rem; margin-bottom:10px; }
+.qj-quest{ background:rgba(255,255,255,.04); border:1px solid #4a3f2a; border-radius:10px; padding:10px 12px; margin-bottom:8px; }
+.qj-quest.main-quest{ border-color:#c0a050; }
+.qj-quest h4{ color:#ffd700; font-size:.9rem; margin-bottom:2px; }
+.qj-quest .qj-type{ font-size:.68rem; color:#a08c68; font-weight:700; }
+.qj-quest p{ color:#cbbf9a; font-size:.78rem; margin:4px 0 6px; }
+.qj-obj{ font-size:.78rem; color:#ddd; }
+.qj-obj.done{ color:#8ad04a; }
+.qj-rep-row{ display:flex; justify-content:space-between; font-size:.78rem; color:#ddd; padding:3px 6px; border-radius:6px; }
+.qj-rep-row .bar{ flex:1; height:6px; margin:5px 8px; background:#2a2a2a; border-radius:3px; overflow:hidden; }
+.qj-rep-row .bar i{ display:block; height:100%; border-radius:3px; }
+
+/* Memoria / flashback */
+#memory{ background:rgba(0,0,0,.88); }
+.mem-box{ position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); text-align:center;
+  max-width:520px; padding:24px; animation:memFade 1.2s ease; }
+@keyframes memFade{ from{ opacity:0; } to{ opacity:1; } }
+.mem-icon{ font-size:52px; margin-bottom:10px; }
+.mem-title{ font-size:1.2rem; color:#ffd700; font-style:italic; margin-bottom:12px; letter-spacing:1px; }
+.mem-text{ color:#e8e8e8; line-height:1.6; font-size:.92rem; margin-bottom:18px; }
+
+/* Tienda */
+.shop-panel{ position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+  width:min(560px, 94%); max-height:88vh; overflow-y:auto; background:linear-gradient(180deg,#1d1a12,#141210);
+  border:2px solid #c0a050; border-radius:14px; padding:16px 18px; }
+.shop-panel h2{ color:#e8b23a; letter-spacing:3px; }
+#shop-rep{ color:#cbb87e; font-size:.78rem; margin-bottom:10px; font-style:italic; }
+.shop-row{ display:flex; align-items:center; gap:10px; padding:8px 10px; border:1px solid #4a3f2a;
+  border-radius:10px; margin-bottom:6px; background:rgba(255,255,255,.04); }
+.shop-row .ic{ font-size:24px; width:32px; text-align:center; }
+.shop-row .info{ flex:1; min-width:0; }
+.shop-row .info b{ color:#eee; font-size:.85rem; display:block; }
+.shop-row .info small{ color:#a08c68; font-size:.7rem; }
+.shop-row button{ padding:6px 12px; border-radius:8px; border:1px solid #c0a050; background:#2a2a1a;
+  color:#ffd700; font-weight:700; cursor:pointer; font-size:.8rem; font-family:inherit; }
+.shop-row button:disabled{ opacity:.4; cursor:default; }
+.shop-row .coins-price{ color:#ffd76a; font-weight:700; font-size:.82rem; }
+
+/* Banner de acto */
+#act-banner{ position:fixed; inset:0; display:none; align-items:center; justify-content:center;
+  pointer-events:none; z-index:90; }
+#act-banner.show{ display:flex; }
+#act-banner-inner{ text-align:center; animation:actIn 4.5s ease forwards; }
+#act-banner-inner .a1{ font-size:.9rem; letter-spacing:6px; color:#cbb87e; margin-bottom:8px; }
+#act-banner-inner .a2{ font-size:2.2rem; letter-spacing:4px; color:#ffd700;
+  text-shadow:0 2px 12px rgba(0,0,0,.8); font-weight:900; }
+@keyframes actIn{ 0%{opacity:0; transform:scale(.94);} 12%{opacity:1; transform:scale(1);}
+  80%{opacity:1;} 100%{opacity:0; transform:scale(1.03);} }
+
+@media (max-width:600px){
+  #dlg-portrait{ width:48px; height:48px; font-size:26px; }
+  #dlg-text{ font-size:.8rem; }
+  #hud-quest{ max-width:56vw; font-size:.64rem; }
+}
 </style>
 </head>
 <body>
@@ -253,7 +340,7 @@ canvas#game{ display:block; width:100%; height:100%; image-rendering: pixelated;
 
 <!-- Menú principal -->
 <div id="menu" class="layer">
-  <h1>ROTTEN EMPIRE<span class="sub">— EL DESTIERRO — (FASE 2)</span></h1>
+  <h1>ROTTEN EMPIRE<span class="sub">— EL DESTIERRO — (FASE 4: NARRATIVA Y RPG)</h1>
   <button class="btn primary" id="btn-continue">▶ Continuar partida</button>
   <button class="btn" id="btn-slots">💾 Ranuras de guardado</button>
   <div id="seed-row">
@@ -262,8 +349,8 @@ canvas#game{ display:block; width:100%; height:100%; image-rendering: pixelated;
   </div>
   <button class="btn" id="btn-options">⚙ Opciones</button>
   <div class="rec">Récord: <b id="menu-record">—</b></div>
-  <div class="hint">Eres el príncipe heredero, acusado de regicidio y desterrado sin nada. Sobrevive, craftea, equipa y crece: bosque, cavernas y desierto te esperan. (Fase 2: RPG + supervivencia.)</div>
-  <div class="hint">Escritorio: A/D mover · Espacio saltar · Click minar/atacar · Click der colocar · E acariciar/interactuar · F comer · 1-9 hotbar · Tab mochila · C crafteo · Q/Shift dash · Esc pausa</div>
+  <div class="hint">Eres el príncipe heredero, acusado de regicidio y desterrado sin nada. Sobrevive, craftea, equipa y crece: bosque, cavernas y desierto te esperan. (Fase 4: NPCs, misiones y la verdad del Consejo.)</div>
+  <div class="hint">Escritorio: A/D mover · Espacio saltar · Click minar/atacar · Click der colocar · E interactuar/acariciar · F comer · 1-9 hotbar · Tab mochila · C crafteo · J diario · Q/Shift dash · Esc pausa</div>
 </div>
 
 <!-- Pausa -->
@@ -371,11 +458,60 @@ canvas#game{ display:block; width:100%; height:100%; image-rendering: pixelated;
   <div id="hunger-bar"><div id="hunger-fill"></div></div>
   <div id="hud-biome">Bosque Marchito</div>
   <div id="hud-fps">60 fps</div>
+  <div id="hud-quest" title="Pulsa J para el diario">📜 <span id="hud-quest-text">Sin misión</span></div>
+  <div id="hud-act"></div>
   <div id="hotbar"></div>
   <div id="btn-pause">II</div>
 </div>
 <div id="cursor-tile"></div>
 <div id="toasts"></div>
+
+<!-- ============ FASE 4: NARRATIVA ============ -->
+<!-- Diálogo con NPC -->
+<div id="dlg" class="layer">
+  <div id="dlg-box">
+    <div id="dlg-portrait">🧙</div>
+    <div id="dlg-content">
+      <div id="dlg-speaker">NPC</div>
+      <div id="dlg-text">…</div>
+      <div id="dlg-options"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Diario de misiones (J) -->
+<div id="journal" class="layer">
+  <div class="journal-panel">
+    <h2>📜 DIARIO</h2>
+    <div id="journal-act"></div>
+    <div id="journal-list"></div>
+    <div id="journal-rep"></div>
+    <button id="btn-journal-close">Cerrar (J)</button>
+  </div>
+</div>
+
+<!-- Recuerdo / flashback -->
+<div id="memory" class="layer">
+  <div class="mem-box">
+    <div class="mem-icon" id="mem-icon">👑</div>
+    <div class="mem-title" id="mem-title">Recuerdo</div>
+    <div class="mem-text" id="mem-text">…</div>
+    <button class="btn" id="btn-mem-close">Continuar</button>
+  </div>
+</div>
+
+<!-- Tienda de mercader -->
+<div id="shop" class="layer">
+  <div class="shop-panel">
+    <h2 id="shop-title">🛒 TIENDA</h2>
+    <div id="shop-rep"></div>
+    <div id="shop-list"></div>
+    <button id="btn-shop-close">Cerrar</button>
+  </div>
+</div>
+
+<!-- Banner de acto -->
+<div id="act-banner"><div id="act-banner-inner"></div></div>
 
 <script type="module" src="main.js"></script>
 </body>

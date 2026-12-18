@@ -8,7 +8,7 @@ SRC = pathlib.Path('/home/z/my-project/scripts/rotten-empire')
 OUT = pathlib.Path('/home/z/my-project/download/rotten-empire')
 OUT.mkdir(parents=True, exist_ok=True)
 
-ORDER = ['utils.js', 'data.js', 'biomas.js', 'critters.js', 'world.js', 'entities.js', 'systems.js', 'input.js', 'render.js', 'main.js']
+ORDER = ['utils.js', 'data.js', 'biomas.js', 'critters.js', 'historia.js', 'world.js', 'entities.js', 'rpg.js', 'systems.js', 'input.js', 'render.js', 'main.js']
 
 DECL = re.compile(r"^(?:export\s+)?(?:const|let|var|function|class)\s+([A-Za-z_$][\w$]*)")
 

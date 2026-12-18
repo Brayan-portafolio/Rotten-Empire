@@ -7,6 +7,7 @@
 import { TILE } from './world.js';
 import { T, TILE_DEF, ENEMY_DEF, LOOT, itemInfo } from './data.js';
 import { CRITTERS } from './critters.js';
+import { NPCS } from './historia.js'; // bundle: scope único, ya está en historia.js
 import { clamp } from './utils.js';
 
 // ---------- Colisión AABB entidad-tiles ----------
@@ -504,6 +505,7 @@ export class Enemy {
     game.sfx('kill');
     game.particles.burst(this.x, this.y, 16, this.def.color, 110);
     game.gainXP(this.xp);
+    game.questEvent?.('enemy_killed', { id: this.type }); // F4: misiones de caza
     const coins = this.coins[0] + Math.floor(Math.random()*(this.coins[1]-this.coins[0]+1));
     game.spawnCoins(this.x, this.y, coins);
     // loot según tabla
@@ -512,6 +514,11 @@ export class Enemy {
         const n = l.n[0] + Math.floor(Math.random()*(l.n[1]-l.n[0]+1));
         if (n > 0) game.spawnDrop(this.x, this.y, l.key, n);
       }
+    }
+    // F4: fragmentos del pacto — solo en la zona del jefe (Acto IV)
+    if (game.biome === 'zona_jefe'){
+      if (Math.random() < 0.12) game.spawnDrop(this.x, this.y, 'mat:esquirla_legendaria', 1);
+      else if (Math.random() < 0.10) game.spawnDrop(this.x, this.y, 'mat:esquirla_runa', 1);
     }
   }
 
@@ -1046,6 +1053,102 @@ export class Critter {
       ctx.font='8px sans-serif'; ctx.textAlign='center';
       ctx.fillText('♥', 0, -14);
     }
+    ctx.restore();
+  }
+}
+
+// ============================================================
+// NPC — personajes con nombre, diálogo y misión (F4)
+// ============================================================
+export class NPC {
+  constructor(npcId, x, y){
+    const def = NPCS[npcId];
+    if (!def) throw new Error('NPC desconocido: ' + npcId);
+    this.id = npcId;
+    this.def = def;
+    this.x = x; this.y = y;
+    this.vx = 0; this.vy = 0;
+    this.w = def.size[0]; this.h = def.size[1];
+    this.state = 'idle';
+    this.timer = 0;
+    this.facing = 1;
+    this.animT = 0;
+    this.interactRadius = 42;
+    this.talked = false;       // ya hablaste en esta vida de la entidad
+  }
+
+  update(dt, player, world){
+    this.animT += dt;
+    switch (this.def.behavior){
+      case 'idle':
+        break;
+      case 'wander': {
+        if (this.timer <= 0){
+          this.vx = (Math.random()-.5) * 26;
+          if (Math.abs(this.vx) > 4) this.facing = Math.sign(this.vx);
+          this.timer = 1.5 + Math.random()*2.5;
+        }
+        this.timer -= dt;
+        // moverse con colisión simple y borde de plataforma
+        const nx = this.x + this.vx * dt;
+        const tx = Math.floor(nx / 16);
+        const footY = Math.floor((this.y + this.h/2) / 16);
+        const ahead = Math.floor((nx + Math.sign(this.vx)*this.w/2) / 16);
+        if (world && !world.solid(ahead, footY)) this.vx = -this.vx; // no caerse
+        else this.x = nx;
+        break;
+      }
+      case 'follow': {
+        // aliado: te sigue a distancia si te alejas mucho
+        const dx = player.x - this.x;
+        if (Math.abs(dx) > 90){ this.vx = Math.sign(dx) * 62; this.facing = Math.sign(dx); }
+        else this.vx = 0;
+        this.x += this.vx * dt;
+        break;
+      }
+      case 'float': {
+        this.y += Math.sin(this.animT * 1.4) * 0.22;
+        break;
+      }
+    }
+  }
+
+  canInteract(player){
+    const dx = player.x - this.x, dy = player.y - this.y;
+    return dx*dx + dy*dy < this.interactRadius * this.interactRadius;
+  }
+
+  draw(ctx, cam){
+    const sx = this.x - cam.x, sy = this.y - cam.y;
+    if (sx < -40 || sx > ctx.canvas.width + 40) return;
+    const def = this.def, dir = this.facing;
+    ctx.save();
+    ctx.translate(sx, sy);
+    // aura de aliado importante (essential)
+    if (def.essential){
+      ctx.fillStyle = 'rgba(255,215,0,.10)';
+      ctx.beginPath(); ctx.arc(0, 0, 16, 0, Math.PI*2); ctx.fill();
+    }
+    // cuerpo
+    const bob = this.def.behavior==='float' ? Math.sin(this.animT*2)*2
+              : Math.abs(this.vx) > 4 ? Math.abs(Math.sin(this.animT*8))*1.5 : 0;
+    ctx.translate(0, -bob);
+    ctx.fillStyle = def.color;
+    // túnica/cuerpo
+    ctx.beginPath();
+    ctx.moveTo(-this.w/2, this.h/2);
+    ctx.quadraticCurveTo(-this.w/2, -this.h/2, 0, -this.h/2);
+    ctx.quadraticCurveTo(this.w/2, -this.h/2, this.w/2, this.h/2);
+    ctx.closePath(); ctx.fill();
+    // cabeza
+    ctx.fillStyle = '#e8c8a8';
+    ctx.beginPath(); ctx.arc(dir*2, -this.h/2+1, this.w/2.6, 0, Math.PI*2); ctx.fill();
+    // icono distintivo del NPC sobre la cabeza
+    ctx.font = '9px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(def.icon, 0, -this.h/2 - 4);
+    // ojos
+    ctx.fillStyle = '#1a1a1a';
+    ctx.beginPath(); ctx.arc(dir*2 + dir*2, -this.h/2+1, .8, 0, Math.PI*2); ctx.fill();
     ctx.restore();
   }
 }
