@@ -5,10 +5,11 @@
 // + NARRATIVA: diálogos ramificados, misiones, reputación, actos
 // ============================================================
 import { World, TILE } from './world.js';
-import { T, TILE_DEF, RECIPES, ENEMY_DEF, LOOT, itemInfo } from './data.js';
+import { T, TILE_DEF, RECIPES, ENEMY_DEF, LOOT, itemInfo, BOSS_DEF, ALTAR_BOSSES } from './data.js';
 import { BIOMES, BIOME_ORDER, pickWeighted } from './biomas.js';
 import { CRITTERS } from './critters.js';
 import { Player, Enemy, Critter, Particles, FloatTexts } from './entities.js';
+import { Boss } from './boss.js';
 import { Inventory, Crafting, Save, Options, SAVE_VERSION } from './systems.js';
 import { DialogueSystem, QuestSystem, ReputationSystem, MemorySystem, StorySystem, checkCondition } from './rpg.js';
 import { NPCS, DIALOGUES, QUESTS, MEMORIES, STORY, FACTIONS } from './historia.js';
@@ -485,6 +486,177 @@ const npcBiomes = new Set();
 for (const def of Object.values(NPCS)) for (const r of def.regions) npcBiomes.add(r);
 for (const b of ['reino_natal','bosque','ciudad_pobre','ciudad_rica','montana','reino_castillo'])
   ok(npcBiomes.has(b), `hay NPCs en ${b}`);
+
+// ================= [10] F4.5: DÍA/NOCHE, AGUA Y BOSQUE =================
+console.log('\n[10] Día/noche, lagunas, cascadas y enemigos nocturnos');
+
+// --- árboles: el bosque es tupido ahora ---
+{
+  const w = new World('f45-arboles');
+  let treesTotal = 0;
+  for (let x=0; x<w.w; x++){
+    const s = w.surface[x];
+    for (let y=Math.max(0,s-14); y<s; y++){
+      const t = w.get(x,y);
+      if ([T.WOOD, T.PINE, T.JUNGLE_TREE, T.SWAMP_TREE].includes(t)){ treesTotal++; break; }
+    }
+  }
+  const pct = treesTotal / w.w;
+  ok(pct > 0.05, `bosque más denso: ${Math.round(pct*100)}% de columnas con árbol (${treesTotal})`);
+  ok(BIOMES.bosque.deco.treeDensity >= 0.25, `bosque treeDensity subida (${BIOMES.bosque.deco.treeDensity})`);
+  ok(BIOMES.jungla.deco.jungleTreeDensity >= 0.40, `jungla jungleTreeDensity subida (${BIOMES.jungla.deco.jungleTreeDensity})`);
+}
+
+// --- lagunas: hay agua en superficie ---
+{
+  const w = new World('f45-agua');
+  let lagoonCols = 0;
+  for (let x=0; x<w.w; x++){
+    const s = w.surface[x];
+    if (w.get(x, s)===T.PUDDLE || w.get(x, s+1)===T.PUDDLE) lagoonCols++;
+  }
+  ok(lagoonCols > 50, `lagunas de superficie generadas (${lagoonCols} columnas con agua)`);
+  // la laguna es somera (no atraviesa el mundo) — excluye el pantano, cuyo tile
+  // de superficie ES charca por diseño y no laguna tallada
+  let deepWater = false;
+  for (let x=0; x<w.w; x++){
+    const reg = w.regions[w.regionAt(x)];
+    if (reg?.biomeId === 'pantano') continue;
+    const s = w.surface[x];
+    for (let y=s; y<s+6; y++) if (w.get(x,y)===T.PUDDLE && y > s+4) deepWater = true;
+  }
+  ok(!deepWater, 'las lagunas son someras (máx ~5 tiles)');
+}
+
+// --- cascadas: en regiones de montaña/nieve/jungla ---
+{
+  const w = new World('f45-agua');
+  let total = 0;
+  for (const bid of ['montana','nieve','jungla']){
+    const rIdx = w.regions.findIndex(r=>r.biomeId===bid);
+    for (let x=rIdx*400; x<(rIdx+1)*400; x++){
+      for (let y=0; y<w.h; y++) if (w.get(x,y)===T.WATERFALL){ total++; break; }
+    }
+  }
+  ok(total >= 2, `cascadas en biomas montañosos (${total} columnas)`);
+  ok(!!TILE_DEF[T.WATERFALL] && TILE_DEF[T.WATERFALL].solid===false, 'tile cascada registrado y atravesable');
+  ok(!!itemInfo('tile:37'), 'item de cascada en inventario');
+}
+
+// --- enemigos nocturnos definidos ---
+ok(ENEMY_DEF.walker?.nightOnly===true && ENEMY_DEF.walker?.burnsAtDawn===true, 'walker: nocturno que arde al amanecer');
+ok(ENEMY_DEF.wisp?.nightOnly===true && ENEMY_DEF.wisp?.ai==='flyer', 'wisp: nocturno volador');
+ok(!!LOOT.walker?.length && !!LOOT.wisp?.length, 'loot de nocturnos definido');
+{
+  let allNight = true;
+  for (const bid of ['reino_natal','bosque','desierto','montana','ciudad_pobre','nieve','ciudad_rica','jungla','pantano','reino_castillo','zona_jefe']){
+    if (!BIOMES[bid].nightEnemies?.length){ allNight=false; console.log('    sin nightEnemies:', bid); }
+  }
+  ok(allNight, 'nightEnemies definido en los 11 biomas');
+  let idsOk = true;
+  for (const bid of Object.keys(BIOMES)){
+    for (const e of BIOMES[bid].nightEnemies||[]) if (!ENEMY_DEF[e.id]) idsOk=false;
+  }
+  ok(idsOk, 'todos los nightEnemies referencian enemigos existentes');
+}
+
+// ================= [11] F5: JEFES, ALTARES Y FINAL =================
+console.log('\n[11] Jefes, altares de invocación y final');
+
+// --- BOSS_DEF completo y coherente ---
+{
+  const bossIds = Object.keys(BOSS_DEF);
+  ok(bossIds.length === 5, `5 jefes definidos (${bossIds.join(', ')})`);
+  for (const [id, b] of Object.entries(BOSS_DEF)){
+    ok(b.patterns.length === 3, `${id}: 3 fases`);
+    ok(b.patterns[0].at === 1 && b.patterns[1].at === .66 && b.patterns[2].at === .33, `${id}: umbrales 100/66/33`);
+    ok(b.loot.length > 0, `${id}: loot garantizado`);
+    ok(!!b.flag, `${id}: flag de victoria (${b.flag})`);
+    ok(!!ALTAR_BOSSES[b.biome], `${id}: su bioma ${b.biome} tiene altar`);
+    ok(b.hp > 0 && b.dmg > 0 && b.xp > 0, `${id}: stats coherentes`);
+  }
+  const fin = BOSS_DEF.legendary_beast;
+  ok(fin.final === true, 'legendary_beast es el jefe final');
+  ok(!!fin.ending?.title && !!fin.ending?.text, 'el jefe final tiene final cinematográfico');
+  ok(fin.biome === 'zona_jefe', 'el final vive en la zona del jefe');
+}
+// todos los altares apuntan a jefes existentes
+{
+  let okAlt = true;
+  for (const [biome, bossId] of Object.entries(ALTAR_BOSSES)){
+    if (!BOSS_DEF[bossId]) { okAlt = false; console.log('    altar roto:', biome, '→', bossId); }
+  }
+  ok(okAlt, 'los 5 altares apuntan a jefes existentes');
+}
+
+// --- altares generados en el mundo ---
+{
+  const w = new World('f5-altar');
+  ok(w.altars.length > 0, `altares generados (${w.altars.length})`);
+  const biomesWithAltars = new Set(w.altars.map(a=>a.biome));
+  for (const b of ['reino_natal','desierto','reino_castillo','pantano','zona_jefe'])
+    ok(biomesWithAltars.has(b), `hay altares en ${b}`);
+  let tileOk = true;
+  for (const a of w.altars.slice(0, 20)){
+    if (w.get(Math.floor(a.x/16), Math.floor(a.y/16)) !== T.BOSS_ALTAR){ tileOk = false; break; }
+  }
+  ok(tileOk, 'el tile altar está colocado bajo cada altar');
+}
+
+// --- Boss: fases, patrones y muerte (simulación sin DOM) ---
+{
+  const game = {
+    floatTexts: { add(){} }, particles: { burst(){} }, sfx(){}, enemies: [],
+    enemyShots: [], questEvent(){}, onBossDefeated(){}, gainXP(){}, spawnCoins(){}, spawnDrop(){},
+  };
+  const world = new World('f5-boss');
+  const player = { x: 800, y: 200, w: 12, h: 24, dead: false, damage(){} };
+  const b = new Boss('ancestral_slime', 400, 100);
+  ok(b.state === 'intro' && b.introT > 0, 'el jefe tiene presentación (intro)');
+  ok(b.takeDamage(50, 0, game) === false && b.hp === b.maxhp, 'invulnerable durante la intro');
+  b.state = 'fight';
+  b.takeDamage(Math.ceil(b.maxhp*0.4), 0, game);
+  ok(b.phase === 1, 'fase 2 al bajar del 66%');
+  b.takeDamage(Math.ceil(b.maxhp*0.4), 0, game);
+  ok(b.phase === 2, 'fase 3 al bajar del 33%');
+  for (let i=0;i<200;i++) b.update(1/60, player, world, game);
+  ok(game.enemyShots.length > 0, 'dispara proyectiles en fase 3');
+  ok(b.onGround, 'aterriza y camina sobre el suelo');
+  b.summonCd = 0;
+  b.update(1/60, player, world, game);
+  ok(game.enemies.length > 0, 'invoca esbirros en fase 3');
+  const evts = [];
+  game.questEvent = (t, p2)=> evts.push({t, p2});
+  b.takeDamage(b.hp, 0, game);
+  ok(b.dead, 'muere al llegar a 0');
+  ok(evts.some(e=>e.t==='enemy_killed' && e.p2.id==='ancestral_slime'), 'su muerte dispara el evento de misión');
+}
+
+// --- legendary_beast: patrón completo ---
+{
+  const game = {
+    floatTexts: { add(){} }, particles: { burst(){} }, sfx(){}, enemies: [],
+    enemyShots: [], questEvent(){}, onBossDefeated(){}, gainXP(){}, spawnCoins(){}, spawnDrop(){},
+  };
+  const world = new World('f5-final');
+  // jefe y jugador sobre superficie real (el jefe necesita suelo para pelear)
+  const tx = 1000, s = world.surface[tx];
+  const player = { x: (tx+30)*16, y: (s-2)*16, w: 12, h: 24, dead: false, damage(){} };
+  const b = new Boss('legendary_beast', tx*16, (s-4)*16);
+  b.state = 'fight';
+  for (let i=0;i<400;i++) b.update(1/60, player, world, game);
+  ok(game.enemyShots.length >= 10, `el monstruo legendario dispara en abanico (${game.enemyShots.length} proyectiles)`);
+  ok(b.onGround, 'el monstruo legendario pelea sobre el suelo');
+  // forzar fase 3 → invoca sombras
+  b.takeDamage(Math.ceil(b.maxhp*0.75), 0, game);
+  ok(b.phase === 2, 'el monstruo legendario entra en fase 3');
+  game.enemies.length = 0;
+  b.summonCd = 0;
+  for (let i=0;i<10;i++) b.update(1/60, player, world, game);
+  ok(game.enemies.length > 0, 'el monstruo legendario invoca esbirros en fase 3');
+  b.takeDamage(b.hp, 0, game);
+  ok(b.dead, 'el monstruo legendario puede morir → final del juego');
+}
 
 // ================= RESUMEN =================
 console.log(`\n========================`);

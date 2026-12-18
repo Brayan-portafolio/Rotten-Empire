@@ -5,11 +5,12 @@
 // entryLines, audio por bioma, guardado multirranura y
 // NARRATIVA: NPCs, diálogos, misiones, reputación, actos (F4)
 // ============================================================
-import { T, TILE_DEF, ITEMS, RECIPES, itemInfo, SFX, ENEMY_DEF, LOOT, RARITY_COLORS } from './data.js';
+import { T, TILE_DEF, ITEMS, RECIPES, itemInfo, SFX, ENEMY_DEF, LOOT, RARITY_COLORS, BOSS_DEF } from './data.js';
 import { BIOMES, BIOME_ORDER, pickWeighted } from './biomas.js';
 import { CRITTERS } from './critters.js';
 import { World, TILE } from './world.js';
 import { Player, Enemy, Critter, NPC, Particles, FloatTexts, moveCollide } from './entities.js';
+import { Boss } from './boss.js';
 import { Inventory, Crafting, Save, AudioSys, Options, SAVE_VERSION, toast } from './systems.js';
 import { DialogueSystem, QuestSystem, ReputationSystem, MemorySystem, StorySystem, checkCondition } from './rpg.js';
 import { NPCS, DIALOGUES, QUESTS, MEMORIES, STORY, FACTIONS } from './historia.js';
@@ -115,6 +116,9 @@ class Game {
     this.cam = { x:0, y:0 };
     this.mineTile = null;
     this.biome = 'reino_natal';
+    this.dayTime = 0.12;            // F4.5: empieza poco después del amanecer
+    this.boss = null;               // F5: jefe activo
+    this.bossesDefeated = {};        // F5: jefes vencidos por id
     this.zoneName = BIOMES.reino_natal.name;
     this._seenBiomes = new Set();
     this.critterCollection = {}; // F3.4: pokédex de animalitos
@@ -200,6 +204,9 @@ class Game {
     this.world.checkpoint = s.checkpoint || { x:this.world.spawnX, y:this.world.spawnY };
     this.biome = this.world.biomeAt(Math.floor(s.px/TILE), Math.floor(s.py/TILE));
     this.zoneName = (BIOMES[this.biome]||BIOMES.bosque).name;
+    this.dayTime = s.dayTime ?? 0.25;   // F4.5: hora del día guardada
+    this.bossesDefeated = s.bossesDefeated || {};   // F5: jefes vencidos
+    this.boss = null;
     this.startPlay();
     this.updateQuestHud();          // F4: HUD de misión activa al cargar
     this.updateStory();             // F4: acto e hitos al día
@@ -231,6 +238,8 @@ class Game {
       discovered: [...(this.world?.discovered||[0])],      // F3.3: regiones descubiertas
       // ---- F4: narrativa ----
       flags: this.flags || {},
+      dayTime: this.dayTime ?? 0.25,   // F4.5: ciclo día/noche
+      bossesDefeated: this.bossesDefeated || {},   // F5: jefes vencidos
       questsActive: this.quests ? {...this.quests.active} : {},
       questsCompleted: this.quests ? {...this.quests.completed} : {},
       reputation: this.rep ? {...this.rep.rep} : {},
@@ -386,10 +395,28 @@ class Game {
     const ptx = Math.floor(px/TILE);
     const curBiome = this.world.biomeAt(ptx, Math.floor(this.player.y/TILE));
     const bDef = BIOMES[curBiome];
+    const night = this.isNight();   // F4.5: día/noche cambia la fauna hostil
 
     this.enemies = this.enemies.filter(e=>!e.dead && Math.abs(e.x-px)<range*1.8);
     const pUnderground = this.world.isUnderground(px/TILE, Math.floor(this.player.y/TILE));
-    const wantEnemies = pUnderground ? 5 : 6;
+    // F4.5: de noche hay más enemigos en superficie; en cuevas siempre 5
+    let wantEnemies = pUnderground ? 5 : (night ? 9 : 6);
+    // F4.5: al amanecer, los nocturnos en superficie arden (estilo Minecraft)
+    if (!night && !pUnderground){
+      for (const e of this.enemies){
+        if (e.def.nightOnly && !e.dead){
+          const surf = !this.world.isUnderground(Math.floor(e.x/TILE), Math.floor(e.y/TILE));
+          if (surf){
+            e.hp -= 14;   // se queman con la luz del sol
+            e.hurtT = 0.15;
+            if (Math.random()<.4) this.particles.burst(e.x, e.y, 3, '#ff9a3a', 60);
+            if (e.hp <= 0) e.die(this);
+          }
+        }
+      }
+    }
+    // F4.5: de día, despawn suave de nocturnos que quedaron lejos (ya no reaparecen)
+    if (!night) this.enemies = this.enemies.filter(e => !(e.def.nightOnly && !pUnderground && Math.abs(e.x-px)>range));
     if (this.enemies.length < wantEnemies){
       for (let i=this.enemies.length; i<wantEnemies; i++){
         const side = Math.random()<.5?-1:1;
@@ -414,8 +441,13 @@ class Game {
         }
         if (sx2===null) continue;
         // 2) bioma por punto de spawn real → pool con pesos
+        //    F4.5: de noche en superficie se usa nightEnemies (no-muertos del bioma)
         const spawnBiome = this.world.biomeAt(sx2, sy2);
-        const poolHere = BIOMES[spawnBiome]?.enemies || BIOMES.bosque.enemies;
+        const spawnUnder = this.world.isUnderground(sx2, sy2);
+        const bSpawn = BIOMES[spawnBiome];
+        const useNightPool = night && !spawnUnder && bSpawn?.nightEnemies;
+        const poolHere = useNightPool ? bSpawn.nightEnemies
+                        : (bSpawn?.enemies || BIOMES.bosque.enemies);
         // filtro por nivel del jugador: enemigos con minLevel superior no aparecen
         const pick = pickWeighted(poolHere, Math.random, e => {
           const def = ENEMY_DEF[e.id];
@@ -429,10 +461,12 @@ class Game {
         this.enemies.push(new Enemy(typeHere, sx2*TILE, ey));
       }
     }
-    // critters del bioma (pesos) — UX: 8-12 por pantalla como máximo, aparecen en tandas
+    // critters del bioma (pesos) — F4.5: solo de día en superficie; en cuevas siempre
     this.critters = this.critters.filter(c=>!c.dead && Math.abs(c.x-px)<range*1.8);
-    const wantCritters = 8 + Math.floor(Math.random()*5); // 8-12
-    if (this.critters.length < wantCritters && Math.random()<.6){
+    // F4.5: de noche los animalitos se esconden (despawn suave lejos del jugador)
+    if (night && !pUnderground) this.critters = this.critters.filter(c=>Math.abs(c.x-px)<260);
+    const wantCritters = pUnderground ? 6 : (night ? 2 : 8) + Math.floor(Math.random()*4);
+    if (this.critters.length < wantCritters && (pUnderground || !night) && Math.random()<.6){
       const pool = bDef.critters;
       const cpick = pickWeighted(pool);
       if (cpick && CRITTERS[cpick.id]){
@@ -446,6 +480,86 @@ class Game {
           this.critters.push(new Critter(type, cx*TILE, sy*TILE));
       }
     }
+  }
+
+  // F4.5: ¿es de noche? (dayTime 0.52-0.98; el sol cae a partir de 0.5)
+  isNight(){ return this.dayTime >= 0.52 && this.dayTime < 0.98; }
+
+  // ---------- F5: JEFES ----------
+  trySummonBoss(altar){
+    const def = BOSS_DEF[altar.boss];
+    if (!def) return;
+    if (this.bossesDefeated?.[altar.boss]){
+      toast('✝ El guardián de este altar ya descansó. Su alma no volverá.', 2600);
+      this.audio.play(SFX.error);
+      return;
+    }
+    if (this.level < def.minLevel){
+      toast(`⚔ Necesitas nivel ${def.minLevel} para despertar a ${def.name}. Vuelve más fuerte.`, 2800);
+      this.audio.play(SFX.error);
+      return;
+    }
+    if (this.boss){ toast('¡Ya hay un jefe despierto!', 1600); return; }
+    // invocación: humo + rugido + jefe cayendo del cielo
+    this.boss = new Boss(altar.boss, altar.x, altar.y - 120);
+    this.boss.altarX = altar.x;
+    this.particles.burst(altar.x, altar.y, 30, '#c8a0ff', 160);
+    this.particles.burst(altar.x, altar.y-40, 20, def.color, 120);
+    this.audio.play(SFX.kill);
+    toast('⚔ ' + def.intro, 4200);
+    this.showBossBar(true);
+  }
+
+  onBossDefeated(boss){
+    this.bossesDefeated[boss.id] = true;
+    this.flags[boss.def.flag] = true;
+    this.showBossBar(false);
+    toast(`🏆 ¡${boss.def.name} derrotado!`, 3200);
+    this.audio.play(SFX.kill);
+    // FINAL DEL JUEGO: el Monstruo Legendario abre el final cinematográfico
+    if (boss.def.final){
+      this.flags.juego_completado = true;
+      // dar margen para recoger el loot antes del final
+      setTimeout(()=> this.showEnding(boss.def.ending), 2600);
+    }
+  }
+
+  // barra de jefe (HUD superior) — visible/oculta + progreso
+  showBossBar(on){ const el = $('boss-bar'); if (el) el.style.display = on ? 'block' : 'none'; }
+  updateBossBar(){
+    const el = $('boss-bar');
+    if (!el || !this.boss || this.boss.dead) return;
+    const fill = $('boss-hp-fill'), name = $('boss-name');
+    if (name) name.textContent = this.boss.def.name + '  ·  Fase ' + (this.boss.phase+1);
+    if (fill) fill.style.width = Math.max(0, (this.boss.hp/this.boss.maxhp)*100) + '%';
+  }
+
+  // F5: final cinematográfico + créditos
+  showEnding(ending){
+    const ov = $('ending-overlay');
+    if (!ov) return;
+    $('ending-title').textContent = ending.title;
+    $('ending-text').textContent = ending.text;
+    ov.style.display = 'flex';
+    this.state = 'ending';   // pausa el juego
+    this.audio.play(SFX.levelup);
+    this.saveGame(true);
+  }
+
+  // F4.5: reloj HUD (dayTime 0-1 → 24h empezando 06:00)
+  updateClock(){
+    const el = $('clock-chip');
+    if (!el) return;
+    const t = this.dayTime ?? 0.25;
+    // 0 = 06:00 amanecer · 0.25 = 12:00 · 0.5 = 18:00 atardecer · 0.75 = 00:00
+    let mins = Math.floor(((t + 0.25) % 1) * 24 * 60);
+    const hh = String(Math.floor(mins/60)).padStart(2,'0');
+    const mm = String(mins%60).padStart(2,'0');
+    const night = this.isNight();
+    // icono: amanecer ☀ · noche 🌙 · transiciones 🌅
+    const icon = (t > 0.44 && t < 0.56) ? '🌇' : (t > 0.96 || t < 0.04) ? '🌅' : night ? '🌙' : '☀';
+    el.textContent = `${icon} ${hh}:${mm}`;
+    el.style.color = night ? '#a8c0e8' : '#ffd76a';
   }
 
   // ---------- APUNTADO ----------
@@ -614,7 +728,9 @@ class Game {
     const p = this.player;
     const {tx,ty} = this.targetTile();
     if (!this.world.inBounds(tx,ty)) return;
-    if (this.world.get(tx,ty)!==T.AIR) return;
+    // se puede colocar sobre aire o sobre agua decorativa (charca/cascada, F4.5)
+    const tileHere = this.world.get(tx,ty);
+    if (tileHere!==T.AIR && !TILE_DEF[tileHere]?.replaceable) return;
     const px0=p.x-p.w/2, px1=p.x+p.w/2, py0=p.y-p.h/2, py1=p.y+p.h/2;
     const tileId = parseInt(info.id);
     const tileDefHere = TILE_DEF[tileId];
@@ -678,6 +794,13 @@ class Game {
     const kb = isWeapon ? info.kb : 3;
     const hx = p.x + p.face*14, hy = p.y;
     let hitAny = false;
+    // F5: hitbox del golpe también contra el jefe (patrón onPlayerAttack)
+    if (this.boss && !this.boss.dead
+        && Math.abs(this.boss.x-hx) < 26 + this.boss.w/2
+        && Math.abs(this.boss.y-hy) < 24 + this.boss.h/2){
+      this.boss.takeDamage(dmg, p.x, this);
+      hitAny = true;
+    }
     for (const e of this.enemies){
       if (e.dead) continue;
       if (Math.hypot(e.x-hx, e.y-hy) < 26){
@@ -1124,6 +1247,15 @@ class Game {
 
   interact(){
     const p = this.player;
+    // 0b) F5: altar de jefe cercano → invocar (si no está vencido y hay nivel)
+    if (this.world.altars?.length && !this.boss){
+      for (const a of this.world.altars){
+        if (Math.hypot(a.x-p.x, a.y-p.y) < 42){
+          this.trySummonBoss(a);
+          return;
+        }
+      }
+    }
     // 0) NPC cercano → diálogo (F4, prioridad sobre critters)
     if (this.npcs){
       for (const n of this.npcs){
@@ -1495,6 +1627,12 @@ class Game {
     $('btn-shop-close').addEventListener('click', ()=> this.closeShop());
     $('btn-journal-close').addEventListener('click', ()=> this.toggleJournal());
     $('btn-mem-close').addEventListener('click', ()=> this.closeMemory());
+    // F5: cerrar el final → seguir jugando (modo libre post-final)
+    $('ending-continue').addEventListener('click', ()=>{
+      $('ending-overlay').style.display = 'none';
+      this.state = 'play';
+      toast('👑 El reino es tuyo. Puedes seguir explorando, cazando y completando misiones.', 4200);
+    });
     // tocar el fondo cierra el diario y la tienda
     for (const [id, close] of [['journal', ()=>this.toggleJournal()], ['shop', ()=>this.closeShop()]]){
       $(id).addEventListener('pointerdown', e=>{ if (e.target.id===id) close(); });
@@ -1650,6 +1788,17 @@ class Game {
   // ---------- BUCLE ----------
   update(dt){
     this.time += dt;
+    // ---- F4.5: ciclo día/noche (~7 min el ciclo completo) ----
+    const prevDayTime = this.dayTime ?? 0.25;
+    this.dayTime = (this.dayTime + dt/420) % 1;
+    // cantidad de noche 0-1 para render/oscuridad (transición suave 0.42-0.58)
+    const t = this.dayTime;
+    this._nightAmt = t < 0.42 ? 0 : t < 0.58 ? (t-0.42)/0.16 : t < 0.98 ? 1 : 1-(t-0.98)/0.02;
+    // avisos de transición (una vez por cruce)
+    if (this.state === 'play'){
+      if (prevDayTime < 0.52 && this.dayTime >= 0.52) toast('🌙 Cae la noche… los animalitos se esconden', 3000);
+      if (prevDayTime < 0.98 && this.dayTime >= 0.98) toast('☀ Amanece… la luz quema a los no-muertos', 3000);
+    }
     // estados sin partida en curso (menú, ranuras) → fondo animado
     if (this.state==='menu' || this.state==='slots'){
       this.drawMenuBG(dt);
@@ -1661,6 +1810,8 @@ class Game {
       return;
     }
     this.playedTime += dt;
+    this._clockT = (this._clockT||0) + dt;
+    if (this._clockT > 1){ this._clockT = 0; this.updateClock(); }  // F4.5: reloj HUD
     this._fpsAcc = (this._fpsAcc||0)+1;
     this._fpsT = (this._fpsT||0)+dt;
     if (this._fpsT >= 1){
@@ -1716,6 +1867,13 @@ class Game {
     for (const pr of this.projectiles){
       pr.t += dt; pr.x += pr.vx*dt; pr.y += pr.vy*dt; pr.vy += 300*dt;
       if (this.world.solid(Math.floor(pr.x/TILE), Math.floor(pr.y/TILE))) pr.dead=true;
+      // F5: flecha contra jefe
+      if (this.boss && !this.boss.dead
+          && Math.abs(this.boss.x-pr.x) < this.boss.w/2+6
+          && Math.abs(this.boss.y-pr.y) < this.boss.h/2+6){
+        this.boss.takeDamage(pr.dmg, pr.x - Math.sign(pr.vx)*10, this);
+        pr.dead = true;
+      }
       for (const e of this.enemies){
         if (!e.dead && Math.hypot(e.x-pr.x, e.y-pr.y) < 14){ e.hurt(pr.dmg, 4, pr.x - Math.sign(pr.vx)*10, this); pr.dead=true; }
       }
@@ -1724,9 +1882,10 @@ class Game {
 
     // proyectiles enemigos
     for (const sh of this.enemyShots){
-      sh.t += dt; sh.x += sh.vx*dt; sh.y += sh.vy*dt; sh.vy += 240*dt;
+      sh.t += dt; sh.x += sh.vx*dt; sh.y += sh.vy*dt;
+      if (!sh.boss) sh.vy += 240*dt;   // F5: los proyectiles de jefe viajan rectos (abanico)
       if (this.world.solid(Math.floor(sh.x/TILE), Math.floor(sh.y/TILE))) sh.dead=true;
-      if (!p.dead && Math.abs(p.x-sh.x) < 8 && Math.abs(p.y-sh.y) < 12){
+      if (!p.dead && Math.abs(p.x-sh.x) < (sh.boss?10:8) && Math.abs(p.y-sh.y) < 12){
         p.damage(sh.dmg, this, sh.x, sh.y);
         sh.dead=true;
       }
@@ -1735,6 +1894,16 @@ class Game {
 
     // enemigos / critters / NPCs
     for (const e of this.enemies) if (!e.dead) e.update(dt, this.world, this);
+    // F5: jefe activo
+    if (this.boss){
+      if (this.boss.dead){
+        this.boss = null;
+        this.showBossBar(false);
+      } else {
+        this.boss.update(dt, this.player, this.world, this);
+        this.updateBossBar();
+      }
+    }
     this.enemies = this.enemies.filter(e=>!e.dead);
     for (const c of this.critters) c.update(dt, this.world, this);
     this.critters = this.critters.filter(c=>!c.dead);
@@ -1811,7 +1980,7 @@ class Game {
 
   draw(){
     const ctx = this.renderer.ctx, cam = this.cam;
-    this.renderer.drawBackground(ctx, cam, this.biome);
+    this.renderer.drawBackground(ctx, cam, this.biome, this);
     this.renderer.drawTiles(ctx, this.world, cam, this);
     // drops
     for (const dr of this.drops){
@@ -1833,14 +2002,37 @@ class Game {
     }
     // piedras de bandido
     for (const sh of this.enemyShots){
-      ctx.fillStyle='#9a8a78';
-      ctx.beginPath(); ctx.arc(sh.x-cam.x, sh.y-cam.y, 3.5, 0, Math.PI*2); ctx.fill();
+      const col = sh.boss ? (sh.color||'#ff2a6a') : '#9a8a78';   // F5: proyectiles de jefe con color propio
+      ctx.fillStyle = col;
+      ctx.beginPath(); ctx.arc(sh.x-cam.x, sh.y-cam.y, sh.boss?5:3.5, 0, Math.PI*2); ctx.fill();
+      if (sh.boss){   // halo del proyectil de jefe
+        ctx.fillStyle = 'rgba(255,255,255,.35)';
+        ctx.beginPath(); ctx.arc(sh.x-cam.x, sh.y-cam.y, 7, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = col;
+        ctx.beginPath(); ctx.arc(sh.x-cam.x, sh.y-cam.y, 4, 0, Math.PI*2); ctx.fill();
+      }
       ctx.fillStyle='rgba(0,0,0,.2)';
       ctx.beginPath(); ctx.arc(sh.x-cam.x+1, sh.y-cam.y+1, 1.5, 0, Math.PI*2); ctx.fill();
     }
     for (const c of this.critters) c.draw(ctx, cam);
     for (const e of this.enemies) e.draw(ctx, cam, this);
+    if (this.boss && !this.boss.dead) this.boss.draw(ctx, cam, this);
     this.drawNpcs(); // F4: NPCs + prompt E
+    // F5: prompt de altar de jefe cercano
+    if (this.world.altars?.length && !this.boss && this.state==='play'){
+      for (const a of this.world.altars){
+        if (Math.hypot(a.x-this.player.x, a.y-this.player.y) < 42){
+          const done = this.bossesDefeated?.[a.boss];
+          const ctx = this.renderer.ctx;
+          ctx.fillStyle = done ? 'rgba(150,150,150,.8)' : 'rgba(200,160,255,.95)';
+          ctx.font = 'bold 11px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(done ? '✝ descansó' : 'E ⚔ despertar', a.x - this.cam.x, a.y - this.cam.y - 26);
+          ctx.textAlign = 'left';
+          break;
+        }
+      }
+    }
     this.player.draw(ctx, cam, this);
     this.particles.draw(ctx, cam);
     this.floatTexts.draw(ctx, cam);

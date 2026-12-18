@@ -5,7 +5,7 @@
 // regiones intermedias = biomas ponderados por tier con progresión.
 // Determinista por seed; cavernas verticales conectan todo.
 // ============================================================
-import { T, TILE_DEF } from './data.js';
+import { T, TILE_DEF, ALTAR_BOSSES } from './data.js';
 import { BIOMES, BIOME_ORDER } from './biomas.js';
 import { makeRng, clamp } from './utils.js';
 
@@ -59,6 +59,7 @@ export class World {
     this.checkpoint = { x:0, y:0 };
     this.regions = buildRegions(this.seed);
     this.discovered = new Set([0]); // regiones descubiertas (índices)
+    this.altars = [];               // F5: altares de invocación de jefes
     this.generate();
   }
   idx(x,y){ return y * this.w + x; }
@@ -191,9 +192,11 @@ export class World {
     const vegRng = makeRng(this.seed + ':veg' + reg.index);
     const surface = this.surface;
     const flat = (x)=> x+2 < this.w && Math.abs(surface[x]-surface[x+1]) <= 1;
-    if (b.deco?.treeDensity){
+    // F4.5: deco.treeDensity manda; si no, gen.treeDensity (unificado)
+    const treeD = b.deco?.treeDensity ?? b.gen?.treeDensity ?? 0;
+    if (treeD > 0){
       for (let x = x0+3; x < x1-3; x++){
-        if (vegRng() < b.deco.treeDensity && flat(x)){ this._tree(x, surface[x], vegRng); x += 2; }
+        if (vegRng() < treeD && flat(x)){ this._tree(x, surface[x], vegRng); x += 2; }
       }
     }
     if (b.deco?.pineDensity){
@@ -258,6 +261,87 @@ export class World {
       const r4 = makeRng(this.seed+':castle'+reg.index);
       for (let x = x0+10; x < x1-16; x += 40 + Math.floor(r4()*30)){
         this._castle(x, surface, r4);
+      }
+    }
+    // ---- F4.5: lagunas de superficie (charcos grandes tallados en valles) ----
+    if (b.deco?.lagoonDensity){
+      const lRng = makeRng(this.seed+':lagoon'+reg.index);
+      const tries = Math.floor(b.deco.lagoonDensity * 5);   // ~1-4 por región
+      for (let i = 0; i < tries; i++){
+        const cx = x0 + 8 + Math.floor(lRng()*(REGION_W-16));
+        // buscar un valle: punto local más bajo con paredes a ambos lados
+        let best = null;
+        for (let k = 0; k < 30; k++){
+          const x = cx + Math.floor(lRng()*40-20);
+          if (x < x0+6 || x > x1-7) continue;
+          const s = surface[x];
+          const left  = Math.min(surface[x-3], surface[x-2], surface[x-1]);
+          const right = Math.min(surface[x+1], surface[x+2], surface[x+3]);
+          if (left <= s && right <= s && s >= this.h-3) continue;
+          if (left <= s+1 && right <= s+1){ best = x; break; }   // rodeado de terreno más alto
+        }
+        if (best === null) continue;
+        // tallar la laguna: anchura 4-9, fondo curvo, rellena de PUDDLE
+        const wdt = 4 + Math.floor(lRng()*6);
+        const dep = 2 + Math.floor(lRng()*3);
+        const s0 = surface[best];
+        for (let dx = 0; dx < wdt; dx++){
+          const x = best + dx;
+          if (x >= x1-2) break;
+          // no tallar en columnas más altas que el punto del valle (laderas)
+          if (surface[x] < s0) continue;
+          // profundidad parabólica: profunda al centro, somera en los bordes
+          const t = (dx + 0.5) / wdt;             // 0..1
+          const d = Math.min(5, Math.max(1, Math.round(dep * 4 * t * (1-t) + 1)));
+          for (let y = s0; y < s0 + d; y++){
+            if (y >= this.h-2) break;
+            if (this.get(x,y) === T.BEDROCK) break;
+            this.set(x, y, T.PUDDLE);              // agua hasta el fondo tallado
+          }
+        }
+      }
+    }
+    // ---- F4.5: cascadas en acantilados (montaña, nieve, jungla) ----
+    if (b.deco?.waterfallDensity){
+      const wfRng = makeRng(this.seed+':wf'+reg.index);
+      const triesW = Math.floor(b.deco.waterfallDensity * 8);
+      for (let i = 0; i < triesW; i++){
+        // buscar pared: caída de 2+ tiles entre columnas contiguas
+        for (let k = 0; k < 40; k++){
+          const x = x0 + 4 + Math.floor(wfRng()*(REGION_W-8));
+          if (x < 3 || x > this.w-4) continue;
+          const s = surface[x], sPrev = surface[x-1];
+          if (sPrev <= s - 2){    // pared a la izquierda
+            // columna de agua pegada al acantilado, de la cornisa al suelo
+            for (let y = sPrev; y < s; y++){
+              if (this.get(x, y)===T.AIR) this.set(x, y, T.WATERFALL);
+            }
+            // charco al pie
+            if (this.get(x, s) !== T.AIR && this.get(x, s) !== T.BEDROCK) this.set(x, s, T.PUDDLE);
+            break;
+          }
+        }
+      }
+    }
+
+    // ---- F5: altar de invocación del jefe (biomas clave, 1 por región) ----
+    if (ALTAR_BOSSES[reg.biomeId]){
+      const aRng = makeRng(this.seed+':altar'+reg.index);
+      // buscar zona plana de 7 tiles hacia el centro de la región
+      for (let k = 0; k < 60; k++){
+        const ax = x0 + Math.floor(REGION_W*0.3) + Math.floor(aRng()*REGION_W*0.4);
+        if (ax < x0+8 || ax > x1-9) continue;
+        let flatW = 0;
+        for (let d = -3; d <= 3; d++) if (Math.abs(surface[ax+d]-surface[ax]) === 0) flatW++;
+        if (flatW < 7) continue;
+        // pedestal: altar central + ruinas a los lados
+        const ay = surface[ax];
+        this.set(ax, ay-1, T.BOSS_ALTAR);
+        for (const dx of [-2,-1,1,2]) if (this.get(ax+dx, ay-1)===T.AIR) this.set(ax+dx, ay-1, T.RUIN_BRICK);
+        if (this.get(ax-2, ay-2)===T.AIR) this.set(ax-2, ay-2, T.RUIN_BRICK);
+        if (this.get(ax+2, ay-2)===T.AIR) this.set(ax+2, ay-2, T.RUIN_BRICK);
+        this.altars.push({ x: ax*TILE+8, y: (ay-1)*TILE, biome: reg.biomeId, boss: ALTAR_BOSSES[reg.biomeId] });
+        break;
       }
     }
   }

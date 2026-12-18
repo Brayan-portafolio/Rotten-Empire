@@ -241,6 +241,23 @@ canvas#game{ display:block; width:100%; height:100%; image-rendering: pixelated;
 #hud-quest{ position:absolute; left:calc(12px + env(safe-area-inset-left)); bottom:calc(86px + env(safe-area-inset-bottom));
   max-width:46vw; padding:5px 12px; border-radius:8px; background:rgba(18,13,9,.55); border:1px solid rgba(120,95,50,.5);
   font-size:.72rem; color:#e8dcc0; pointer-events:none; display:none; }
+/* F5: barra de jefe */
+#boss-bar{ display:none; width:min(64vw,520px); margin:6px auto 0; text-align:center; pointer-events:none; }
+#boss-name{ font-size:.8rem; font-weight:700; color:#ffb8c8; text-shadow:0 1px 3px #000; letter-spacing:.06em; margin-bottom:3px; }
+#boss-hp{ height:10px; border-radius:6px; background:rgba(10,5,8,.75); border:1px solid rgba(200,60,90,.7); overflow:hidden; }
+#boss-hp-fill{ height:100%; width:100%; background:linear-gradient(90deg,#ff2a6a,#c81830); border-radius:6px; transition:width .15s; }
+/* F5: final cinematográfico */
+#ending-overlay{ position:fixed; inset:0; z-index:400; display:none; flex-direction:column; align-items:center; justify-content:center;
+  background:radial-gradient(ellipse at 50% 40%, #2a1a2e 0%, #0d070f 70%); color:#e8dcc0; text-align:center; padding:24px; }
+#ending-crown{ font-size:clamp(3rem,10vw,5rem); animation:crownFloat 3s ease-in-out infinite; }
+@keyframes crownFloat{ 0%,100%{ transform:translateY(0) } 50%{ transform:translateY(-10px) } }
+#ending-title{ font-family:serif; font-size:clamp(1.8rem,6vw,3rem); color:#ffd700; letter-spacing:.25em; margin:12px 0 18px;
+  text-shadow:0 2px 12px rgba(255,215,0,.35); }
+#ending-text{ max-width:640px; line-height:1.7; font-size:clamp(.85rem,2.6vw,1rem); white-space:pre-line; color:#d8ccb8; }
+#ending-credits{ margin-top:26px; font-size:.72rem; color:#9a8f78; letter-spacing:.08em; }
+#ending-continue{ margin-top:22px; padding:10px 28px; font-weight:700; border-radius:10px; cursor:pointer;
+  background:linear-gradient(180deg,#d8b850,#a8842c); color:#1a1206; border:none; font-size:.95rem; }
+#ending-continue:hover{ filter:brightness(1.1); }
 #hud-quest b{ color:#e8b23a; }
 #hud-act{ position:absolute; right:calc(12px + env(safe-area-inset-right)); bottom:calc(86px + env(safe-area-inset-bottom));
   padding:4px 10px; border-radius:8px; background:rgba(18,13,9,.55); border:1px solid rgba(120,95,50,.5);
@@ -452,8 +469,13 @@ canvas#game{ display:block; width:100%; height:100%; image-rendering: pixelated;
     <div class="stat-chip" id="lvl-chip">Nv 1<small>+0</small></div>
     <div class="stat-chip" id="coins-chip"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="#ffd76a" stroke="#a8720c" stroke-width="2"/></svg><span id="coins-num">0</span></div>
     <div class="stat-chip" id="zone-chip">Bosque Marchito · Zona 1</div>
+    <div class="stat-chip" id="clock-chip" title="Ciclo día/noche (~7 min)">☀ 06:00</div>
   </div>
   <div id="xp-bar"><div id="xp-fill"></div></div>
+  <div id="boss-bar">
+    <div id="boss-name">Jefe · Fase 1</div>
+    <div id="boss-hp"><div id="boss-hp-fill"></div></div>
+  </div>
   <div id="stam-bar"><div id="stam-fill"></div></div>
   <div id="hunger-bar"><div id="hunger-fill"></div></div>
   <div id="hud-biome">Bosque Marchito</div>
@@ -512,6 +534,19 @@ canvas#game{ display:block; width:100%; height:100%; image-rendering: pixelated;
 
 <!-- Banner de acto -->
 <div id="act-banner"><div id="act-banner-inner"></div></div>
+
+<!-- F5: final cinematográfico -->
+<div id="ending-overlay">
+  <div id="ending-crown">👑</div>
+  <div id="ending-title">LA CORONA</div>
+  <div id="ending-text"></div>
+  <div id="ending-credits">ROTTEN EMPIRE — Fin<br><br>
+    Una historia de exilio, verdad y corona recuperada.<br>
+    Fases 1-5 · Canvas 2D puro · Sin dependencias<br><br>
+    Gracias por jugar. Tu padre estaría orgulloso.
+  </div>
+  <button id="ending-continue">Seguir explorando el reino</button>
+</div>
 
 <script type="module">
 // ====== utils.js ======
@@ -615,6 +650,7 @@ const T = {
   SANDSTONE:21, CACTUS:22, CAMPFIRE:23, GLASS:24,
   SNOW:25, ICE:26, MARBLE:27, PINE:28, RUIN_BRICK:29, CITY_BRICK:30,
   GOLD_BRICK:31, CASTLE_BRICK:32, JUNGLE_TREE:33, VINE:34, SWAMP_TREE:35, PUDDLE:36,
+  WATERFALL:37, BOSS_ALTAR:38,
 };
 
 const TILE_DEF = {
@@ -656,6 +692,8 @@ const TILE_DEF = {
   [T.VINE]:      { name:'Liana',   solid:false, col:'#3f8f34', hard:70, drop:'tile:16', hp:6, tool:0 },  // da fibra
   [T.SWAMP_TREE]:{ name:'Árbol del pantano', solid:true, col:'#4a5a34', hard:280, drop:'tile:4', hp:45, tool:0 },
   [T.PUDDLE]:    { name:'Charca',  solid:false, col:'#4a6a4a', hazard:0, hard:80, drop:'tile:2', hp:8, tool:0 }, // decorativa, no daña
+  [T.WATERFALL]: { name:'Cascada', solid:false, col:'#7ab8e0', hazard:0, hard:60, drop:null, hp:6, tool:0, waterfall:true, replaceable:true }, // agua cayendo
+  [T.BOSS_ALTAR]: { name:'Altar de invocación', solid:false, col:'#c8a0ff', hard:400, drop:null, hp:40, tool:1, altar:true, light:true }, // F5: invoca al jefe del bioma
 };
 
 // ---------------- BIOMAS ----------------
@@ -697,6 +735,7 @@ const ITEMS = {
     34: { name:'Liana',   icon:'🌿', desc:'Fibrosa y flexible.' },
     35: { name:'Árbol del pantano', icon:'🪵', desc:'Húmedo y retorcido.' },
     36: { name:'Charca',  icon:'💧', desc:'Agua estancada de la ciénaga.' },
+    37: { name:'Cascada', icon:'🌊', desc:'Agua cayendo del acantilado.' },
   },
   mat: {
     coal:    { name:'Carbón',      icon:'⚫', desc:'Combustible básico.' },
@@ -836,6 +875,9 @@ const ENEMY_DEF = {
   shadow:    { name:'Sombra legendaria', hp:130, dmg:28, speed:110, xp:120, coins:[30,50], color:'#2a1a3a', w:20, h:30, ai:'runner', aggro:400, knockMul:.8 },
   void_lord: { name:'Señor del vacío', hp:200, dmg:34, speed:60, xp:180, coins:[50,90], color:'#3a0a2a', w:26, h:34, ai:'tank', aggro:280, knockMul:.25 },
   final_guardian:{ name:'Guardián final', hp:260, dmg:30, speed:55, xp:150, coins:[40,70], color:'#8a1836', w:24, h:32, ai:'ranged', aggro:380, range:260, shootCd:0.9, knockMul:.4 },
+  // --- Nocturnos (F4.5): solo salen de noche, arden al amanecer ---
+  walker:    { name:'Caminante hueco', hp:40, dmg:12, speed:52, xp:20, coins:[4,9], color:'#5a6878', w:18, h:30, ai:'patrol', aggro:260, knockMul:1, nightOnly:true, burnsAtDawn:true },
+  wisp:      { name:'Lamento', hp:24, dmg:9, speed:58, xp:16, coins:[3,7], color:'#9ad0e8', w:18, h:18, ai:'flyer', aggro:220, knockMul:1, nightOnly:true, burnsAtDawn:true, glow:true },
 };
 
 // ---------------- LOOT TABLES ----------------
@@ -873,6 +915,95 @@ const LOOT = {
   shadow:    [ {key:'mat:gem', p:.5, n:[1,3]}, {key:'mat:rawGold', p:.5, n:[2,4]} ],
   void_lord: [ {key:'mat:gem', p:.8, n:[2,5]}, {key:'power:heart_amulet', p:.1, n:[1,1]} ],
   final_guardian:[ {key:'mat:gem', p:.7, n:[3,6]}, {key:'mat:rawGold', p:.6, n:[3,6]}, {key:'power:heart_amulet', p:.08, n:[1,1]} ],
+  // --- Nocturnos ---
+  walker:    [ {key:'mat:coal', p:.5, n:[1,3]}, {key:'mat:fiber', p:.35, n:[1,2]}, {key:'mat:rawGold', p:.1, n:[1,1]} ],
+  wisp:      [ {key:'mat:slime', p:.3, n:[1,2]}, {key:'mat:gem', p:.06, n:[1,1]} ],
+};
+
+// ---------------- JEFES (F5) ----------------
+// Cada bioma clave tiene un altar que invoca a su jefe. Fases al 66% y 33% de vida.
+// pattern: secuencia de movimientos del jefe · shots: proyectiles · summon: invoca esbirros
+const BOSS_DEF = {
+  // ACTO I — el primer muro del exiliado (reino natal)
+  ancestral_slime: {
+    id:'ancestral_slime', name:'Limo Ancestral', act:1, biome:'reino_natal',
+    hp:180, dmg:10, xp:120, coins:[20,40], w:52, h:40, color:'#5ab84a',
+    minLevel:3,
+    intro:'Un limo viejo como el bosque emerge del altar. El barro recuerda al rey.',
+    patterns:[
+      { at:1.0,  speed:30, jump:{cd:2.2, vy:-330}, shots:null },                         // hop pesado
+      { at:0.66, speed:46, jump:{cd:1.6, vy:-380}, shots:{cd:2.8, n:3, spread:.35, spd:150, dmg:8, color:'#8ae86a'} }, // +escupitajo
+      { at:0.33, speed:60, jump:{cd:1.1, vy:-420}, shots:{cd:1.9, n:5, spread:.55, spd:180, dmg:9, color:'#8ae86a'}, summon:{id:'slime', n:1, cd:8} }, // frenesí
+    ],
+    loot:[ {key:'mat:gem', p:1, n:[1,2]}, {key:'food:bread', p:1, n:[2,4]}, {key:'power:heart_amulet', p:.15, n:[1,1]} ],
+    flag:'boss_slime_vencido',
+  },
+  // ACTO II — el guardián de las dunas (desierto)
+  sand_stalker: {
+    id:'sand_stalker', name:'Acechador de Arena', act:2, biome:'desierto',
+    hp:420, dmg:16, xp:350, coins:[40,70], w:56, h:34, color:'#d8a84a',
+    minLevel:12,
+    intro:'La arena se agita. Algo con dientes de vidrio excavaba aquí antes que tú.',
+    patterns:[
+      { at:1.0,  speed:80, dash:{cd:2.6, spd:340, dist:200}, shots:null },
+      { at:0.66, speed:105, dash:{cd:2.0, spd:400, dist:240}, shots:{cd:2.2, n:4, spread:.4, spd:200, dmg:10, color:'#e8cf8a'} },
+      { at:0.33, speed:130, dash:{cd:1.4, spd:460, dist:280}, shots:{cd:1.6, n:6, spread:.6, spd:230, dmg:12, color:'#e8cf8a'}, summon:{id:'scorpion', n:2, cd:9} },
+    ],
+    loot:[ {key:'mat:gem', p:1, n:[2,3]}, {key:'food:cactus_fruit', p:1, n:[2,5]}, {key:'tool:steel_sword', p:.2, n:[1,1]} ],
+    flag:'boss_arena_vencido',
+  },
+  // ACTO III — el rival del Consejo (reino castillo)
+  fallen_champion: {
+    id:'fallen_champion', name:'Campeón Caído', act:3, biome:'reino_castillo',
+    hp:900, dmg:22, xp:900, coins:[80,140], w:40, h:52, color:'#8a93b8',
+    minLevel:35,
+    intro:'La armadura vacía se levanta. Fue el mejor caballero de tu padre. Ahora es del Consejo.',
+    patterns:[
+      { at:1.0,  speed:70, dash:{cd:3.0, spd:300, dist:220}, shots:null },
+      { at:0.66, speed:90, dash:{cd:2.2, spd:360, dist:260}, shots:{cd:2.4, n:3, spread:.25, spd:240, dmg:14, color:'#b8c8ff'} },   // espadas espectrales
+      { at:0.33, speed:120, dash:{cd:1.6, spd:420, dist:300}, shots:{cd:1.8, n:5, spread:.45, spd:270, dmg:16, color:'#b8c8ff'}, summon:{id:'royal_guard', n:1, cd:10} },
+    ],
+    loot:[ {key:'mat:gem', p:1, n:[3,5]}, {key:'mat:rawGold', p:1, n:[3,6]}, {key:'power:heart_amulet', p:.3, n:[1,1]} ],
+    flag:'boss_campeon_vencido',
+  },
+  // ACTO IV — el heraldo del pacto (pantano); su esquirla forja el Kingslayer
+  void_spawn: {
+    id:'void_spawn', name:'Vástago del Vacío', act:4, biome:'pantano',
+    hp:1800, dmg:28, xp:2200, coins:[150,240], w:60, h:56, color:'#4a2a6a',
+    minLevel:60,
+    intro:'El pacto tiene guardianes. Este fue concebido la noche en que mataron al rey.',
+    patterns:[
+      { at:1.0,  speed:60, jump:{cd:2.0, vy:-400}, shots:{cd:3.0, n:4, spread:.5, spd:210, dmg:16, color:'#c88aff'} },
+      { at:0.66, speed:85, jump:{cd:1.5, vy:-450}, shots:{cd:2.2, n:6, spread:.7, spd:240, dmg:18, color:'#c88aff'}, summon:{id:'swamp_specter', n:1, cd:9} },
+      { at:0.33, speed:110, jump:{cd:1.0, vy:-500}, shots:{cd:1.5, n:8, spread:.9, spd:270, dmg:20, color:'#c88aff'}, summon:{id:'water_snake', n:2, cd:7} },
+    ],
+    loot:[ {key:'mat:esquirla_legendaria', p:1, n:[1,1]}, {key:'mat:gem', p:1, n:[4,6]}, {key:'power:heart_amulet', p:.4, n:[1,1]} ],
+    flag:'boss_vacio_vencido',
+  },
+  // ACTO V — EL MONSTRUO LEGENDARIO (zona jefe). 3 fases, final del juego.
+  legendary_beast: {
+    id:'legendary_beast', name:'El Monstruo Legendario', act:5, biome:'zona_jefe',
+    hp:4200, dmg:34, xp:8000, coins:[500,800], w:88, h:72, color:'#8a1836',
+    minLevel:90, final:true,
+    intro:'Tres lunas te separaban de este momento. El monstruo que mató a tu padre te mira… y te reconoce.',
+    patterns:[
+      { at:1.0,  speed:75,  dash:{cd:2.4, spd:360, dist:280}, jump:{cd:3.2, vy:-430}, shots:{cd:2.6, n:5, spread:.5, spd:230, dmg:18, color:'#ff2a6a'} },
+      { at:0.66, speed:100, dash:{cd:1.8, spd:420, dist:320}, jump:{cd:2.4, vy:-480}, shots:{cd:1.9, n:8, spread:.75, spd:260, dmg:22, color:'#ff2a6a'}, summon:{id:'shadow', n:1, cd:10} },
+      { at:0.33, speed:135, dash:{cd:1.2, spd:480, dist:360}, jump:{cd:1.6, vy:-540}, shots:{cd:1.3, n:12, spread:1.0, spd:300, dmg:26, color:'#ff2a6a'}, summon:{id:'void_lord', n:1, cd:14} },
+    ],
+    loot:[ {key:'mat:esquirla_legendaria', p:1, n:[2,3]}, {key:'mat:gem', p:1, n:[6,10]}, {key:'power:heart_amulet', p:1, n:[1,1]} ],
+    flag:'boss_final_vencido',
+    ending:{ title:'LA CORONA', text:'El monstruo cae. La tierra deja de temblar por primera vez en tres lunas.\n\nCaminas entre las ruinas hasta el trono. El Consejo ya no está: sus edictos falsos ardieron con la verdad. Marin y el Anciano te miran sin miedo, como pedía tu padre.\n\nNo era tu trono por sangre. Lo era por cada noche sobrevivida, cada aliado ganado, cada verdad arrancada. Te coronas con las manos llenas de cicatrices.\n\nEl reino tiene de nuevo un rey. Uno que sabe lo que costó.' },
+  },
+};
+
+// altar → jefe del bioma (para world.js)
+const ALTAR_BOSSES = {
+  reino_natal:    'ancestral_slime',
+  desierto:       'sand_stalker',
+  reino_castillo: 'fallen_champion',
+  pantano:        'void_spawn',
+  zona_jefe:      'legendary_beast',
 };
 
 // (Fase 3) Los critters viven en critters.js — data-driven por arquetipo.
@@ -918,12 +1049,13 @@ const RARITY_COLORS = { common:'#cbbf9a', rare:'#7ab0d8', epic:'#b07ad8', legend
 const BIOMES = {
   reino_natal: {
     id:'reino_natal', name:'Ruinas de tu Reino', tier:1, unlockLevel:1, x0:0,
-    gen:{ minHeight:0.26, maxHeight:0.34, caveFreq:0.18, treeDensity:0.06, rough:8 },
+    gen:{ minHeight:0.26, maxHeight:0.34, caveFreq:0.18, treeDensity:0.13, rough:8 },
     tiles:{ surface:'#7a8a56', subsurface:'#6a5a3a', deep:'#4a4a58', accent:'#c0a050', skyTop:'#a8a8c8', skyBot:'#d8c8b0' },
     parallax:['#8a8aa8','#6a5a7a','#4a3a5a'],
-    deco:{ ruinDensity:0.05, ruinColor:'#5a5a66' },
+    deco:{ lagoonDensity:0.3, ruinDensity:0.05, ruinColor:'#5a5a66' },
     resources:[ {id:'tile:4', lvl:1}, {id:'tile:3', lvl:1}, {id:'tile:9', lvl:2} ],
     enemies:[ {id:'slime', weight:50}, {id:'bandit', weight:30}, {id:'wolf', weight:20, minLevel:2} ],
+    nightEnemies:[ {id:'walker', weight:45}, {id:'wisp', weight:25}, {id:'slime', weight:20}, {id:'bandit', weight:10, minLevel:2} ],
     critters:[ {id:'bunny', weight:50}, {id:'bird', weight:30}, {id:'squirrel', weight:20} ],
     music:{ scale:[196, 233.1, 261.6, 311.1, 349.2], t:0.9 },
     weather:{ type:'ash', density:0.20, color:'rgba(120,110,100,' },
@@ -932,12 +1064,13 @@ const BIOMES = {
   },
   bosque: {
     id:'bosque', name:'Bosque de los Susurros', tier:1, unlockLevel:1, x0:40,
-    gen:{ minHeight:0.26, maxHeight:0.38, caveFreq:0.22, treeDensity:0.16, rough:10 },
+    gen:{ minHeight:0.26, maxHeight:0.38, caveFreq:0.22, treeDensity:0.3, rough:10 },
     tiles:{ surface:'#4a9c3a', subsurface:'#7d5a36', deep:'#5a5a68', accent:'#6cc24a', skyTop:'#7ec3e8', skyBot:'#cfe8f2' },
     parallax:['#7ba8c4','#54859e','#3a6a78'],
-    deco:{ treeDensity:0.16 },
+    deco:{ lagoonDensity:0.5, treeDensity:0.30 },
     resources:[ {id:'tile:4', lvl:1}, {id:'tile:3', lvl:1}, {id:'tile:8', lvl:1}, {id:'tile:9', lvl:5} ],
     enemies:[ {id:'slime', weight:60}, {id:'wolf', weight:25, minLevel:3}, {id:'bandit', weight:15, minLevel:3} ],
+    nightEnemies:[ {id:'walker', weight:40}, {id:'wisp', weight:30}, {id:'wolf', weight:20, minLevel:3}, {id:'slime', weight:10} ],
     critters:[ {id:'bunny', weight:50}, {id:'squirrel', weight:30}, {id:'bird', weight:20} ],
     music:{ scale:[220, 261.6, 293.7, 349.2, 392, 440, 523.2], t:0.65 },
     weather:{ type:'leaves', density:0.15, color:'rgba(120,190,80,' },
@@ -960,12 +1093,13 @@ const BIOMES = {
   },
   desierto: {
     id:'desierto', name:'El Gran Yermo', tier:2, unlockLevel:5, x0:170,
-    gen:{ minHeight:0.24, maxHeight:0.32, caveFreq:0.15, treeDensity:0.02, rough:5, dunes:true },
+    gen:{ minHeight:0.24, maxHeight:0.32, caveFreq:0.15, treeDensity:0.04, rough:5, dunes:true },
     tiles:{ surface:'#e8cf8a', subsurface:'#d4b678', deep:'#8a6a3a', accent:'#54b054', skyTop:'#ffd98a', skyBot:'#ffefc0' },
     parallax:['#e8b070','#d09550','#b57e3a'],
-    deco:{ cactusDensity:0.10 },
+    deco:{ lagoonDensity:0.1, cactusDensity:0.10 },
     resources:[ {id:'tile:7', lvl:1}, {id:'tile:21', lvl:1}, {id:'tile:10', lvl:8} ],
     enemies:[ {id:'scorpion', weight:45}, {id:'vulture', weight:30}, {id:'mummy', weight:25, minLevel:6} ],
+    nightEnemies:[ {id:'walker', weight:50}, {id:'wisp', weight:20}, {id:'scorpion', weight:30, minLevel:2} ],
     critters:[ {id:'lizard', weight:60}, {id:'camel', weight:40} ],
     music:{ scale:[196, 233.1, 261.6, 311.1, 349.2, 392], t:0.8 },
     weather:{ type:'sand', density:0.35, color:'rgba(220,190,130,' },
@@ -974,12 +1108,13 @@ const BIOMES = {
   },
   montana: {
     id:'montana', name:'Picos de la Ruina', tier:3, unlockLevel:10, x0:250,
-    gen:{ minHeight:0.14, maxHeight:0.30, caveFreq:0.30, treeDensity:0.04, rough:18 }, // terreno alto y escarpado
+    gen:{ minHeight:0.14, maxHeight:0.30, caveFreq:0.30, treeDensity:0.09, rough:18 }, // terreno alto y escarpado
     tiles:{ surface:'#9a9aa4', subsurface:'#7a7a88', deep:'#5a5a6a', accent:'#c8c8d8', skyTop:'#9cc4e8', skyBot:'#dce8f5' },
     parallax:['#8aa0b8','#5a6a80','#4a5a70'],
-    deco:{ spikeDensity:0.06 },
+    deco:{ lagoonDensity:0.55, spikeDensity:0.06, waterfallDensity:0.50 },
     resources:[ {id:'tile:3', lvl:1}, {id:'tile:9', lvl:5}, {id:'tile:8', lvl:1} ],
     enemies:[ {id:'eagle', weight:30}, {id:'goat', weight:40}, {id:'golem', weight:30, minLevel:12} ],
+    nightEnemies:[ {id:'walker', weight:45}, {id:'wisp', weight:25}, {id:'goat', weight:30, minLevel:3} ],
     critters:[ {id:'marmot', weight:40}, {id:'goat_kid', weight:30}, {id:'hawk', weight:30} ],
     music:{ scale:[246.9, 293.7, 329.6, 392, 440], t:0.7 },
     weather:{ type:'wind', density:0.25, color:'rgba(200,210,230,' },
@@ -988,12 +1123,13 @@ const BIOMES = {
   },
   nieve: {
     id:'nieve', name:'Tierras Heladas', tier:4, unlockLevel:15, x0:320,
-    gen:{ minHeight:0.22, maxHeight:0.34, caveFreq:0.35, treeDensity:0.08, rough:9 },
+    gen:{ minHeight:0.22, maxHeight:0.34, caveFreq:0.35, treeDensity:0.16, rough:9 },
     tiles:{ surface:'#e8f0fa', subsurface:'#b8c8dc', deep:'#7a8aa4', accent:'#ffffff', skyTop:'#b8d4f0', skyBot:'#e8f2fc' },
     parallax:['#c0d0e8','#8aa0c0','#6a80a0'],
-    deco:{ pineDensity:0.10, snowCap:true },
+    deco:{ lagoonDensity:0.45, pineDensity:0.20, snowCap:true, waterfallDensity:0.45 },
     resources:[ {id:'tile:3', lvl:1}, {id:'tile:9', lvl:5}, {id:'tile:26', lvl:10} ], // 26 = hielo
     enemies:[ {id:'frost_wolf', weight:45}, {id:'ice_specter', weight:30, minLevel:18}, {id:'polar_bear', weight:25, minLevel:20} ],
+    nightEnemies:[ {id:'wisp', weight:40}, {id:'walker', weight:35}, {id:'frost_wolf', weight:25, minLevel:6} ],
     critters:[ {id:'penguin', weight:40}, {id:'arctic_fox', weight:30}, {id:'seal', weight:30} ],
     music:{ scale:[261.6, 311.1, 349.2, 415.3, 466.2], t:1.1 },
     weather:{ type:'snow', density:0.5, color:'rgba(255,255,255,' },
@@ -1002,12 +1138,13 @@ const BIOMES = {
   },
   ciudad_pobre: {
     id:'ciudad_pobre', name:'Barrios Bajos de Valen', tier:3, unlockLevel:12, x0:390,
-    gen:{ minHeight:0.24, maxHeight:0.30, caveFreq:0.10, treeDensity:0, rough:4, flat:true }, // terreno plano urbano
+    gen:{ minHeight:0.24, maxHeight:0.30, caveFreq:0.10, treeDensity:0.05, rough:4, flat:true }, // terreno plano urbano
     tiles:{ surface:'#8a7a5a', subsurface:'#6a5a42', deep:'#4a4a52', accent:'#a89468', skyTop:'#98a8b8', skyBot:'#c8c0a8' },
     parallax:['#6a6a7a','#4a4a5a','#3a3a48'],
-    deco:{ houseDensity:0.12, houseColor:'#5a4a3a', lampDensity:0.08 },
+    deco:{ lagoonDensity:0.15, houseDensity:0.12, houseColor:'#5a4a3a', lampDensity:0.08 },
     resources:[ {id:'tile:4', lvl:1}, {id:'tile:3', lvl:1}, {id:'tile:9', lvl:3} ],
     enemies:[ {id:'thug', weight:50}, {id:'stray_dog', weight:30}, {id:'big_thug', weight:20, minLevel:14} ],
+    nightEnemies:[ {id:'walker', weight:40}, {id:'wisp', weight:15}, {id:'thug', weight:45, minLevel:5} ],
     critters:[ {id:'city_cat', weight:50}, {id:'pigeon', weight:30}, {id:'rat', weight:20} ],
     music:{ scale:[174.6, 207.7, 233.1, 277.2, 311.1], t:0.75 },
     weather:{ type:'none', density:0 },
@@ -1016,12 +1153,13 @@ const BIOMES = {
   },
   jungla: {
     id:'jungla', name:'Jungla de los Dioses Verdes', tier:5, unlockLevel:30, x0:450,
-    gen:{ minHeight:0.20, maxHeight:0.36, caveFreq:0.40, treeDensity:0.35, rough:12 },
+    gen:{ minHeight:0.20, maxHeight:0.36, caveFreq:0.40, treeDensity:0.42, rough:12 },
     tiles:{ surface:'#3aa04a', subsurface:'#2a7a34', deep:'#1a5a28', accent:'#8ae05a', skyTop:'#8ac8b0', skyBot:'#d8f0c8' },
     parallax:['#5aa86a','#3a7a4a','#2a5a38'],
-    deco:{ jungleTreeDensity:0.30, vineDensity:0.10 },
+    deco:{ lagoonDensity:0.55, jungleTreeDensity:0.42, vineDensity:0.12, waterfallDensity:0.35 },
     resources:[ {id:'tile:4', lvl:1}, {id:'tile:3', lvl:1}, {id:'tile:9', lvl:5}, {id:'mat:gem', lvl:35} ],
     enemies:[ {id:'snake', weight:40}, {id:'jaguar', weight:30, minLevel:32}, {id:'tribe_warrior', weight:30, minLevel:35} ],
+    nightEnemies:[ {id:'walker', weight:40}, {id:'wisp', weight:25}, {id:'jaguar', weight:35, minLevel:10} ],
     critters:[ {id:'parrot', weight:40}, {id:'monkey', weight:40}, {id:'golden_frog', weight:20} ],
     music:{ scale:[220, 246.9, 293.7, 329.6, 392, 440], t:0.55 },
     weather:{ type:'rain', density:0.4, color:'rgba(140,180,230,' },
@@ -1030,12 +1168,13 @@ const BIOMES = {
   },
   pantano: {
     id:'pantano', name:'Ciénaga de los Ahogados', tier:5, unlockLevel:35, x0:510,
-    gen:{ minHeight:0.30, maxHeight:0.40, caveFreq:0.30, treeDensity:0.10, rough:3, swamp:true },
+    gen:{ minHeight:0.30, maxHeight:0.40, caveFreq:0.30, treeDensity:0.2, rough:3, swamp:true },
     tiles:{ surface:'#5a7a3a', subsurface:'#4a5a2a', deep:'#3a4a24', accent:'#8aa04a', skyTop:'#8a9a7a', skyBot:'#b8c0a0' },
     parallax:['#5a6a4a','#3a4a2a','#2a3a20'],
-    deco:{ swampTreeDensity:0.08, puddleDensity:0.25 },
+    deco:{ lagoonDensity:0.7, swampTreeDensity:0.20, puddleDensity:0.30 },
     resources:[ {id:'tile:4', lvl:1}, {id:'tile:3', lvl:1}, {id:'tile:16', lvl:28} ],
     enemies:[ {id:'crocodile', weight:40}, {id:'water_snake', weight:30}, {id:'swamp_specter', weight:30, minLevel:38} ],
+    nightEnemies:[ {id:'walker', weight:35}, {id:'wisp', weight:35}, {id:'swamp_specter', weight:30, minLevel:8} ],
     critters:[ {id:'frog', weight:50}, {id:'dragonfly', weight:30}, {id:'turtle', weight:20} ],
     music:{ scale:[155.6, 185, 207.7, 233.1, 277.2], t:1.2 },
     weather:{ type:'fog', density:0.4, color:'rgba(180,190,170,' },
@@ -1044,12 +1183,13 @@ const BIOMES = {
   },
   ciudad_rica: {
     id:'ciudad_rica', name:'Distrito Dorado de Valen', tier:5, unlockLevel:25, x0:570,
-    gen:{ minHeight:0.24, maxHeight:0.28, caveFreq:0.05, treeDensity:0.04, rough:3, flat:true },
+    gen:{ minHeight:0.24, maxHeight:0.28, caveFreq:0.05, treeDensity:0.07, rough:3, flat:true },
     tiles:{ surface:'#e0cc8a', subsurface:'#c0a868', deep:'#8a7a4a', accent:'#ffd700', skyTop:'#ffe8a8', skyBot:'#fff2c8' },
     parallax:['#d8b860','#a88840','#806028'],
-    deco:{ houseDensity:0.10, houseColor:'#c8a860', lampDensity:0.10, fountain:true },
+    deco:{ lagoonDensity:0.25, houseDensity:0.10, houseColor:'#c8a860', lampDensity:0.10, fountain:true },
     resources:[ {id:'tile:27', lvl:20}, {id:'tile:10', lvl:15}, {id:'tile:3', lvl:1} ], // 27 = mármol
     enemies:[ {id:'royal_guard', weight:50, minLevel:26}, {id:'assassin', weight:30, minLevel:28}, {id:'court_mage', weight:20, minLevel:30} ],
+    nightEnemies:[ {id:'walker', weight:35}, {id:'wisp', weight:20}, {id:'assassin', weight:45, minLevel:8} ],
     critters:[ {id:'persian_cat', weight:40}, {id:'songbird', weight:30}, {id:'fancy_dog', weight:30} ],
     music:{ scale:[329.6, 392, 440, 493.9, 587.3], t:0.5 },
     weather:{ type:'petals', density:0.20, color:'rgba(255,180,200,' },
@@ -1058,12 +1198,13 @@ const BIOMES = {
   },
   reino_castillo: {
     id:'reino_castillo', name:'Castillo de Valen', tier:7, unlockLevel:50, x0:630,
-    gen:{ minHeight:0.20, maxHeight:0.32, caveFreq:0.20, treeDensity:0, rough:8, castle:true },
+    gen:{ minHeight:0.20, maxHeight:0.32, caveFreq:0.20, treeDensity:0.08, rough:8, castle:true },
     tiles:{ surface:'#8a8a98', subsurface:'#6a6a7a', deep:'#4a4a5c', accent:'#c0a050', skyTop:'#3a3a4a', skyBot:'#5a5a70' },
     parallax:['#2a2a3a','#1e1e2c','#14141f'],
-    deco:{ castleDensity:0.06, wallDensity:0.10 },
+    deco:{ lagoonDensity:0.2, castleDensity:0.06, wallDensity:0.10 },
     resources:[ {id:'tile:3', lvl:1}, {id:'tile:9', lvl:10}, {id:'tile:27', lvl:45} ],
     enemies:[ {id:'fallen_knight', weight:40, minLevel:52}, {id:'royal_archer', weight:30, minLevel:55}, {id:'royal_guard', weight:30, minLevel:58} ],
+    nightEnemies:[ {id:'walker', weight:45}, {id:'wisp', weight:20}, {id:'fallen_knight', weight:35, minLevel:12} ],
     critters:[ {id:'raven', weight:50}, {id:'royal_cat', weight:30}, {id:'castle_mouse', weight:20} ],
     music:{ scale:[110, 130.8, 164.8, 196, 220, 261.6], t:0.85 },
     weather:{ type:'ash', density:0.15, color:'rgba(100,100,110,' },
@@ -1072,12 +1213,13 @@ const BIOMES = {
   },
   zona_jefe: {
     id:'zona_jefe', name:'El Corazón del Legendario', tier:10, unlockLevel:95, x0:690,
-    gen:{ minHeight:0.28, maxHeight:0.40, caveFreq:0.50, treeDensity:0, rough:14 },
+    gen:{ minHeight:0.28, maxHeight:0.40, caveFreq:0.50, treeDensity:0.0, rough:14 },
     tiles:{ surface:'#3a1830', subsurface:'#2a1020', deep:'#1a0a18', accent:'#ff2a6a', skyTop:'#1a0a12', skyBot:'#3a0a1e' },
     parallax:['#3a0a1e','#5a0a2a','#7a0a34'],
     deco:{ spikeDensity:0.10, spikeColor:'#8a1836' },
     resources:[ {id:'mat:gem', lvl:90}, {id:'tile:9', lvl:50} ],
     enemies:[ {id:'shadow', weight:50, minLevel:95}, {id:'void_lord', weight:30, minLevel:98}, {id:'final_guardian', weight:20, minLevel:100} ],
+    nightEnemies:[ {id:'shadow', weight:40, minLevel:20}, {id:'walker', weight:35}, {id:'wisp', weight:25} ],
     critters:[ {id:'free_soul', weight:50} ], // almas liberadas: los animalitos de la zona del jefe
     music:{ scale:[103.8, 123.5, 138.6, 155.6, 185], t:1.3 },
     weather:{ type:'red_ash', density:0.4, color:'rgba(255,60,90,' },
@@ -1931,6 +2073,7 @@ class World {
     this.checkpoint = { x:0, y:0 };
     this.regions = buildRegions(this.seed);
     this.discovered = new Set([0]); // regiones descubiertas (índices)
+    this.altars = [];               // F5: altares de invocación de jefes
     this.generate();
   }
   idx(x,y){ return y * this.w + x; }
@@ -2063,9 +2206,11 @@ class World {
     const vegRng = makeRng(this.seed + ':veg' + reg.index);
     const surface = this.surface;
     const flat = (x)=> x+2 < this.w && Math.abs(surface[x]-surface[x+1]) <= 1;
-    if (b.deco?.treeDensity){
+    // F4.5: deco.treeDensity manda; si no, gen.treeDensity (unificado)
+    const treeD = b.deco?.treeDensity ?? b.gen?.treeDensity ?? 0;
+    if (treeD > 0){
       for (let x = x0+3; x < x1-3; x++){
-        if (vegRng() < b.deco.treeDensity && flat(x)){ this._tree(x, surface[x], vegRng); x += 2; }
+        if (vegRng() < treeD && flat(x)){ this._tree(x, surface[x], vegRng); x += 2; }
       }
     }
     if (b.deco?.pineDensity){
@@ -2130,6 +2275,87 @@ class World {
       const r4 = makeRng(this.seed+':castle'+reg.index);
       for (let x = x0+10; x < x1-16; x += 40 + Math.floor(r4()*30)){
         this._castle(x, surface, r4);
+      }
+    }
+    // ---- F4.5: lagunas de superficie (charcos grandes tallados en valles) ----
+    if (b.deco?.lagoonDensity){
+      const lRng = makeRng(this.seed+':lagoon'+reg.index);
+      const tries = Math.floor(b.deco.lagoonDensity * 5);   // ~1-4 por región
+      for (let i = 0; i < tries; i++){
+        const cx = x0 + 8 + Math.floor(lRng()*(REGION_W-16));
+        // buscar un valle: punto local más bajo con paredes a ambos lados
+        let best = null;
+        for (let k = 0; k < 30; k++){
+          const x = cx + Math.floor(lRng()*40-20);
+          if (x < x0+6 || x > x1-7) continue;
+          const s = surface[x];
+          const left  = Math.min(surface[x-3], surface[x-2], surface[x-1]);
+          const right = Math.min(surface[x+1], surface[x+2], surface[x+3]);
+          if (left <= s && right <= s && s >= this.h-3) continue;
+          if (left <= s+1 && right <= s+1){ best = x; break; }   // rodeado de terreno más alto
+        }
+        if (best === null) continue;
+        // tallar la laguna: anchura 4-9, fondo curvo, rellena de PUDDLE
+        const wdt = 4 + Math.floor(lRng()*6);
+        const dep = 2 + Math.floor(lRng()*3);
+        const s0 = surface[best];
+        for (let dx = 0; dx < wdt; dx++){
+          const x = best + dx;
+          if (x >= x1-2) break;
+          // no tallar en columnas más altas que el punto del valle (laderas)
+          if (surface[x] < s0) continue;
+          // profundidad parabólica: profunda al centro, somera en los bordes
+          const t = (dx + 0.5) / wdt;             // 0..1
+          const d = Math.min(5, Math.max(1, Math.round(dep * 4 * t * (1-t) + 1)));
+          for (let y = s0; y < s0 + d; y++){
+            if (y >= this.h-2) break;
+            if (this.get(x,y) === T.BEDROCK) break;
+            this.set(x, y, T.PUDDLE);              // agua hasta el fondo tallado
+          }
+        }
+      }
+    }
+    // ---- F4.5: cascadas en acantilados (montaña, nieve, jungla) ----
+    if (b.deco?.waterfallDensity){
+      const wfRng = makeRng(this.seed+':wf'+reg.index);
+      const triesW = Math.floor(b.deco.waterfallDensity * 8);
+      for (let i = 0; i < triesW; i++){
+        // buscar pared: caída de 2+ tiles entre columnas contiguas
+        for (let k = 0; k < 40; k++){
+          const x = x0 + 4 + Math.floor(wfRng()*(REGION_W-8));
+          if (x < 3 || x > this.w-4) continue;
+          const s = surface[x], sPrev = surface[x-1];
+          if (sPrev <= s - 2){    // pared a la izquierda
+            // columna de agua pegada al acantilado, de la cornisa al suelo
+            for (let y = sPrev; y < s; y++){
+              if (this.get(x, y)===T.AIR) this.set(x, y, T.WATERFALL);
+            }
+            // charco al pie
+            if (this.get(x, s) !== T.AIR && this.get(x, s) !== T.BEDROCK) this.set(x, s, T.PUDDLE);
+            break;
+          }
+        }
+      }
+    }
+
+    // ---- F5: altar de invocación del jefe (biomas clave, 1 por región) ----
+    if (ALTAR_BOSSES[reg.biomeId]){
+      const aRng = makeRng(this.seed+':altar'+reg.index);
+      // buscar zona plana de 7 tiles hacia el centro de la región
+      for (let k = 0; k < 60; k++){
+        const ax = x0 + Math.floor(REGION_W*0.3) + Math.floor(aRng()*REGION_W*0.4);
+        if (ax < x0+8 || ax > x1-9) continue;
+        let flatW = 0;
+        for (let d = -3; d <= 3; d++) if (Math.abs(surface[ax+d]-surface[ax]) === 0) flatW++;
+        if (flatW < 7) continue;
+        // pedestal: altar central + ruinas a los lados
+        const ay = surface[ax];
+        this.set(ax, ay-1, T.BOSS_ALTAR);
+        for (const dx of [-2,-1,1,2]) if (this.get(ax+dx, ay-1)===T.AIR) this.set(ax+dx, ay-1, T.RUIN_BRICK);
+        if (this.get(ax-2, ay-2)===T.AIR) this.set(ax-2, ay-2, T.RUIN_BRICK);
+        if (this.get(ax+2, ay-2)===T.AIR) this.set(ax+2, ay-2, T.RUIN_BRICK);
+        this.altars.push({ x: ax*TILE+8, y: (ay-1)*TILE, biome: reg.biomeId, boss: ALTAR_BOSSES[reg.biomeId] });
+        break;
       }
     }
   }
@@ -2422,6 +2648,16 @@ class Player {
     if (this.shieldCd > 0) this.shieldCd -= dt;
     if (this.combatT < 10) this.combatT += dt;
     this.stam = Math.min(this.maxstam, this.stam + 22*dt); // regen de stamina
+
+    // F4.5: ¿estás en agua? (charcas/lagunas) — nadar: flotabilidad + freno
+    const feetTile = world.get(Math.floor(this.x/16), Math.floor((this.y+this.h/2-2)/16));
+    this.inWater = feetTile===T.PUDDLE || feetTile===T.WATERFALL;
+    if (this.inWater){
+      this.vy = Math.min(this.vy, 40);          // el agua frena la caída
+      this.vx *= 0.94;                          // y también el paso
+      if (input.jump) this.vy = -60;            // nadar hacia arriba
+      this.stam = Math.min(this.maxstam, this.stam - 4*dt); // nadar cansa un poco
+    }
 
     const accel = 900, maxSpd = 145 + this.speedBonus, frict = 1700;
 
@@ -2842,6 +3078,54 @@ class Enemy {
       ctx.fillStyle='#1a1a1a';
       const ed = chase ? (Math.sign((game?.player?.x ?? this.x) - this.x)||this.dir) : this.dir;
       ctx.fillRect(-4+ed*2, -h*0.3, 3, 3); ctx.fillRect(3+ed*2, -h*0.3, 3, 3);
+    }
+    else if (t==='walker'){   // F4.5: caminante hueco — no-muerto nocturno
+      const sway = Math.sin(this.animT*3)*2;
+      ctx.fillStyle = sq?'#fff':this.def.color;
+      // cuerpo alargado demacrado
+      ctx.beginPath();
+      ctx.moveTo(-this.w/2, this.h/2);
+      ctx.quadraticCurveTo(-this.w/2+sway*0.3, -this.h*0.4, sway, -this.h/2);
+      ctx.quadraticCurveTo(this.w/2-sway*0.3, -this.h*0.4, this.w/2, this.h/2);
+      ctx.closePath(); ctx.fill();
+      // brazos colgantes
+      ctx.strokeStyle = sq?'#fff':'#4a545f'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(-this.w/2+2, -2); ctx.lineTo(-this.w/2-2+sway, this.h/2+3); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(this.w/2-2, -2); ctx.lineTo(this.w/2+2-sway, this.h/2+3); ctx.stroke();
+      // cabeza hueca con cuencas brillantes
+      ctx.fillStyle = sq?'#fff':'#3a424e';
+      ctx.beginPath(); ctx.arc(0, -this.h/2+4, 5, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = chase ? '#e0483a' : '#8ad0ff';
+      ctx.fillRect(-3, -this.h/2+3, 2, 2); ctx.fillRect(1, -this.h/2+3, 2, 2);
+      // piernas
+      const leg = Math.sin(this.animT*5)*3;
+      ctx.strokeStyle = sq?'#fff':this.def.color; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(-2, this.h/2-2); ctx.lineTo(-3+leg, this.h/2+4); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(2, this.h/2-2); ctx.lineTo(3-leg, this.h/2+4); ctx.stroke();
+    }
+    else if (t==='wisp'){     // F4.5: lamento — espíritu flotante nocturno
+      const float = Math.sin(this.animT*2.2)*3;
+      // halo espectral
+      const glow = ctx.createRadialGradient(0, float, 2, 0, float, 16);
+      glow.addColorStop(0, sq ? 'rgba(255,255,255,.9)' : 'rgba(154,208,232,.5)');
+      glow.addColorStop(1, 'rgba(154,208,232,0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath(); ctx.arc(0, float, 16, 0, Math.PI*2); ctx.fill();
+      // núcleo
+      ctx.fillStyle = sq?'#fff':'rgba(210,240,255,.92)';
+      ctx.beginPath(); ctx.arc(0, float, 5, 0, Math.PI*2); ctx.fill();
+      // jirones de espectro
+      ctx.fillStyle = sq?'#fff':'rgba(154,208,232,.55)';
+      const rag = Math.sin(this.animT*4)*3;
+      ctx.beginPath();
+      ctx.moveTo(-6, float+2);
+      ctx.quadraticCurveTo(-3+rag, float+10, -5, float+14);
+      ctx.quadraticCurveTo(0+rag, float+9, 6, float+13);
+      ctx.quadraticCurveTo(4-rag, float+8, 6, float+2);
+      ctx.closePath(); ctx.fill();
+      // ojos vacíos
+      ctx.fillStyle = chase ? '#e0483a' : '#1a2233';
+      ctx.fillRect(-3, float-2, 2, 2); ctx.fillRect(1, float-2, 2, 2);
     }
     else if (t==='bat' || t==='vulture'){
       const flap = Math.sin(this.animT*16)*10;
@@ -3478,6 +3762,361 @@ class Particles {
       ctx.fillRect(p.x-cam.x-p.size/2, p.y-cam.y-p.size/2, p.size, p.size);
     }
     ctx.globalAlpha = 1;
+  }
+}
+
+// ====== boss.js ======
+// ============================================================
+// ROTTEN EMPIRE — Fase 5 · boss.js
+// Jefes con fases, patrones de ataque y muerte con recompensas
+// ============================================================
+
+// ============================================================
+// BOSS — entidad de jefe (fases por % de vida, patrones por fase)
+// ============================================================
+class Boss {
+  constructor(id, x, y){
+    const d = BOSS_DEF[id];
+    this.id = id; this.def = d;
+    this.x = x; this.y = y; this.vx = 0; this.vy = 0;
+    this.w = d.w; this.h = d.h;
+    this.hp = d.hp; this.maxhp = d.hp;
+    this.phase = 0;                 // 0,1,2 → patterns[phase]
+    this.state = 'intro';           // intro → fight
+    this.introT = 2.2;              // presentación (invulnerable mientras tanto)
+    this.dir = -1;
+    this.onGround = false;
+    this.hurtT = 0; this.dead = false;
+    this.animT = Math.random()*10;
+    // timers de patrón
+    this.jumpCd = 1; this.dashCd = 2; this.shotCd = 1.5; this.summonCd = 5;
+    this.dashT = 0; this.dashDir = -1;
+    this.shakeT = 0;
+  }
+
+  get pattern(){ return this.def.patterns[this.phase]; }
+
+  takeDamage(dmg, fromX, game){
+    if (this.state === 'intro' || this.dead) return false;
+    this.hp -= dmg;
+    this.hurtT = 0.15;
+    // número de daño flotante (patrón onPlayerAttack → takeDamage → showDamageNumber)
+    game.floatTexts.add(this.x + (Math.random()*20-10), this.y - this.h/2 - 6, '-'+dmg, '#ff6a4a');
+    game.particles.burst(this.x, this.y, 6, this.def.color, 90);
+    game.sfx('hit');
+    // knockback mínimo: los jefes pesan
+    this.vx = Math.sign(this.x-fromX) * 40;
+    if (this.hp <= 0){ this.die(game); return true; }
+    // avance de fase al cruzar umbral (66% / 33%)
+    const ratio = this.hp / this.maxhp;
+    const want = ratio <= .33 ? 2 : ratio <= .66 ? 1 : 0;
+    if (want > this.phase){
+      this.phase = want;
+      this.shakeT = 0.6;
+      game.sfx('kill');
+      game.particles.burst(this.x, this.y, 26, this.def.color, 150);
+      game.floatTexts.add(this.x, this.y - this.h/2 - 22, 'FASE '+(this.phase+1), '#ffd700');
+      if (typeof document !== 'undefined') toast('⚔ ' + this.def.name + ' entra en fase ' + (this.phase+1) + '…', 2000);
+    }
+    return true;
+  }
+
+  die(game){
+    this.dead = true;
+    game.sfx('kill');
+    game.particles.burst(this.x, this.y, 40, this.def.color, 180);
+    game.particles.burst(this.x, this.y, 30, '#ffd700', 140);
+    game.gainXP(this.def.xp);
+    game.spawnCoins(this.x, this.y, this.def.coins[0] + Math.floor(Math.random()*(this.def.coins[1]-this.def.coins[0]+1)));
+    // loot garantizado por tabla del jefe
+    for (const l of this.def.loot){
+      if (Math.random() < l.p){
+        const n = l.n[0] + Math.floor(Math.random()*(l.n[1]-l.n[0]+1));
+        if (n > 0) game.spawnDrop(this.x, this.y, l.key, n);
+      }
+    }
+    // evento de misión (kill boss)
+    game.questEvent?.('enemy_killed', { id: this.id });
+    game.onBossDefeated?.(this);
+  }
+
+  update(dt, player, world, game){
+    if (this.dead) return;
+    this.animT += dt;
+    if (this.hurtT > 0) this.hurtT -= dt;
+    if (this.shakeT > 0) this.shakeT -= dt;
+
+    // presentación: cae al suelo, no ataca
+    if (this.state === 'intro'){
+      this.introT -= dt;
+      if (this.introT <= 0) this.state = 'fight';
+    }
+    const P = this.pattern;
+    const fighting = this.state === 'fight';
+    const dx = player.x - this.x;
+    const dist = Math.abs(dx);
+
+    // ---- física común ----
+    this.vy += 900*dt;
+    // pared / suelo por tiles (como Enemy, pero caja grande)
+    const feetY = Math.floor((this.y + this.h/2 + 1)/TILE);
+    const x0 = Math.floor((this.x - this.w/2 + 4)/TILE), x1 = Math.floor((this.x + this.w/2 - 4)/TILE);
+    this.onGround = false;
+    for (let tx = x0; tx <= x1; tx++){
+      if (world.solid(tx, feetY)){
+        this.y = feetY*TILE - this.h/2 - 0.1; this.vy = 0; this.onGround = true; break;
+      }
+    }
+    for (const side of [-1, 1]){
+      const sx = Math.floor((this.x + side*(this.w/2+2))/TILE);
+      const sy = Math.floor(this.y/TILE);
+      if (world.solid(sx, sy)){
+        this.x -= side * 2; this.vx = 0;
+        if (this.dashT > 0) this.dashT = 0;    // choque corta la carga
+      }
+    }
+    this.x += this.vx*dt; this.y += this.vy*dt;
+
+    if (!fighting) return;
+    this.dir = Math.sign(dx) || this.dir;
+
+    // ---- dash (carga horizontal) ----
+    if (P.dash){
+      this.dashCd -= dt;
+      if (this.dashCd <= 0 && this.onGround && dist < P.dash.dist + 120){
+        this.dashCd = P.dash.cd;
+        this.dashT = 0.55; this.dashDir = this.dir;
+        game.sfx('dash');
+      }
+      if (this.dashT > 0){
+        this.dashT -= dt;
+        this.vx = this.dashDir * P.dash.spd;
+        // estela
+        if (Math.random() < .5) game.particles.burst(this.x, this.y, 2, this.def.color, 30);
+      } else {
+        this.vx = Math.sign(dx) * P.speed;   // persigue
+      }
+    } else {
+      this.vx = Math.sign(dx) * P.speed;
+    }
+
+    // ---- salto ----
+    if (P.jump && this.onGround){
+      this.jumpCd -= dt;
+      if (this.jumpCd <= 0){
+        this.jumpCd = P.jump.cd;
+        this.vy = -P.jump.vy;
+        this.vx = Math.sign(dx) * P.speed * 1.4;
+      }
+    }
+
+    // ---- proyectiles en abanico ----
+    if (P.shots){
+      this.shotCd -= dt;
+      if (this.shotCd <= 0){
+        this.shotCd = P.shots.cd;
+        const n = P.shots.n, spread = P.shots.spread;
+        const baseA = Math.atan2((player.y-6) - this.y, player.x - this.x);
+        for (let i = 0; i < n; i++){
+          const a = baseA + (n===1 ? 0 : -spread + (2*spread)*i/(n-1));
+          game.enemyShots.push({
+            x: this.x, y: this.y - this.h*0.2, t: 0, from: this.id,
+            vx: Math.cos(a)*P.shots.spd, vy: Math.sin(a)*P.shots.spd,
+            dmg: P.shots.dmg, color: P.shots.color, boss: true, r: 5,
+          });
+        }
+        game.sfx('shot');
+      }
+    }
+
+    // ---- invocar esbirros ----
+    if (P.summon){
+      this.summonCd -= dt;
+      if (this.summonCd <= 0){
+        this.summonCd = P.summon.cd;
+        for (let i = 0; i < P.summon.n; i++){
+          const side = Math.random()<.5?-1:1;
+          game.enemies.push(new Enemy(P.summon.id, this.x + side*(40+Math.random()*60), this.y - 30));
+        }
+        game.particles.burst(this.x, this.y-20, 14, '#c8a0ff', 110);
+        game.floatTexts.add(this.x, this.y - this.h, '¡Invoca!', '#c8a0ff');
+      }
+    }
+
+    // ---- daño por contacto ----
+    if (!player.dead && Math.abs(player.x-this.x) < (player.w+this.w)/2
+        && Math.abs(player.y-this.y) < (player.h+this.h)/2){
+      player.damage(this.def.dmg, game, this.x, this.y, 'phys');
+    }
+  }
+
+  // barra de vida del jefe (la dibuja main en HUD superior)
+  draw(ctx, cam, game){
+    const sx = this.x - cam.x, sy = this.y - cam.y;
+    ctx.save();
+    ctx.translate(sx, sy);
+    const sq = this.hurtT > 0;
+    const c = sq ? '#fff' : this.def.color;
+    const sh = this.shakeT > 0 ? (Math.random()*4-2) : 0;
+    ctx.translate(sh, 0);
+
+    if (this.id === 'ancestral_slime'){
+      // limo gigante: blob con núcleo
+      const wob = Math.sin(this.animT*4)*0.06 + (this.onGround?0:.12);
+      const w = this.w*(1+wob), h = this.h*(1-wob*.6);
+      ctx.fillStyle = c;
+      ctx.beginPath();
+      ctx.moveTo(-w/2, h/2);
+      ctx.quadraticCurveTo(-w/2, -h*0.95, 0, -h/2);
+      ctx.quadraticCurveTo(w/2, -h*0.95, w/2, h/2);
+      ctx.closePath(); ctx.fill();
+      // núcleo brillante (ojo del bosque viejo)
+      const eye = this.phase >= 1 ? '#ffdf6a' : '#2a4a1a';
+      ctx.fillStyle = sq ? '#fff' : eye;
+      ctx.beginPath(); ctx.ellipse(0, 0, w*0.16, h*0.2, 0, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle='rgba(255,255,255,.3)';
+      ctx.beginPath(); ctx.ellipse(-w*0.22,-h*0.3, w*0.12, h*0.08, -.4, 0, Math.PI*2); ctx.fill();
+      // burbujas de fase 3
+      if (this.phase === 2){
+        ctx.fillStyle='rgba(138,232,106,.5)';
+        for (let i=0;i<3;i++){
+          const bx = Math.sin(this.animT*2+i*2)*w*0.25, by = ((this.animT*18+i*20)%h)-h/2;
+          ctx.beginPath(); ctx.arc(bx, by, 2.5, 0, Math.PI*2); ctx.fill();
+        }
+      }
+    }
+    else if (this.id === 'sand_stalker'){
+      // escaraviña de arena: cuerpo segmentado + fauces
+      ctx.fillStyle = c;
+      ctx.beginPath(); ctx.ellipse(0, 0, this.w/2, this.h/2, 0, 0, Math.PI*2); ctx.fill();
+      // segmentos de cola
+      for (let i=1;i<=3;i++){
+        const tx = -this.dir*i*9;
+        ctx.beginPath(); ctx.ellipse(tx, Math.sin(this.animT*6+i)*2, this.w*0.18*(1-i*0.2), this.h*0.16*(1-i*0.2), 0, 0, Math.PI*2); ctx.fill();
+      }
+      // fauces abiertas
+      const jaw = Math.sin(this.animT*8)*3;
+      ctx.fillStyle = sq?'#fff':'#3a2a10';
+      ctx.beginPath();
+      ctx.moveTo(this.dir*this.w*0.5, -6+jaw); ctx.lineTo(this.dir*this.w*0.72, 0); ctx.lineTo(this.dir*this.w*0.5, 8-jaw);
+      ctx.closePath(); ctx.fill();
+      // ojos
+      ctx.fillStyle = this.phase===2 ? '#ff4a4a' : '#ffd76a';
+      ctx.fillRect(this.dir*this.w*0.3-2, -6, 4, 4);
+      // cresta de fase 3
+      if (this.phase >= 1){
+        ctx.fillStyle = 'rgba(232,207,138,.6)';
+        for (let i=0;i<4;i++) ctx.fillRect(-this.w*0.3+i*6, -this.h*0.5-4-Math.sin(this.animT*10+i)*2, 3, 6);
+      }
+    }
+    else if (this.id === 'fallen_champion'){
+      // caballero espectral: armadura + capa + espada
+      const walk = Math.sin(this.animT*7)*2;
+      ctx.fillStyle = c;
+      ctx.fillRect(-this.w/2, -this.h/2, this.w, this.h*0.72);          // peto
+      ctx.fillRect(-this.w/2+2, -this.h/2-6, this.w-4, 8);               // hombreras
+      // capa desgarrada
+      ctx.fillStyle = sq?'#fff':'#3a3a52';
+      ctx.beginPath();
+      ctx.moveTo(-this.dir*this.w*0.4, -this.h*0.4);
+      ctx.quadraticCurveTo(-this.dir*this.w*0.8+walk, 6, -this.dir*this.w*0.5, this.h/2+4);
+      ctx.lineTo(-this.dir*this.w*0.2, this.h/2);
+      ctx.closePath(); ctx.fill();
+      // yelmo vacío con luz
+      ctx.fillStyle = c;
+      ctx.beginPath(); ctx.arc(0, -this.h/2+2, 7, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = this.phase===2 ? '#ff4a4a' : '#b8c8ff';
+      ctx.fillRect(-4, -this.h/2, 8, 2);                                  // ranura
+      // espada espectral
+      ctx.strokeStyle = sq?'#fff':'#d8e4ff'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(this.dir*this.w*0.5, -4); ctx.lineTo(this.dir*this.w*0.5 + this.dir*16, -14); ctx.stroke();
+      // piernas
+      ctx.fillStyle=c;
+      ctx.fillRect(-6, this.h*0.22, 5, 8+walk); ctx.fillRect(2, this.h*0.22, 5, 8-walk);
+    }
+    else if (this.id === 'void_spawn'){
+      // horror del pacto: masa flotante con tentáculos y ojos múltiples
+      const float2 = Math.sin(this.animT*2.5)*4;
+      ctx.translate(0, float2);
+      // aura del vacío
+      const g = ctx.createRadialGradient(0, 0, 6, 0, 0, this.w*0.9);
+      g.addColorStop(0, 'rgba(200,138,255,.35)'); g.addColorStop(1, 'rgba(74,42,106,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(0, 0, this.w*0.9, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = c;
+      ctx.beginPath(); ctx.ellipse(0, 0, this.w/2, this.h/2.4, 0, 0, Math.PI*2); ctx.fill();
+      // tentáculos ondulantes
+      ctx.strokeStyle = sq?'#fff':'#6a4a8a'; ctx.lineWidth = 5; ctx.lineCap='round';
+      for (let i=0;i<5;i++){
+        const a = -0.5 + i*0.5;
+        ctx.beginPath(); ctx.moveTo(Math.cos(a)*this.w*0.3, Math.sin(a)*this.h*0.2);
+        ctx.quadraticCurveTo(
+          Math.cos(a)*this.w*0.7 + Math.sin(this.animT*3+i)*6, Math.sin(a)*this.h*0.5 + 8,
+          Math.cos(a)*this.w*0.6, this.h*0.45 + Math.sin(this.animT*3+i)*4);
+        ctx.stroke();
+      }
+      // ojos
+      ctx.fillStyle = this.phase===2 ? '#ff4ac8' : '#ffd76a';
+      for (let i=0;i<3;i++){
+        const ex = -8+i*8, ey = -6+Math.sin(this.animT*4+i)*2;
+        ctx.beginPath(); ctx.arc(ex, ey, 3, 0, Math.PI*2); ctx.fill();
+      }
+    }
+    else if (this.id === 'legendary_beast'){
+      // EL MONSTRUO LEGENDARIO: silueta masiva, cuernos, 3 ojos, grietas de magma
+      const breathe = Math.sin(this.animT*1.8)*3;
+      // aura
+      const g = ctx.createRadialGradient(0, 0, 10, 0, 0, this.w);
+      g.addColorStop(0, 'rgba(255,42,106,.28)'); g.addColorStop(1, 'rgba(138,24,54,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(0, 0, this.w, 0, Math.PI*2); ctx.fill();
+      // cuerpo masivo
+      ctx.fillStyle = c;
+      ctx.beginPath();
+      ctx.moveTo(-this.w/2, this.h/2);
+      ctx.quadraticCurveTo(-this.w/2-4, -this.h*0.4+breathe, 0, -this.h/2+breathe);
+      ctx.quadraticCurveTo(this.w/2+4, -this.h*0.4+breathe, this.w/2, this.h/2);
+      ctx.closePath(); ctx.fill();
+      // grietas de magma (más en fase 3)
+      ctx.strokeStyle = `rgba(255,90,60,${.5+this.phase*.15})`; ctx.lineWidth = 2;
+      for (let i=0;i<3+this.phase*2;i++){
+        const gx = -this.w*0.3 + (i*37 % Math.floor(this.w*0.6));
+        ctx.beginPath();
+        ctx.moveTo(gx, -this.h*0.2); ctx.lineTo(gx+4, 0); ctx.lineTo(gx-2, this.h*0.2);
+        ctx.stroke();
+      }
+      // cuernos
+      ctx.fillStyle = sq?'#fff':'#2a0a14';
+      ctx.beginPath(); ctx.moveTo(-10, -this.h/2+breathe); ctx.lineTo(-20, -this.h/2-16+breathe); ctx.lineTo(-4, -this.h/2+2+breathe); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(10, -this.h/2+breathe); ctx.lineTo(20, -this.h/2-16+breathe); ctx.lineTo(4, -this.h/2+2+breathe); ctx.closePath(); ctx.fill();
+      // tres ojos: dos grandes y uno central que abre en fase 2
+      ctx.fillStyle = this.phase===2 ? '#ffdf4a' : '#ff2a6a';
+      ctx.beginPath(); ctx.arc(-10, -this.h*0.28+breathe, 5, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(10, -this.h*0.28+breathe, 5, 0, Math.PI*2); ctx.fill();
+      if (this.phase >= 1){
+        ctx.fillStyle = '#ffdf4a';
+        ctx.beginPath(); ctx.arc(0, -this.h*0.34+breathe, 3.5+Math.sin(this.animT*6), 0, Math.PI*2); ctx.fill();
+      }
+      // garras
+      ctx.fillStyle = c;
+      const claw = Math.sin(this.animT*6)*3;
+      ctx.fillRect(-this.w/2+4, this.h/2-8+claw, 6, 8);
+      ctx.fillRect(this.w/2-10, this.h/2-8-claw, 6, 8);
+      // fase 3: alas de sombra
+      if (this.phase === 2){
+        ctx.fillStyle = 'rgba(26,10,24,.55)';
+        ctx.beginPath(); ctx.moveTo(-this.w/2, -this.h*0.3); ctx.lineTo(-this.w-18, -this.h*0.55+Math.sin(this.animT*5)*6); ctx.lineTo(-this.w/2-6, 0); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(this.w/2, -this.h*0.3); ctx.lineTo(this.w+18, -this.h*0.55-Math.sin(this.animT*5)*6); ctx.lineTo(this.w/2+6, 0); ctx.closePath(); ctx.fill();
+      }
+    }
+    ctx.restore();
+
+    // nombre flotante sutil sobre el jefe
+    ctx.fillStyle = 'rgba(255,255,255,.55)';
+    ctx.font = '10px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(this.def.name, sx, sy - this.h/2 - 14);
+    ctx.textAlign = 'left';
   }
 }
 
@@ -4272,7 +4911,7 @@ class Renderer {
 
   // ---------------- FONDO / PARALLAX ----------------
   // biome id del contrato biomas.js; siluetas según identidad del bioma
-  drawBackground(ctx, cam, biomeId){
+  drawBackground(ctx, cam, biomeId, game){
     const b = BIOMES[biomeId] || BIOMES.bosque;
     if (biomeId === 'caverna'){
       const g = ctx.createLinearGradient(0,0,0,this.h);
@@ -4283,24 +4922,168 @@ class Renderer {
       ctx.fillStyle = '#2b2438';
       this._parallaxShapes(ctx, cam, 0.45, 70, this.h*0.75, 'rock');
     } else {
-      // cielo del bioma
+      // ---- F4.5: cielo según hora del día ----
+      const dayT = game ? game.dayTime : 0.25;   // 0-1: 0 amanecer · .25 mediodía · .5 atardecer · .75 medianoche
+      const sky = this._daySky(b, dayT);
       const g = ctx.createLinearGradient(0,0,0,this.h);
-      g.addColorStop(0, b.tiles.skyTop); g.addColorStop(1, b.tiles.skyBot);
+      g.addColorStop(0, sky.top); g.addColorStop(1, sky.bot);
       ctx.fillStyle = g; ctx.fillRect(0,0,this.w,this.h);
-      // sol/luna según ambiente
-      const warm = ['desierto','ciudad_rica'].includes(biomeId);
-      ctx.fillStyle = warm ? 'rgba(255,250,220,.95)' : 'rgba(255,244,214,.9)';
-      ctx.beginPath(); ctx.arc(this.w*0.78, this.h*0.2, warm?42:32, 0, Math.PI*2); ctx.fill();
+      // ---- estrellas de noche (titilantes, deterministas) ----
+      if (sky.nightAmt > 0.15) this._drawStars(ctx, cam, sky.nightAmt);
+      // ---- nubes a la deriva (siempre, tintadas por la hora) ----
+      this._drawClouds(ctx, cam, dayT, sky);
+      // ---- sol y luna arqueándose por el cielo ----
+      this._drawSunMoon(ctx, dayT, sky);
       // 3 capas de parallax con siluetas por bioma
       const kind = this._bgKind(biomeId);
-      ctx.fillStyle = b.parallax[0];
+      ctx.fillStyle = this._tint(b.parallax[0], sky.nightAmt*0.55);
       this._parallaxShapes(ctx, cam, 0.08, 130, this.h*0.62, kind.far);
-      ctx.fillStyle = b.parallax[1];
+      ctx.fillStyle = this._tint(b.parallax[1], sky.nightAmt*0.55);
       this._parallaxShapes(ctx, cam, 0.18, 100, this.h*0.72, kind.mid);
-      ctx.fillStyle = b.parallax[2];
+      ctx.fillStyle = this._tint(b.parallax[2], sky.nightAmt*0.55);
       this._parallaxShapes(ctx, cam, 0.32, 70, this.h*0.84, kind.near);
     }
   }
+
+  // interpola color hex hacia azul-noche (amt 0-1)
+  _tint(hex, amt){
+    if (amt <= 0.01) return hex;
+    const n = parseInt(hex.slice(1), 16);
+    const r = (n>>16)&255, gg = (n>>8)&255, bl = n&255;
+    const r2 = Math.round(r*(1-amt) + 24*amt), g2 = Math.round(gg*(1-amt) + 28*amt), b2 = Math.round(bl*(1-amt) + 58*amt);
+    return `rgb(${r2},${g2},${b2})`;
+  }
+
+  // cielo del bioma interpolado con la paleta de la hora
+  _daySky(b, t){
+    // puntos clave del cielo: amanecer cálido · día claro · atardecer naranja · noche azul oscuro
+    const dawn  = { top:'#7a5a8a', bot:'#e8a86a' };   // 0.0
+    const noon  = { top:'#7ec3e8', bot:'#cfe8f2' };   // 0.25
+    const dusk  = { top:'#6a4a7a', bot:'#e88a4a' };   // 0.5
+    const night = { top:'#0a0e24', bot:'#1a2242' };   // 0.75
+    // interpolación circular por tramos
+    let a, c, k;
+    if (t < 0.25)      { a=dawn;  c=noon;  k=t/0.25; }
+    else if (t < 0.5)  { a=noon;  c=dusk;  k=(t-0.25)/0.25; }
+    else if (t < 0.75) { a=dusk;  c=night; k=(t-0.5)/0.25; }
+    else               { a=night; c=dawn;  k=(t-0.75)/0.25; }
+    const mix = (h1, h2, kk)=>{
+      const p1 = parseInt(h1.slice(1),16), p2 = parseInt(h2.slice(1),16);
+      const r = Math.round(((p1>>16)&255)*(1-kk) + ((p2>>16)&255)*kk);
+      const g = Math.round(((p1>>8)&255)*(1-kk) + ((p2>>8)&255)*kk);
+      const bl = Math.round((p1&255)*(1-kk) + (p2&255)*kk);
+      return `rgb(${r},${g},${bl})`;
+    };
+    // nocheAmount: 0 de día, 1 de noche plena
+    const nightAmt = t < 0.42 ? 0 : t < 0.58 ? (t-0.42)/0.16 : t < 0.92 ? 1 : 1-(t-0.92)/0.08;
+    // el cielo base del bioma manda de día; la paleta de hora se mezcla
+    const dayMix = 1 - nightAmt;
+    const top = nightAmt > 0.5 ? mix(a.top, c.top, k) : mix(mix(a.top,c.top,k), b.tiles.skyTop, 0.5*dayMix);
+    const bot = nightAmt > 0.5 ? mix(a.bot, c.bot, k) : mix(mix(a.bot,c.bot,k), b.tiles.skyBot, 0.5*dayMix);
+    return { top, bot, nightAmt };
+  }
+
+  // estrellas fijas en el cielo-mundo (parallax 0.05), titilan
+  _drawStars(ctx, cam, nightAmt){
+    if (!this._stars) this._stars = Array.from({length:90}, (_,i)=>{
+      const r1 = Math.abs(Math.sin(i*127.1)*43758.55) % 1;
+      const r2 = Math.abs(Math.sin(i*311.7)*12578.14) % 1;
+      const r3 = Math.abs(Math.sin(i*74.7)*9387.13) % 1;
+      return { x: r1*3000, y: r2*(this.h*0.55), s: 0.5+r3*1.4, tw: r3*6.28 };
+    });
+    ctx.save();
+    for (const s of this._stars){
+      const sx = ((s.x - cam.x*0.05) % 3000 + 3000) % 3000;
+      if (sx > this.w + 4) continue;
+      const twinkle = 0.55 + 0.45*Math.sin(this._starT*1.8 + s.tw);
+      ctx.fillStyle = `rgba(255,255,240,${(nightAmt*twinkle).toFixed(2)})`;
+      ctx.fillRect(sx, s.y, s.s, s.s);
+      // alguna estrella grande con destello
+      if (s.s > 1.6 && twinkle > 0.9){
+        ctx.fillStyle = `rgba(255,255,240,${(nightAmt*0.35).toFixed(2)})`;
+        ctx.fillRect(sx-1.5, s.y+s.s/2-0.5, s.s+3, 1);
+        ctx.fillRect(sx+s.s/2-0.5, s.y-1.5, 1, s.s+3);
+      }
+    }
+    ctx.restore();
+  }
+
+  // nubes suaves a la deriva (2 capas de parallax, deterministas)
+  _drawClouds(ctx, cam, dayT, sky){
+    if (!this._clouds){
+      this._clouds = Array.from({length:14}, (_,i)=>{
+        const r1 = Math.abs(Math.sin(i*91.7)*83758.47) % 1;
+        const r2 = Math.abs(Math.sin(i*47.3)*23074.63) % 1;
+        const r3 = Math.abs(Math.sin(i*13.9)*91236.71) % 1;
+        return { x: r1*4000, y: 20 + r2*this.h*0.30, w: 90+r3*130, h: 22+r3*16, v: 4+r3*6, p: 0.03+r3*0.05 };
+      });
+    }
+    const dayLight = 1 - sky.nightAmt;
+    for (const c of this._clouds){
+      const wx = ((c.x + this._cloudT * c.v - cam.x*c.p) % 4200 + 4200) % 4200 - 100;
+      if (wx > this.w + 200 || wx + c.w < -100) continue;
+      const alpha = (0.35 + dayLight*0.45).toFixed(2);
+      // cuerpo de la nube: 3 elipses
+      ctx.fillStyle = sky.nightAmt > 0.5
+        ? `rgba(40,48,80,${alpha})`
+        : `rgba(255,255,255,${alpha})`;
+      ctx.beginPath();
+      ctx.ellipse(wx+c.w*0.3, c.y, c.w*0.32, c.h*0.55, 0, 0, Math.PI*2);
+      ctx.ellipse(wx+c.w*0.62, c.y-c.h*0.18, c.w*0.28, c.h*0.5, 0, 0, Math.PI*2);
+      ctx.ellipse(wx+c.w*0.85, c.y+2, c.w*0.2, c.h*0.4, 0, 0, Math.PI*2);
+      ctx.fill();
+      // sombra inferior
+      ctx.fillStyle = sky.nightAmt > 0.5
+        ? `rgba(24,30,56,${(dayLight*0.25).toFixed(2)})`
+        : `rgba(180,200,225,${(0.30+dayLight*0.15).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.ellipse(wx+c.w*0.5, c.y+c.h*0.38, c.w*0.36, c.h*0.22, 0, 0, Math.PI*2);
+      ctx.fill();
+    }
+  }
+
+  // sol y luna: arco este→oeste (sol de día, luna de noche)
+  _drawSunMoon(ctx, dayT, sky){
+    const isDay = dayT < 0.5;
+    // fase 0-1 dentro de su mitad del ciclo
+    const ph = isDay ? dayT/0.5 : (dayT-0.5)/0.5;
+    // arco: sale por la izquierda, cenit arriba, se pone a la derecha
+    const arcX = this.w * (0.08 + ph*0.84);
+    const arcY = this.h*0.42 - Math.sin(ph*Math.PI) * this.h*0.34;
+    ctx.save();
+    if (isDay){
+      // halo cálido
+      const halo = ctx.createRadialGradient(arcX, arcY, 8, arcX, arcY, 85);
+      halo.addColorStop(0, 'rgba(255,238,170,.55)');
+      halo.addColorStop(1, 'rgba(255,238,170,0)');
+      ctx.fillStyle = halo;
+      ctx.beginPath(); ctx.arc(arcX, arcY, 85, 0, Math.PI*2); ctx.fill();
+      // disco (más naranja al amanecer/atardecer)
+      const warm = ph < 0.12 || ph > 0.88;
+      ctx.fillStyle = warm ? '#ffb04a' : '#fff4c8';
+      ctx.beginPath(); ctx.arc(arcX, arcY, 30, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = warm ? '#ffd76a' : '#ffefa0';
+      ctx.beginPath(); ctx.arc(arcX-6, arcY-6, 22, 0, Math.PI*2); ctx.fill();
+    } else {
+      // luna con cráteres y halo frío
+      const halo = ctx.createRadialGradient(arcX, arcY, 6, arcX, arcY, 70);
+      halo.addColorStop(0, 'rgba(200,220,255,.35)');
+      halo.addColorStop(1, 'rgba(200,220,255,0)');
+      ctx.fillStyle = halo;
+      ctx.beginPath(); ctx.arc(arcX, arcY, 70, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#e8ecf8';
+      ctx.beginPath(); ctx.arc(arcX, arcY, 24, 0, Math.PI*2); ctx.fill();
+      // sombra creciente según fase
+      ctx.fillStyle = sky.top;
+      ctx.beginPath(); ctx.arc(arcX+9, arcY-4, 21, 0, Math.PI*2); ctx.fill();
+      // cráteres
+      ctx.fillStyle = 'rgba(160,170,190,.5)';
+      ctx.beginPath(); ctx.arc(arcX-8, arcY+5, 4, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(arcX-2, arcY+11, 2.5, 0, Math.PI*2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
   _bgKind(id){
     switch(id){
       case 'desierto':     return { far:'dune', mid:'dune', near:'cactus' };
@@ -4693,6 +5476,44 @@ class Renderer {
             ctx.beginPath(); ctx.ellipse(sx+8, sy+8, 2.5, 1.5, 0, 0, Math.PI*2); ctx.fill(); // burbuja
             break;
           }
+          case T.WATERFALL: {
+            // F4.5: cascada animada — columnas de agua cayendo
+            const flow = (game.time*90 + tx*23) % 16;
+            const grad = ctx.createLinearGradient(sx, sy, sx, sy+px);
+            grad.addColorStop(0, 'rgba(140,200,235,.55)');
+            grad.addColorStop(1, 'rgba(100,170,215,.75)');
+            ctx.fillStyle = grad;
+            ctx.fillRect(sx+2, sy, px-4, px);
+            // vetas de espuma descendentes
+            ctx.fillStyle = 'rgba(230,248,255,.65)';
+            const fx = (tx*31) % 3 === 0 ? 4 : (tx*17) % 3 === 0 ? 9 : 6;
+            ctx.fillRect(sx+fx, sy + flow, 2, 5);
+            ctx.fillRect(sx+px-3-fx, sy + ((flow+8)%16), 2, 4);
+            break;
+          }
+          case T.BOSS_ALTAR: {
+            // F5: altar de invocación — runa circular con ojo central que late
+            const pulse = 0.5 + 0.5*Math.sin(game.time*3 + tx);
+            // base de piedra
+            ctx.fillStyle = '#4a4458';
+            ctx.fillRect(sx+2, sy+10, px-4, px-10);
+            ctx.fillStyle = '#5a5470';
+            ctx.fillRect(sx+3, sy+8, px-6, 3);
+            // runa circular brillante
+            ctx.strokeStyle = `rgba(200,160,255,${(0.45+pulse*0.4).toFixed(2)})`;
+            ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.arc(sx+px/2, sy+5, 5.5, 0, Math.PI*2); ctx.stroke();
+            ctx.beginPath(); ctx.arc(sx+px/2, sy+5, 3.2, 0, Math.PI*2); ctx.stroke();
+            // ojo central
+            ctx.fillStyle = `rgba(255,${Math.round(120+pulse*80)},255,${(0.6+pulse*0.4).toFixed(2)})`;
+            ctx.beginPath(); ctx.arc(sx+px/2, sy+5, 1.8+pulse*1.2, 0, Math.PI*2); ctx.fill();
+            // chispas ascendentes
+            if ((game.time*8 + tx*7) % 4 < 1){
+              ctx.fillStyle = 'rgba(200,160,255,.5)';
+              ctx.fillRect(sx+px/2-1, sy-6, 2, 2);
+            }
+            break;
+          }
         }
 
         // Sombreado de borde superior (dar volumen)
@@ -4723,7 +5544,11 @@ class Renderer {
   drawLighting(ctx, world, cam, game){
     const biomeId = game.biome === 'caverna' ? 'caverna' : game.biome;
     const b = BIOMES[biomeId] || BIOMES.bosque;
-    const ambient = b.lighting?.ambient ?? 0.9;
+    let ambient = b.lighting?.ambient ?? 0.9;
+    // F4.5: de noche la superficie se oscurece (no bajo tierra: allí ya hay oscuridad propia)
+    const nightAmt = game._nightAmt || 0;
+    const onSurface = !world.isUnderground(Math.floor((cam.x+this.w/2)/TILE), Math.floor((cam.y+this.h*0.3)/TILE));
+    if (onSurface && biomeId !== 'caverna') ambient = ambient * (1 - nightAmt*0.55);
     // ¿Hay zonas subterráneas visibles?
     const x0 = Math.floor(cam.x/TILE), x1 = Math.ceil((cam.x+this.w)/TILE);
     const y0 = Math.floor(cam.y/TILE), y1 = Math.ceil((cam.y+this.h)/TILE);
@@ -4737,16 +5562,25 @@ class Renderer {
     }
     // biomas oscuros (pantano, castillo, jefe) oscurecen también en superficie
     const darkBiome = ambient < 0.75;
-    if (!undergroundVisible && !darkBiome) return;
+    if (!undergroundVisible && !darkBiome && nightAmt < 0.05) return;
     // intensidad: caverna usa ambient del bioma caverna; superficie oscura usa alpha reducido
     const base = undergroundVisible ? (1 - (BIOMES.caverna.lighting?.ambient ?? 0.45))
                                      : (1 - ambient) * 0.7;
-    const dark = ctx.createLinearGradient(0,0,0,this.h);
+    // F4.5: en superficie, la oscuridad (cuevas visibles abajo o noche) no debe
+    // oscurecer el cielo: gradiente que empieza en el nivel del suelo visible
+    let gradTop = 0;
+    if (biomeId !== 'caverna' && onSurface){
+      // nivel de superficie medio de la pantalla (en píxeles de canvas)
+      const midX = Math.floor((cam.x + this.w/2)/TILE);
+      const sY = (world.surfaceY(clamp(midX, 0, world.w-1)) * TILE) - cam.y - this.h*0.25;
+      gradTop = Math.max(0, Math.min(this.h*0.55, sY));
+    }
+    const dark = ctx.createLinearGradient(0,gradTop,0,this.h);
     dark.addColorStop(0, `rgba(8,6,16,${(base*0.38).toFixed(2)})`);
     dark.addColorStop(1, `rgba(4,3,10,${(base*0.58).toFixed(2)})`);
     ctx.save();
     ctx.fillStyle = dark;
-    ctx.beginPath(); ctx.rect(0,0,this.w,this.h);
+    ctx.beginPath(); ctx.rect(0,gradTop,this.w,this.h-gradTop);
     for (const L of lights){
       const sx = L.x - cam.x, sy = L.y - cam.y;
       if (sx<-L.r || sx>this.w+L.r || sy<-L.r || sy>this.h+L.r) continue;
@@ -4775,6 +5609,8 @@ class Renderer {
   // spawn según clima del bioma actual
   updateWeather(dt, biomeId){
     if (!this.weatherFlakes) this.initWeather();
+    this._starT = (this._starT||0) + dt;    // F4.5: titilado de estrellas
+    this._cloudT = (this._cloudT||0) + dt;  // F4.5: deriva de nubes
     const b = BIOMES[biomeId];
     const w = b?.weather;
     if (!w || !w.type || w.type==='none' || w.type===null){
@@ -5011,6 +5847,9 @@ class Game {
     this.cam = { x:0, y:0 };
     this.mineTile = null;
     this.biome = 'reino_natal';
+    this.dayTime = 0.12;            // F4.5: empieza poco después del amanecer
+    this.boss = null;               // F5: jefe activo
+    this.bossesDefeated = {};        // F5: jefes vencidos por id
     this.zoneName = BIOMES.reino_natal.name;
     this._seenBiomes = new Set();
     this.critterCollection = {}; // F3.4: pokédex de animalitos
@@ -5096,6 +5935,9 @@ class Game {
     this.world.checkpoint = s.checkpoint || { x:this.world.spawnX, y:this.world.spawnY };
     this.biome = this.world.biomeAt(Math.floor(s.px/TILE), Math.floor(s.py/TILE));
     this.zoneName = (BIOMES[this.biome]||BIOMES.bosque).name;
+    this.dayTime = s.dayTime ?? 0.25;   // F4.5: hora del día guardada
+    this.bossesDefeated = s.bossesDefeated || {};   // F5: jefes vencidos
+    this.boss = null;
     this.startPlay();
     this.updateQuestHud();          // F4: HUD de misión activa al cargar
     this.updateStory();             // F4: acto e hitos al día
@@ -5127,6 +5969,8 @@ class Game {
       discovered: [...(this.world?.discovered||[0])],      // F3.3: regiones descubiertas
       // ---- F4: narrativa ----
       flags: this.flags || {},
+      dayTime: this.dayTime ?? 0.25,   // F4.5: ciclo día/noche
+      bossesDefeated: this.bossesDefeated || {},   // F5: jefes vencidos
       questsActive: this.quests ? {...this.quests.active} : {},
       questsCompleted: this.quests ? {...this.quests.completed} : {},
       reputation: this.rep ? {...this.rep.rep} : {},
@@ -5282,10 +6126,28 @@ class Game {
     const ptx = Math.floor(px/TILE);
     const curBiome = this.world.biomeAt(ptx, Math.floor(this.player.y/TILE));
     const bDef = BIOMES[curBiome];
+    const night = this.isNight();   // F4.5: día/noche cambia la fauna hostil
 
     this.enemies = this.enemies.filter(e=>!e.dead && Math.abs(e.x-px)<range*1.8);
     const pUnderground = this.world.isUnderground(px/TILE, Math.floor(this.player.y/TILE));
-    const wantEnemies = pUnderground ? 5 : 6;
+    // F4.5: de noche hay más enemigos en superficie; en cuevas siempre 5
+    let wantEnemies = pUnderground ? 5 : (night ? 9 : 6);
+    // F4.5: al amanecer, los nocturnos en superficie arden (estilo Minecraft)
+    if (!night && !pUnderground){
+      for (const e of this.enemies){
+        if (e.def.nightOnly && !e.dead){
+          const surf = !this.world.isUnderground(Math.floor(e.x/TILE), Math.floor(e.y/TILE));
+          if (surf){
+            e.hp -= 14;   // se queman con la luz del sol
+            e.hurtT = 0.15;
+            if (Math.random()<.4) this.particles.burst(e.x, e.y, 3, '#ff9a3a', 60);
+            if (e.hp <= 0) e.die(this);
+          }
+        }
+      }
+    }
+    // F4.5: de día, despawn suave de nocturnos que quedaron lejos (ya no reaparecen)
+    if (!night) this.enemies = this.enemies.filter(e => !(e.def.nightOnly && !pUnderground && Math.abs(e.x-px)>range));
     if (this.enemies.length < wantEnemies){
       for (let i=this.enemies.length; i<wantEnemies; i++){
         const side = Math.random()<.5?-1:1;
@@ -5310,8 +6172,13 @@ class Game {
         }
         if (sx2===null) continue;
         // 2) bioma por punto de spawn real → pool con pesos
+        //    F4.5: de noche en superficie se usa nightEnemies (no-muertos del bioma)
         const spawnBiome = this.world.biomeAt(sx2, sy2);
-        const poolHere = BIOMES[spawnBiome]?.enemies || BIOMES.bosque.enemies;
+        const spawnUnder = this.world.isUnderground(sx2, sy2);
+        const bSpawn = BIOMES[spawnBiome];
+        const useNightPool = night && !spawnUnder && bSpawn?.nightEnemies;
+        const poolHere = useNightPool ? bSpawn.nightEnemies
+                        : (bSpawn?.enemies || BIOMES.bosque.enemies);
         // filtro por nivel del jugador: enemigos con minLevel superior no aparecen
         const pick = pickWeighted(poolHere, Math.random, e => {
           const def = ENEMY_DEF[e.id];
@@ -5325,10 +6192,12 @@ class Game {
         this.enemies.push(new Enemy(typeHere, sx2*TILE, ey));
       }
     }
-    // critters del bioma (pesos) — UX: 8-12 por pantalla como máximo, aparecen en tandas
+    // critters del bioma (pesos) — F4.5: solo de día en superficie; en cuevas siempre
     this.critters = this.critters.filter(c=>!c.dead && Math.abs(c.x-px)<range*1.8);
-    const wantCritters = 8 + Math.floor(Math.random()*5); // 8-12
-    if (this.critters.length < wantCritters && Math.random()<.6){
+    // F4.5: de noche los animalitos se esconden (despawn suave lejos del jugador)
+    if (night && !pUnderground) this.critters = this.critters.filter(c=>Math.abs(c.x-px)<260);
+    const wantCritters = pUnderground ? 6 : (night ? 2 : 8) + Math.floor(Math.random()*4);
+    if (this.critters.length < wantCritters && (pUnderground || !night) && Math.random()<.6){
       const pool = bDef.critters;
       const cpick = pickWeighted(pool);
       if (cpick && CRITTERS[cpick.id]){
@@ -5342,6 +6211,86 @@ class Game {
           this.critters.push(new Critter(type, cx*TILE, sy*TILE));
       }
     }
+  }
+
+  // F4.5: ¿es de noche? (dayTime 0.52-0.98; el sol cae a partir de 0.5)
+  isNight(){ return this.dayTime >= 0.52 && this.dayTime < 0.98; }
+
+  // ---------- F5: JEFES ----------
+  trySummonBoss(altar){
+    const def = BOSS_DEF[altar.boss];
+    if (!def) return;
+    if (this.bossesDefeated?.[altar.boss]){
+      toast('✝ El guardián de este altar ya descansó. Su alma no volverá.', 2600);
+      this.audio.play(SFX.error);
+      return;
+    }
+    if (this.level < def.minLevel){
+      toast(`⚔ Necesitas nivel ${def.minLevel} para despertar a ${def.name}. Vuelve más fuerte.`, 2800);
+      this.audio.play(SFX.error);
+      return;
+    }
+    if (this.boss){ toast('¡Ya hay un jefe despierto!', 1600); return; }
+    // invocación: humo + rugido + jefe cayendo del cielo
+    this.boss = new Boss(altar.boss, altar.x, altar.y - 120);
+    this.boss.altarX = altar.x;
+    this.particles.burst(altar.x, altar.y, 30, '#c8a0ff', 160);
+    this.particles.burst(altar.x, altar.y-40, 20, def.color, 120);
+    this.audio.play(SFX.kill);
+    toast('⚔ ' + def.intro, 4200);
+    this.showBossBar(true);
+  }
+
+  onBossDefeated(boss){
+    this.bossesDefeated[boss.id] = true;
+    this.flags[boss.def.flag] = true;
+    this.showBossBar(false);
+    toast(`🏆 ¡${boss.def.name} derrotado!`, 3200);
+    this.audio.play(SFX.kill);
+    // FINAL DEL JUEGO: el Monstruo Legendario abre el final cinematográfico
+    if (boss.def.final){
+      this.flags.juego_completado = true;
+      // dar margen para recoger el loot antes del final
+      setTimeout(()=> this.showEnding(boss.def.ending), 2600);
+    }
+  }
+
+  // barra de jefe (HUD superior) — visible/oculta + progreso
+  showBossBar(on){ const el = $('boss-bar'); if (el) el.style.display = on ? 'block' : 'none'; }
+  updateBossBar(){
+    const el = $('boss-bar');
+    if (!el || !this.boss || this.boss.dead) return;
+    const fill = $('boss-hp-fill'), name = $('boss-name');
+    if (name) name.textContent = this.boss.def.name + '  ·  Fase ' + (this.boss.phase+1);
+    if (fill) fill.style.width = Math.max(0, (this.boss.hp/this.boss.maxhp)*100) + '%';
+  }
+
+  // F5: final cinematográfico + créditos
+  showEnding(ending){
+    const ov = $('ending-overlay');
+    if (!ov) return;
+    $('ending-title').textContent = ending.title;
+    $('ending-text').textContent = ending.text;
+    ov.style.display = 'flex';
+    this.state = 'ending';   // pausa el juego
+    this.audio.play(SFX.levelup);
+    this.saveGame(true);
+  }
+
+  // F4.5: reloj HUD (dayTime 0-1 → 24h empezando 06:00)
+  updateClock(){
+    const el = $('clock-chip');
+    if (!el) return;
+    const t = this.dayTime ?? 0.25;
+    // 0 = 06:00 amanecer · 0.25 = 12:00 · 0.5 = 18:00 atardecer · 0.75 = 00:00
+    let mins = Math.floor(((t + 0.25) % 1) * 24 * 60);
+    const hh = String(Math.floor(mins/60)).padStart(2,'0');
+    const mm = String(mins%60).padStart(2,'0');
+    const night = this.isNight();
+    // icono: amanecer ☀ · noche 🌙 · transiciones 🌅
+    const icon = (t > 0.44 && t < 0.56) ? '🌇' : (t > 0.96 || t < 0.04) ? '🌅' : night ? '🌙' : '☀';
+    el.textContent = `${icon} ${hh}:${mm}`;
+    el.style.color = night ? '#a8c0e8' : '#ffd76a';
   }
 
   // ---------- APUNTADO ----------
@@ -5510,7 +6459,9 @@ class Game {
     const p = this.player;
     const {tx,ty} = this.targetTile();
     if (!this.world.inBounds(tx,ty)) return;
-    if (this.world.get(tx,ty)!==T.AIR) return;
+    // se puede colocar sobre aire o sobre agua decorativa (charca/cascada, F4.5)
+    const tileHere = this.world.get(tx,ty);
+    if (tileHere!==T.AIR && !TILE_DEF[tileHere]?.replaceable) return;
     const px0=p.x-p.w/2, px1=p.x+p.w/2, py0=p.y-p.h/2, py1=p.y+p.h/2;
     const tileId = parseInt(info.id);
     const tileDefHere = TILE_DEF[tileId];
@@ -5574,6 +6525,13 @@ class Game {
     const kb = isWeapon ? info.kb : 3;
     const hx = p.x + p.face*14, hy = p.y;
     let hitAny = false;
+    // F5: hitbox del golpe también contra el jefe (patrón onPlayerAttack)
+    if (this.boss && !this.boss.dead
+        && Math.abs(this.boss.x-hx) < 26 + this.boss.w/2
+        && Math.abs(this.boss.y-hy) < 24 + this.boss.h/2){
+      this.boss.takeDamage(dmg, p.x, this);
+      hitAny = true;
+    }
     for (const e of this.enemies){
       if (e.dead) continue;
       if (Math.hypot(e.x-hx, e.y-hy) < 26){
@@ -6020,6 +6978,15 @@ class Game {
 
   interact(){
     const p = this.player;
+    // 0b) F5: altar de jefe cercano → invocar (si no está vencido y hay nivel)
+    if (this.world.altars?.length && !this.boss){
+      for (const a of this.world.altars){
+        if (Math.hypot(a.x-p.x, a.y-p.y) < 42){
+          this.trySummonBoss(a);
+          return;
+        }
+      }
+    }
     // 0) NPC cercano → diálogo (F4, prioridad sobre critters)
     if (this.npcs){
       for (const n of this.npcs){
@@ -6391,6 +7358,12 @@ class Game {
     $('btn-shop-close').addEventListener('click', ()=> this.closeShop());
     $('btn-journal-close').addEventListener('click', ()=> this.toggleJournal());
     $('btn-mem-close').addEventListener('click', ()=> this.closeMemory());
+    // F5: cerrar el final → seguir jugando (modo libre post-final)
+    $('ending-continue').addEventListener('click', ()=>{
+      $('ending-overlay').style.display = 'none';
+      this.state = 'play';
+      toast('👑 El reino es tuyo. Puedes seguir explorando, cazando y completando misiones.', 4200);
+    });
     // tocar el fondo cierra el diario y la tienda
     for (const [id, close] of [['journal', ()=>this.toggleJournal()], ['shop', ()=>this.closeShop()]]){
       $(id).addEventListener('pointerdown', e=>{ if (e.target.id===id) close(); });
@@ -6546,6 +7519,17 @@ class Game {
   // ---------- BUCLE ----------
   update(dt){
     this.time += dt;
+    // ---- F4.5: ciclo día/noche (~7 min el ciclo completo) ----
+    const prevDayTime = this.dayTime ?? 0.25;
+    this.dayTime = (this.dayTime + dt/420) % 1;
+    // cantidad de noche 0-1 para render/oscuridad (transición suave 0.42-0.58)
+    const t = this.dayTime;
+    this._nightAmt = t < 0.42 ? 0 : t < 0.58 ? (t-0.42)/0.16 : t < 0.98 ? 1 : 1-(t-0.98)/0.02;
+    // avisos de transición (una vez por cruce)
+    if (this.state === 'play'){
+      if (prevDayTime < 0.52 && this.dayTime >= 0.52) toast('🌙 Cae la noche… los animalitos se esconden', 3000);
+      if (prevDayTime < 0.98 && this.dayTime >= 0.98) toast('☀ Amanece… la luz quema a los no-muertos', 3000);
+    }
     // estados sin partida en curso (menú, ranuras) → fondo animado
     if (this.state==='menu' || this.state==='slots'){
       this.drawMenuBG(dt);
@@ -6557,6 +7541,8 @@ class Game {
       return;
     }
     this.playedTime += dt;
+    this._clockT = (this._clockT||0) + dt;
+    if (this._clockT > 1){ this._clockT = 0; this.updateClock(); }  // F4.5: reloj HUD
     this._fpsAcc = (this._fpsAcc||0)+1;
     this._fpsT = (this._fpsT||0)+dt;
     if (this._fpsT >= 1){
@@ -6612,6 +7598,13 @@ class Game {
     for (const pr of this.projectiles){
       pr.t += dt; pr.x += pr.vx*dt; pr.y += pr.vy*dt; pr.vy += 300*dt;
       if (this.world.solid(Math.floor(pr.x/TILE), Math.floor(pr.y/TILE))) pr.dead=true;
+      // F5: flecha contra jefe
+      if (this.boss && !this.boss.dead
+          && Math.abs(this.boss.x-pr.x) < this.boss.w/2+6
+          && Math.abs(this.boss.y-pr.y) < this.boss.h/2+6){
+        this.boss.takeDamage(pr.dmg, pr.x - Math.sign(pr.vx)*10, this);
+        pr.dead = true;
+      }
       for (const e of this.enemies){
         if (!e.dead && Math.hypot(e.x-pr.x, e.y-pr.y) < 14){ e.hurt(pr.dmg, 4, pr.x - Math.sign(pr.vx)*10, this); pr.dead=true; }
       }
@@ -6620,9 +7613,10 @@ class Game {
 
     // proyectiles enemigos
     for (const sh of this.enemyShots){
-      sh.t += dt; sh.x += sh.vx*dt; sh.y += sh.vy*dt; sh.vy += 240*dt;
+      sh.t += dt; sh.x += sh.vx*dt; sh.y += sh.vy*dt;
+      if (!sh.boss) sh.vy += 240*dt;   // F5: los proyectiles de jefe viajan rectos (abanico)
       if (this.world.solid(Math.floor(sh.x/TILE), Math.floor(sh.y/TILE))) sh.dead=true;
-      if (!p.dead && Math.abs(p.x-sh.x) < 8 && Math.abs(p.y-sh.y) < 12){
+      if (!p.dead && Math.abs(p.x-sh.x) < (sh.boss?10:8) && Math.abs(p.y-sh.y) < 12){
         p.damage(sh.dmg, this, sh.x, sh.y);
         sh.dead=true;
       }
@@ -6631,6 +7625,16 @@ class Game {
 
     // enemigos / critters / NPCs
     for (const e of this.enemies) if (!e.dead) e.update(dt, this.world, this);
+    // F5: jefe activo
+    if (this.boss){
+      if (this.boss.dead){
+        this.boss = null;
+        this.showBossBar(false);
+      } else {
+        this.boss.update(dt, this.player, this.world, this);
+        this.updateBossBar();
+      }
+    }
     this.enemies = this.enemies.filter(e=>!e.dead);
     for (const c of this.critters) c.update(dt, this.world, this);
     this.critters = this.critters.filter(c=>!c.dead);
@@ -6707,7 +7711,7 @@ class Game {
 
   draw(){
     const ctx = this.renderer.ctx, cam = this.cam;
-    this.renderer.drawBackground(ctx, cam, this.biome);
+    this.renderer.drawBackground(ctx, cam, this.biome, this);
     this.renderer.drawTiles(ctx, this.world, cam, this);
     // drops
     for (const dr of this.drops){
@@ -6729,14 +7733,37 @@ class Game {
     }
     // piedras de bandido
     for (const sh of this.enemyShots){
-      ctx.fillStyle='#9a8a78';
-      ctx.beginPath(); ctx.arc(sh.x-cam.x, sh.y-cam.y, 3.5, 0, Math.PI*2); ctx.fill();
+      const col = sh.boss ? (sh.color||'#ff2a6a') : '#9a8a78';   // F5: proyectiles de jefe con color propio
+      ctx.fillStyle = col;
+      ctx.beginPath(); ctx.arc(sh.x-cam.x, sh.y-cam.y, sh.boss?5:3.5, 0, Math.PI*2); ctx.fill();
+      if (sh.boss){   // halo del proyectil de jefe
+        ctx.fillStyle = 'rgba(255,255,255,.35)';
+        ctx.beginPath(); ctx.arc(sh.x-cam.x, sh.y-cam.y, 7, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = col;
+        ctx.beginPath(); ctx.arc(sh.x-cam.x, sh.y-cam.y, 4, 0, Math.PI*2); ctx.fill();
+      }
       ctx.fillStyle='rgba(0,0,0,.2)';
       ctx.beginPath(); ctx.arc(sh.x-cam.x+1, sh.y-cam.y+1, 1.5, 0, Math.PI*2); ctx.fill();
     }
     for (const c of this.critters) c.draw(ctx, cam);
     for (const e of this.enemies) e.draw(ctx, cam, this);
+    if (this.boss && !this.boss.dead) this.boss.draw(ctx, cam, this);
     this.drawNpcs(); // F4: NPCs + prompt E
+    // F5: prompt de altar de jefe cercano
+    if (this.world.altars?.length && !this.boss && this.state==='play'){
+      for (const a of this.world.altars){
+        if (Math.hypot(a.x-this.player.x, a.y-this.player.y) < 42){
+          const done = this.bossesDefeated?.[a.boss];
+          const ctx = this.renderer.ctx;
+          ctx.fillStyle = done ? 'rgba(150,150,150,.8)' : 'rgba(200,160,255,.95)';
+          ctx.font = 'bold 11px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(done ? '✝ descansó' : 'E ⚔ despertar', a.x - this.cam.x, a.y - this.cam.y - 26);
+          ctx.textAlign = 'left';
+          break;
+        }
+      }
+    }
     this.player.draw(ctx, cam, this);
     this.particles.draw(ctx, cam);
     this.floatTexts.draw(ctx, cam);

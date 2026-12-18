@@ -11,6 +11,7 @@ export const T = {
   SANDSTONE:21, CACTUS:22, CAMPFIRE:23, GLASS:24,
   SNOW:25, ICE:26, MARBLE:27, PINE:28, RUIN_BRICK:29, CITY_BRICK:30,
   GOLD_BRICK:31, CASTLE_BRICK:32, JUNGLE_TREE:33, VINE:34, SWAMP_TREE:35, PUDDLE:36,
+  WATERFALL:37, BOSS_ALTAR:38,
 };
 
 export const TILE_DEF = {
@@ -52,6 +53,8 @@ export const TILE_DEF = {
   [T.VINE]:      { name:'Liana',   solid:false, col:'#3f8f34', hard:70, drop:'tile:16', hp:6, tool:0 },  // da fibra
   [T.SWAMP_TREE]:{ name:'Árbol del pantano', solid:true, col:'#4a5a34', hard:280, drop:'tile:4', hp:45, tool:0 },
   [T.PUDDLE]:    { name:'Charca',  solid:false, col:'#4a6a4a', hazard:0, hard:80, drop:'tile:2', hp:8, tool:0 }, // decorativa, no daña
+  [T.WATERFALL]: { name:'Cascada', solid:false, col:'#7ab8e0', hazard:0, hard:60, drop:null, hp:6, tool:0, waterfall:true, replaceable:true }, // agua cayendo
+  [T.BOSS_ALTAR]: { name:'Altar de invocación', solid:false, col:'#c8a0ff', hard:400, drop:null, hp:40, tool:1, altar:true, light:true }, // F5: invoca al jefe del bioma
 };
 
 // ---------------- BIOMAS ----------------
@@ -93,6 +96,7 @@ export const ITEMS = {
     34: { name:'Liana',   icon:'🌿', desc:'Fibrosa y flexible.' },
     35: { name:'Árbol del pantano', icon:'🪵', desc:'Húmedo y retorcido.' },
     36: { name:'Charca',  icon:'💧', desc:'Agua estancada de la ciénaga.' },
+    37: { name:'Cascada', icon:'🌊', desc:'Agua cayendo del acantilado.' },
   },
   mat: {
     coal:    { name:'Carbón',      icon:'⚫', desc:'Combustible básico.' },
@@ -232,6 +236,9 @@ export const ENEMY_DEF = {
   shadow:    { name:'Sombra legendaria', hp:130, dmg:28, speed:110, xp:120, coins:[30,50], color:'#2a1a3a', w:20, h:30, ai:'runner', aggro:400, knockMul:.8 },
   void_lord: { name:'Señor del vacío', hp:200, dmg:34, speed:60, xp:180, coins:[50,90], color:'#3a0a2a', w:26, h:34, ai:'tank', aggro:280, knockMul:.25 },
   final_guardian:{ name:'Guardián final', hp:260, dmg:30, speed:55, xp:150, coins:[40,70], color:'#8a1836', w:24, h:32, ai:'ranged', aggro:380, range:260, shootCd:0.9, knockMul:.4 },
+  // --- Nocturnos (F4.5): solo salen de noche, arden al amanecer ---
+  walker:    { name:'Caminante hueco', hp:40, dmg:12, speed:52, xp:20, coins:[4,9], color:'#5a6878', w:18, h:30, ai:'patrol', aggro:260, knockMul:1, nightOnly:true, burnsAtDawn:true },
+  wisp:      { name:'Lamento', hp:24, dmg:9, speed:58, xp:16, coins:[3,7], color:'#9ad0e8', w:18, h:18, ai:'flyer', aggro:220, knockMul:1, nightOnly:true, burnsAtDawn:true, glow:true },
 };
 
 // ---------------- LOOT TABLES ----------------
@@ -269,6 +276,95 @@ export const LOOT = {
   shadow:    [ {key:'mat:gem', p:.5, n:[1,3]}, {key:'mat:rawGold', p:.5, n:[2,4]} ],
   void_lord: [ {key:'mat:gem', p:.8, n:[2,5]}, {key:'power:heart_amulet', p:.1, n:[1,1]} ],
   final_guardian:[ {key:'mat:gem', p:.7, n:[3,6]}, {key:'mat:rawGold', p:.6, n:[3,6]}, {key:'power:heart_amulet', p:.08, n:[1,1]} ],
+  // --- Nocturnos ---
+  walker:    [ {key:'mat:coal', p:.5, n:[1,3]}, {key:'mat:fiber', p:.35, n:[1,2]}, {key:'mat:rawGold', p:.1, n:[1,1]} ],
+  wisp:      [ {key:'mat:slime', p:.3, n:[1,2]}, {key:'mat:gem', p:.06, n:[1,1]} ],
+};
+
+// ---------------- JEFES (F5) ----------------
+// Cada bioma clave tiene un altar que invoca a su jefe. Fases al 66% y 33% de vida.
+// pattern: secuencia de movimientos del jefe · shots: proyectiles · summon: invoca esbirros
+export const BOSS_DEF = {
+  // ACTO I — el primer muro del exiliado (reino natal)
+  ancestral_slime: {
+    id:'ancestral_slime', name:'Limo Ancestral', act:1, biome:'reino_natal',
+    hp:180, dmg:10, xp:120, coins:[20,40], w:52, h:40, color:'#5ab84a',
+    minLevel:3,
+    intro:'Un limo viejo como el bosque emerge del altar. El barro recuerda al rey.',
+    patterns:[
+      { at:1.0,  speed:30, jump:{cd:2.2, vy:-330}, shots:null },                         // hop pesado
+      { at:0.66, speed:46, jump:{cd:1.6, vy:-380}, shots:{cd:2.8, n:3, spread:.35, spd:150, dmg:8, color:'#8ae86a'} }, // +escupitajo
+      { at:0.33, speed:60, jump:{cd:1.1, vy:-420}, shots:{cd:1.9, n:5, spread:.55, spd:180, dmg:9, color:'#8ae86a'}, summon:{id:'slime', n:1, cd:8} }, // frenesí
+    ],
+    loot:[ {key:'mat:gem', p:1, n:[1,2]}, {key:'food:bread', p:1, n:[2,4]}, {key:'power:heart_amulet', p:.15, n:[1,1]} ],
+    flag:'boss_slime_vencido',
+  },
+  // ACTO II — el guardián de las dunas (desierto)
+  sand_stalker: {
+    id:'sand_stalker', name:'Acechador de Arena', act:2, biome:'desierto',
+    hp:420, dmg:16, xp:350, coins:[40,70], w:56, h:34, color:'#d8a84a',
+    minLevel:12,
+    intro:'La arena se agita. Algo con dientes de vidrio excavaba aquí antes que tú.',
+    patterns:[
+      { at:1.0,  speed:80, dash:{cd:2.6, spd:340, dist:200}, shots:null },
+      { at:0.66, speed:105, dash:{cd:2.0, spd:400, dist:240}, shots:{cd:2.2, n:4, spread:.4, spd:200, dmg:10, color:'#e8cf8a'} },
+      { at:0.33, speed:130, dash:{cd:1.4, spd:460, dist:280}, shots:{cd:1.6, n:6, spread:.6, spd:230, dmg:12, color:'#e8cf8a'}, summon:{id:'scorpion', n:2, cd:9} },
+    ],
+    loot:[ {key:'mat:gem', p:1, n:[2,3]}, {key:'food:cactus_fruit', p:1, n:[2,5]}, {key:'tool:steel_sword', p:.2, n:[1,1]} ],
+    flag:'boss_arena_vencido',
+  },
+  // ACTO III — el rival del Consejo (reino castillo)
+  fallen_champion: {
+    id:'fallen_champion', name:'Campeón Caído', act:3, biome:'reino_castillo',
+    hp:900, dmg:22, xp:900, coins:[80,140], w:40, h:52, color:'#8a93b8',
+    minLevel:35,
+    intro:'La armadura vacía se levanta. Fue el mejor caballero de tu padre. Ahora es del Consejo.',
+    patterns:[
+      { at:1.0,  speed:70, dash:{cd:3.0, spd:300, dist:220}, shots:null },
+      { at:0.66, speed:90, dash:{cd:2.2, spd:360, dist:260}, shots:{cd:2.4, n:3, spread:.25, spd:240, dmg:14, color:'#b8c8ff'} },   // espadas espectrales
+      { at:0.33, speed:120, dash:{cd:1.6, spd:420, dist:300}, shots:{cd:1.8, n:5, spread:.45, spd:270, dmg:16, color:'#b8c8ff'}, summon:{id:'royal_guard', n:1, cd:10} },
+    ],
+    loot:[ {key:'mat:gem', p:1, n:[3,5]}, {key:'mat:rawGold', p:1, n:[3,6]}, {key:'power:heart_amulet', p:.3, n:[1,1]} ],
+    flag:'boss_campeon_vencido',
+  },
+  // ACTO IV — el heraldo del pacto (pantano); su esquirla forja el Kingslayer
+  void_spawn: {
+    id:'void_spawn', name:'Vástago del Vacío', act:4, biome:'pantano',
+    hp:1800, dmg:28, xp:2200, coins:[150,240], w:60, h:56, color:'#4a2a6a',
+    minLevel:60,
+    intro:'El pacto tiene guardianes. Este fue concebido la noche en que mataron al rey.',
+    patterns:[
+      { at:1.0,  speed:60, jump:{cd:2.0, vy:-400}, shots:{cd:3.0, n:4, spread:.5, spd:210, dmg:16, color:'#c88aff'} },
+      { at:0.66, speed:85, jump:{cd:1.5, vy:-450}, shots:{cd:2.2, n:6, spread:.7, spd:240, dmg:18, color:'#c88aff'}, summon:{id:'swamp_specter', n:1, cd:9} },
+      { at:0.33, speed:110, jump:{cd:1.0, vy:-500}, shots:{cd:1.5, n:8, spread:.9, spd:270, dmg:20, color:'#c88aff'}, summon:{id:'water_snake', n:2, cd:7} },
+    ],
+    loot:[ {key:'mat:esquirla_legendaria', p:1, n:[1,1]}, {key:'mat:gem', p:1, n:[4,6]}, {key:'power:heart_amulet', p:.4, n:[1,1]} ],
+    flag:'boss_vacio_vencido',
+  },
+  // ACTO V — EL MONSTRUO LEGENDARIO (zona jefe). 3 fases, final del juego.
+  legendary_beast: {
+    id:'legendary_beast', name:'El Monstruo Legendario', act:5, biome:'zona_jefe',
+    hp:4200, dmg:34, xp:8000, coins:[500,800], w:88, h:72, color:'#8a1836',
+    minLevel:90, final:true,
+    intro:'Tres lunas te separaban de este momento. El monstruo que mató a tu padre te mira… y te reconoce.',
+    patterns:[
+      { at:1.0,  speed:75,  dash:{cd:2.4, spd:360, dist:280}, jump:{cd:3.2, vy:-430}, shots:{cd:2.6, n:5, spread:.5, spd:230, dmg:18, color:'#ff2a6a'} },
+      { at:0.66, speed:100, dash:{cd:1.8, spd:420, dist:320}, jump:{cd:2.4, vy:-480}, shots:{cd:1.9, n:8, spread:.75, spd:260, dmg:22, color:'#ff2a6a'}, summon:{id:'shadow', n:1, cd:10} },
+      { at:0.33, speed:135, dash:{cd:1.2, spd:480, dist:360}, jump:{cd:1.6, vy:-540}, shots:{cd:1.3, n:12, spread:1.0, spd:300, dmg:26, color:'#ff2a6a'}, summon:{id:'void_lord', n:1, cd:14} },
+    ],
+    loot:[ {key:'mat:esquirla_legendaria', p:1, n:[2,3]}, {key:'mat:gem', p:1, n:[6,10]}, {key:'power:heart_amulet', p:1, n:[1,1]} ],
+    flag:'boss_final_vencido',
+    ending:{ title:'LA CORONA', text:'El monstruo cae. La tierra deja de temblar por primera vez en tres lunas.\n\nCaminas entre las ruinas hasta el trono. El Consejo ya no está: sus edictos falsos ardieron con la verdad. Marin y el Anciano te miran sin miedo, como pedía tu padre.\n\nNo era tu trono por sangre. Lo era por cada noche sobrevivida, cada aliado ganado, cada verdad arrancada. Te coronas con las manos llenas de cicatrices.\n\nEl reino tiene de nuevo un rey. Uno que sabe lo que costó.' },
+  },
+};
+
+// altar → jefe del bioma (para world.js)
+export const ALTAR_BOSSES = {
+  reino_natal:    'ancestral_slime',
+  desierto:       'sand_stalker',
+  reino_castillo: 'fallen_champion',
+  pantano:        'void_spawn',
+  zona_jefe:      'legendary_beast',
 };
 
 // (Fase 3) Los critters viven en critters.js — data-driven por arquetipo.

@@ -37,7 +37,7 @@ export class Renderer {
 
   // ---------------- FONDO / PARALLAX ----------------
   // biome id del contrato biomas.js; siluetas según identidad del bioma
-  drawBackground(ctx, cam, biomeId){
+  drawBackground(ctx, cam, biomeId, game){
     const b = BIOMES[biomeId] || BIOMES.bosque;
     if (biomeId === 'caverna'){
       const g = ctx.createLinearGradient(0,0,0,this.h);
@@ -48,24 +48,168 @@ export class Renderer {
       ctx.fillStyle = '#2b2438';
       this._parallaxShapes(ctx, cam, 0.45, 70, this.h*0.75, 'rock');
     } else {
-      // cielo del bioma
+      // ---- F4.5: cielo según hora del día ----
+      const dayT = game ? game.dayTime : 0.25;   // 0-1: 0 amanecer · .25 mediodía · .5 atardecer · .75 medianoche
+      const sky = this._daySky(b, dayT);
       const g = ctx.createLinearGradient(0,0,0,this.h);
-      g.addColorStop(0, b.tiles.skyTop); g.addColorStop(1, b.tiles.skyBot);
+      g.addColorStop(0, sky.top); g.addColorStop(1, sky.bot);
       ctx.fillStyle = g; ctx.fillRect(0,0,this.w,this.h);
-      // sol/luna según ambiente
-      const warm = ['desierto','ciudad_rica'].includes(biomeId);
-      ctx.fillStyle = warm ? 'rgba(255,250,220,.95)' : 'rgba(255,244,214,.9)';
-      ctx.beginPath(); ctx.arc(this.w*0.78, this.h*0.2, warm?42:32, 0, Math.PI*2); ctx.fill();
+      // ---- estrellas de noche (titilantes, deterministas) ----
+      if (sky.nightAmt > 0.15) this._drawStars(ctx, cam, sky.nightAmt);
+      // ---- nubes a la deriva (siempre, tintadas por la hora) ----
+      this._drawClouds(ctx, cam, dayT, sky);
+      // ---- sol y luna arqueándose por el cielo ----
+      this._drawSunMoon(ctx, dayT, sky);
       // 3 capas de parallax con siluetas por bioma
       const kind = this._bgKind(biomeId);
-      ctx.fillStyle = b.parallax[0];
+      ctx.fillStyle = this._tint(b.parallax[0], sky.nightAmt*0.55);
       this._parallaxShapes(ctx, cam, 0.08, 130, this.h*0.62, kind.far);
-      ctx.fillStyle = b.parallax[1];
+      ctx.fillStyle = this._tint(b.parallax[1], sky.nightAmt*0.55);
       this._parallaxShapes(ctx, cam, 0.18, 100, this.h*0.72, kind.mid);
-      ctx.fillStyle = b.parallax[2];
+      ctx.fillStyle = this._tint(b.parallax[2], sky.nightAmt*0.55);
       this._parallaxShapes(ctx, cam, 0.32, 70, this.h*0.84, kind.near);
     }
   }
+
+  // interpola color hex hacia azul-noche (amt 0-1)
+  _tint(hex, amt){
+    if (amt <= 0.01) return hex;
+    const n = parseInt(hex.slice(1), 16);
+    const r = (n>>16)&255, gg = (n>>8)&255, bl = n&255;
+    const r2 = Math.round(r*(1-amt) + 24*amt), g2 = Math.round(gg*(1-amt) + 28*amt), b2 = Math.round(bl*(1-amt) + 58*amt);
+    return `rgb(${r2},${g2},${b2})`;
+  }
+
+  // cielo del bioma interpolado con la paleta de la hora
+  _daySky(b, t){
+    // puntos clave del cielo: amanecer cálido · día claro · atardecer naranja · noche azul oscuro
+    const dawn  = { top:'#7a5a8a', bot:'#e8a86a' };   // 0.0
+    const noon  = { top:'#7ec3e8', bot:'#cfe8f2' };   // 0.25
+    const dusk  = { top:'#6a4a7a', bot:'#e88a4a' };   // 0.5
+    const night = { top:'#0a0e24', bot:'#1a2242' };   // 0.75
+    // interpolación circular por tramos
+    let a, c, k;
+    if (t < 0.25)      { a=dawn;  c=noon;  k=t/0.25; }
+    else if (t < 0.5)  { a=noon;  c=dusk;  k=(t-0.25)/0.25; }
+    else if (t < 0.75) { a=dusk;  c=night; k=(t-0.5)/0.25; }
+    else               { a=night; c=dawn;  k=(t-0.75)/0.25; }
+    const mix = (h1, h2, kk)=>{
+      const p1 = parseInt(h1.slice(1),16), p2 = parseInt(h2.slice(1),16);
+      const r = Math.round(((p1>>16)&255)*(1-kk) + ((p2>>16)&255)*kk);
+      const g = Math.round(((p1>>8)&255)*(1-kk) + ((p2>>8)&255)*kk);
+      const bl = Math.round((p1&255)*(1-kk) + (p2&255)*kk);
+      return `rgb(${r},${g},${bl})`;
+    };
+    // nocheAmount: 0 de día, 1 de noche plena
+    const nightAmt = t < 0.42 ? 0 : t < 0.58 ? (t-0.42)/0.16 : t < 0.92 ? 1 : 1-(t-0.92)/0.08;
+    // el cielo base del bioma manda de día; la paleta de hora se mezcla
+    const dayMix = 1 - nightAmt;
+    const top = nightAmt > 0.5 ? mix(a.top, c.top, k) : mix(mix(a.top,c.top,k), b.tiles.skyTop, 0.5*dayMix);
+    const bot = nightAmt > 0.5 ? mix(a.bot, c.bot, k) : mix(mix(a.bot,c.bot,k), b.tiles.skyBot, 0.5*dayMix);
+    return { top, bot, nightAmt };
+  }
+
+  // estrellas fijas en el cielo-mundo (parallax 0.05), titilan
+  _drawStars(ctx, cam, nightAmt){
+    if (!this._stars) this._stars = Array.from({length:90}, (_,i)=>{
+      const r1 = Math.abs(Math.sin(i*127.1)*43758.55) % 1;
+      const r2 = Math.abs(Math.sin(i*311.7)*12578.14) % 1;
+      const r3 = Math.abs(Math.sin(i*74.7)*9387.13) % 1;
+      return { x: r1*3000, y: r2*(this.h*0.55), s: 0.5+r3*1.4, tw: r3*6.28 };
+    });
+    ctx.save();
+    for (const s of this._stars){
+      const sx = ((s.x - cam.x*0.05) % 3000 + 3000) % 3000;
+      if (sx > this.w + 4) continue;
+      const twinkle = 0.55 + 0.45*Math.sin(this._starT*1.8 + s.tw);
+      ctx.fillStyle = `rgba(255,255,240,${(nightAmt*twinkle).toFixed(2)})`;
+      ctx.fillRect(sx, s.y, s.s, s.s);
+      // alguna estrella grande con destello
+      if (s.s > 1.6 && twinkle > 0.9){
+        ctx.fillStyle = `rgba(255,255,240,${(nightAmt*0.35).toFixed(2)})`;
+        ctx.fillRect(sx-1.5, s.y+s.s/2-0.5, s.s+3, 1);
+        ctx.fillRect(sx+s.s/2-0.5, s.y-1.5, 1, s.s+3);
+      }
+    }
+    ctx.restore();
+  }
+
+  // nubes suaves a la deriva (2 capas de parallax, deterministas)
+  _drawClouds(ctx, cam, dayT, sky){
+    if (!this._clouds){
+      this._clouds = Array.from({length:14}, (_,i)=>{
+        const r1 = Math.abs(Math.sin(i*91.7)*83758.47) % 1;
+        const r2 = Math.abs(Math.sin(i*47.3)*23074.63) % 1;
+        const r3 = Math.abs(Math.sin(i*13.9)*91236.71) % 1;
+        return { x: r1*4000, y: 20 + r2*this.h*0.30, w: 90+r3*130, h: 22+r3*16, v: 4+r3*6, p: 0.03+r3*0.05 };
+      });
+    }
+    const dayLight = 1 - sky.nightAmt;
+    for (const c of this._clouds){
+      const wx = ((c.x + this._cloudT * c.v - cam.x*c.p) % 4200 + 4200) % 4200 - 100;
+      if (wx > this.w + 200 || wx + c.w < -100) continue;
+      const alpha = (0.35 + dayLight*0.45).toFixed(2);
+      // cuerpo de la nube: 3 elipses
+      ctx.fillStyle = sky.nightAmt > 0.5
+        ? `rgba(40,48,80,${alpha})`
+        : `rgba(255,255,255,${alpha})`;
+      ctx.beginPath();
+      ctx.ellipse(wx+c.w*0.3, c.y, c.w*0.32, c.h*0.55, 0, 0, Math.PI*2);
+      ctx.ellipse(wx+c.w*0.62, c.y-c.h*0.18, c.w*0.28, c.h*0.5, 0, 0, Math.PI*2);
+      ctx.ellipse(wx+c.w*0.85, c.y+2, c.w*0.2, c.h*0.4, 0, 0, Math.PI*2);
+      ctx.fill();
+      // sombra inferior
+      ctx.fillStyle = sky.nightAmt > 0.5
+        ? `rgba(24,30,56,${(dayLight*0.25).toFixed(2)})`
+        : `rgba(180,200,225,${(0.30+dayLight*0.15).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.ellipse(wx+c.w*0.5, c.y+c.h*0.38, c.w*0.36, c.h*0.22, 0, 0, Math.PI*2);
+      ctx.fill();
+    }
+  }
+
+  // sol y luna: arco este→oeste (sol de día, luna de noche)
+  _drawSunMoon(ctx, dayT, sky){
+    const isDay = dayT < 0.5;
+    // fase 0-1 dentro de su mitad del ciclo
+    const ph = isDay ? dayT/0.5 : (dayT-0.5)/0.5;
+    // arco: sale por la izquierda, cenit arriba, se pone a la derecha
+    const arcX = this.w * (0.08 + ph*0.84);
+    const arcY = this.h*0.42 - Math.sin(ph*Math.PI) * this.h*0.34;
+    ctx.save();
+    if (isDay){
+      // halo cálido
+      const halo = ctx.createRadialGradient(arcX, arcY, 8, arcX, arcY, 85);
+      halo.addColorStop(0, 'rgba(255,238,170,.55)');
+      halo.addColorStop(1, 'rgba(255,238,170,0)');
+      ctx.fillStyle = halo;
+      ctx.beginPath(); ctx.arc(arcX, arcY, 85, 0, Math.PI*2); ctx.fill();
+      // disco (más naranja al amanecer/atardecer)
+      const warm = ph < 0.12 || ph > 0.88;
+      ctx.fillStyle = warm ? '#ffb04a' : '#fff4c8';
+      ctx.beginPath(); ctx.arc(arcX, arcY, 30, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = warm ? '#ffd76a' : '#ffefa0';
+      ctx.beginPath(); ctx.arc(arcX-6, arcY-6, 22, 0, Math.PI*2); ctx.fill();
+    } else {
+      // luna con cráteres y halo frío
+      const halo = ctx.createRadialGradient(arcX, arcY, 6, arcX, arcY, 70);
+      halo.addColorStop(0, 'rgba(200,220,255,.35)');
+      halo.addColorStop(1, 'rgba(200,220,255,0)');
+      ctx.fillStyle = halo;
+      ctx.beginPath(); ctx.arc(arcX, arcY, 70, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#e8ecf8';
+      ctx.beginPath(); ctx.arc(arcX, arcY, 24, 0, Math.PI*2); ctx.fill();
+      // sombra creciente según fase
+      ctx.fillStyle = sky.top;
+      ctx.beginPath(); ctx.arc(arcX+9, arcY-4, 21, 0, Math.PI*2); ctx.fill();
+      // cráteres
+      ctx.fillStyle = 'rgba(160,170,190,.5)';
+      ctx.beginPath(); ctx.arc(arcX-8, arcY+5, 4, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(arcX-2, arcY+11, 2.5, 0, Math.PI*2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
   _bgKind(id){
     switch(id){
       case 'desierto':     return { far:'dune', mid:'dune', near:'cactus' };
@@ -458,6 +602,44 @@ export class Renderer {
             ctx.beginPath(); ctx.ellipse(sx+8, sy+8, 2.5, 1.5, 0, 0, Math.PI*2); ctx.fill(); // burbuja
             break;
           }
+          case T.WATERFALL: {
+            // F4.5: cascada animada — columnas de agua cayendo
+            const flow = (game.time*90 + tx*23) % 16;
+            const grad = ctx.createLinearGradient(sx, sy, sx, sy+px);
+            grad.addColorStop(0, 'rgba(140,200,235,.55)');
+            grad.addColorStop(1, 'rgba(100,170,215,.75)');
+            ctx.fillStyle = grad;
+            ctx.fillRect(sx+2, sy, px-4, px);
+            // vetas de espuma descendentes
+            ctx.fillStyle = 'rgba(230,248,255,.65)';
+            const fx = (tx*31) % 3 === 0 ? 4 : (tx*17) % 3 === 0 ? 9 : 6;
+            ctx.fillRect(sx+fx, sy + flow, 2, 5);
+            ctx.fillRect(sx+px-3-fx, sy + ((flow+8)%16), 2, 4);
+            break;
+          }
+          case T.BOSS_ALTAR: {
+            // F5: altar de invocación — runa circular con ojo central que late
+            const pulse = 0.5 + 0.5*Math.sin(game.time*3 + tx);
+            // base de piedra
+            ctx.fillStyle = '#4a4458';
+            ctx.fillRect(sx+2, sy+10, px-4, px-10);
+            ctx.fillStyle = '#5a5470';
+            ctx.fillRect(sx+3, sy+8, px-6, 3);
+            // runa circular brillante
+            ctx.strokeStyle = `rgba(200,160,255,${(0.45+pulse*0.4).toFixed(2)})`;
+            ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.arc(sx+px/2, sy+5, 5.5, 0, Math.PI*2); ctx.stroke();
+            ctx.beginPath(); ctx.arc(sx+px/2, sy+5, 3.2, 0, Math.PI*2); ctx.stroke();
+            // ojo central
+            ctx.fillStyle = `rgba(255,${Math.round(120+pulse*80)},255,${(0.6+pulse*0.4).toFixed(2)})`;
+            ctx.beginPath(); ctx.arc(sx+px/2, sy+5, 1.8+pulse*1.2, 0, Math.PI*2); ctx.fill();
+            // chispas ascendentes
+            if ((game.time*8 + tx*7) % 4 < 1){
+              ctx.fillStyle = 'rgba(200,160,255,.5)';
+              ctx.fillRect(sx+px/2-1, sy-6, 2, 2);
+            }
+            break;
+          }
         }
 
         // Sombreado de borde superior (dar volumen)
@@ -488,7 +670,11 @@ export class Renderer {
   drawLighting(ctx, world, cam, game){
     const biomeId = game.biome === 'caverna' ? 'caverna' : game.biome;
     const b = BIOMES[biomeId] || BIOMES.bosque;
-    const ambient = b.lighting?.ambient ?? 0.9;
+    let ambient = b.lighting?.ambient ?? 0.9;
+    // F4.5: de noche la superficie se oscurece (no bajo tierra: allí ya hay oscuridad propia)
+    const nightAmt = game._nightAmt || 0;
+    const onSurface = !world.isUnderground(Math.floor((cam.x+this.w/2)/TILE), Math.floor((cam.y+this.h*0.3)/TILE));
+    if (onSurface && biomeId !== 'caverna') ambient = ambient * (1 - nightAmt*0.55);
     // ¿Hay zonas subterráneas visibles?
     const x0 = Math.floor(cam.x/TILE), x1 = Math.ceil((cam.x+this.w)/TILE);
     const y0 = Math.floor(cam.y/TILE), y1 = Math.ceil((cam.y+this.h)/TILE);
@@ -502,16 +688,25 @@ export class Renderer {
     }
     // biomas oscuros (pantano, castillo, jefe) oscurecen también en superficie
     const darkBiome = ambient < 0.75;
-    if (!undergroundVisible && !darkBiome) return;
+    if (!undergroundVisible && !darkBiome && nightAmt < 0.05) return;
     // intensidad: caverna usa ambient del bioma caverna; superficie oscura usa alpha reducido
     const base = undergroundVisible ? (1 - (BIOMES.caverna.lighting?.ambient ?? 0.45))
                                      : (1 - ambient) * 0.7;
-    const dark = ctx.createLinearGradient(0,0,0,this.h);
+    // F4.5: en superficie, la oscuridad (cuevas visibles abajo o noche) no debe
+    // oscurecer el cielo: gradiente que empieza en el nivel del suelo visible
+    let gradTop = 0;
+    if (biomeId !== 'caverna' && onSurface){
+      // nivel de superficie medio de la pantalla (en píxeles de canvas)
+      const midX = Math.floor((cam.x + this.w/2)/TILE);
+      const sY = (world.surfaceY(clamp(midX, 0, world.w-1)) * TILE) - cam.y - this.h*0.25;
+      gradTop = Math.max(0, Math.min(this.h*0.55, sY));
+    }
+    const dark = ctx.createLinearGradient(0,gradTop,0,this.h);
     dark.addColorStop(0, `rgba(8,6,16,${(base*0.38).toFixed(2)})`);
     dark.addColorStop(1, `rgba(4,3,10,${(base*0.58).toFixed(2)})`);
     ctx.save();
     ctx.fillStyle = dark;
-    ctx.beginPath(); ctx.rect(0,0,this.w,this.h);
+    ctx.beginPath(); ctx.rect(0,gradTop,this.w,this.h-gradTop);
     for (const L of lights){
       const sx = L.x - cam.x, sy = L.y - cam.y;
       if (sx<-L.r || sx>this.w+L.r || sy<-L.r || sy>this.h+L.r) continue;
@@ -540,6 +735,8 @@ export class Renderer {
   // spawn según clima del bioma actual
   updateWeather(dt, biomeId){
     if (!this.weatherFlakes) this.initWeather();
+    this._starT = (this._starT||0) + dt;    // F4.5: titilado de estrellas
+    this._cloudT = (this._cloudT||0) + dt;  // F4.5: deriva de nubes
     const b = BIOMES[biomeId];
     const w = b?.weather;
     if (!w || !w.type || w.type==='none' || w.type===null){

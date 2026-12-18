@@ -241,6 +241,23 @@ canvas#game{ display:block; width:100%; height:100%; image-rendering: pixelated;
 #hud-quest{ position:absolute; left:calc(12px + env(safe-area-inset-left)); bottom:calc(86px + env(safe-area-inset-bottom));
   max-width:46vw; padding:5px 12px; border-radius:8px; background:rgba(18,13,9,.55); border:1px solid rgba(120,95,50,.5);
   font-size:.72rem; color:#e8dcc0; pointer-events:none; display:none; }
+/* F5: barra de jefe */
+#boss-bar{ display:none; width:min(64vw,520px); margin:6px auto 0; text-align:center; pointer-events:none; }
+#boss-name{ font-size:.8rem; font-weight:700; color:#ffb8c8; text-shadow:0 1px 3px #000; letter-spacing:.06em; margin-bottom:3px; }
+#boss-hp{ height:10px; border-radius:6px; background:rgba(10,5,8,.75); border:1px solid rgba(200,60,90,.7); overflow:hidden; }
+#boss-hp-fill{ height:100%; width:100%; background:linear-gradient(90deg,#ff2a6a,#c81830); border-radius:6px; transition:width .15s; }
+/* F5: final cinematográfico */
+#ending-overlay{ position:fixed; inset:0; z-index:400; display:none; flex-direction:column; align-items:center; justify-content:center;
+  background:radial-gradient(ellipse at 50% 40%, #2a1a2e 0%, #0d070f 70%); color:#e8dcc0; text-align:center; padding:24px; }
+#ending-crown{ font-size:clamp(3rem,10vw,5rem); animation:crownFloat 3s ease-in-out infinite; }
+@keyframes crownFloat{ 0%,100%{ transform:translateY(0) } 50%{ transform:translateY(-10px) } }
+#ending-title{ font-family:serif; font-size:clamp(1.8rem,6vw,3rem); color:#ffd700; letter-spacing:.25em; margin:12px 0 18px;
+  text-shadow:0 2px 12px rgba(255,215,0,.35); }
+#ending-text{ max-width:640px; line-height:1.7; font-size:clamp(.85rem,2.6vw,1rem); white-space:pre-line; color:#d8ccb8; }
+#ending-credits{ margin-top:26px; font-size:.72rem; color:#9a8f78; letter-spacing:.08em; }
+#ending-continue{ margin-top:22px; padding:10px 28px; font-weight:700; border-radius:10px; cursor:pointer;
+  background:linear-gradient(180deg,#d8b850,#a8842c); color:#1a1206; border:none; font-size:.95rem; }
+#ending-continue:hover{ filter:brightness(1.1); }
 #hud-quest b{ color:#e8b23a; }
 #hud-act{ position:absolute; right:calc(12px + env(safe-area-inset-right)); bottom:calc(86px + env(safe-area-inset-bottom));
   padding:4px 10px; border-radius:8px; background:rgba(18,13,9,.55); border:1px solid rgba(120,95,50,.5);
@@ -452,8 +469,13 @@ canvas#game{ display:block; width:100%; height:100%; image-rendering: pixelated;
     <div class="stat-chip" id="lvl-chip">Nv 1<small>+0</small></div>
     <div class="stat-chip" id="coins-chip"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="#ffd76a" stroke="#a8720c" stroke-width="2"/></svg><span id="coins-num">0</span></div>
     <div class="stat-chip" id="zone-chip">Bosque Marchito · Zona 1</div>
+    <div class="stat-chip" id="clock-chip" title="Ciclo día/noche (~7 min)">☀ 06:00</div>
   </div>
   <div id="xp-bar"><div id="xp-fill"></div></div>
+  <div id="boss-bar">
+    <div id="boss-name">Jefe · Fase 1</div>
+    <div id="boss-hp"><div id="boss-hp-fill"></div></div>
+  </div>
   <div id="stam-bar"><div id="stam-fill"></div></div>
   <div id="hunger-bar"><div id="hunger-fill"></div></div>
   <div id="hud-biome">Bosque Marchito</div>
@@ -512,6 +534,19 @@ canvas#game{ display:block; width:100%; height:100%; image-rendering: pixelated;
 
 <!-- Banner de acto -->
 <div id="act-banner"><div id="act-banner-inner"></div></div>
+
+<!-- F5: final cinematográfico -->
+<div id="ending-overlay">
+  <div id="ending-crown">👑</div>
+  <div id="ending-title">LA CORONA</div>
+  <div id="ending-text"></div>
+  <div id="ending-credits">ROTTEN EMPIRE — Fin<br><br>
+    Una historia de exilio, verdad y corona recuperada.<br>
+    Fases 1-5 · Canvas 2D puro · Sin dependencias<br><br>
+    Gracias por jugar. Tu padre estaría orgulloso.
+  </div>
+  <button id="ending-continue">Seguir explorando el reino</button>
+</div>
 
 <script type="module" src="main.js"></script>
 </body>

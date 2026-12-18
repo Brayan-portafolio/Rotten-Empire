@@ -123,6 +123,16 @@ export class Player {
     if (this.combatT < 10) this.combatT += dt;
     this.stam = Math.min(this.maxstam, this.stam + 22*dt); // regen de stamina
 
+    // F4.5: ¿estás en agua? (charcas/lagunas) — nadar: flotabilidad + freno
+    const feetTile = world.get(Math.floor(this.x/16), Math.floor((this.y+this.h/2-2)/16));
+    this.inWater = feetTile===T.PUDDLE || feetTile===T.WATERFALL;
+    if (this.inWater){
+      this.vy = Math.min(this.vy, 40);          // el agua frena la caída
+      this.vx *= 0.94;                          // y también el paso
+      if (input.jump) this.vy = -60;            // nadar hacia arriba
+      this.stam = Math.min(this.maxstam, this.stam - 4*dt); // nadar cansa un poco
+    }
+
     const accel = 900, maxSpd = 145 + this.speedBonus, frict = 1700;
 
     // --- Dash (Nv 10, consume stamina) ---
@@ -542,6 +552,54 @@ export class Enemy {
       ctx.fillStyle='#1a1a1a';
       const ed = chase ? (Math.sign((game?.player?.x ?? this.x) - this.x)||this.dir) : this.dir;
       ctx.fillRect(-4+ed*2, -h*0.3, 3, 3); ctx.fillRect(3+ed*2, -h*0.3, 3, 3);
+    }
+    else if (t==='walker'){   // F4.5: caminante hueco — no-muerto nocturno
+      const sway = Math.sin(this.animT*3)*2;
+      ctx.fillStyle = sq?'#fff':this.def.color;
+      // cuerpo alargado demacrado
+      ctx.beginPath();
+      ctx.moveTo(-this.w/2, this.h/2);
+      ctx.quadraticCurveTo(-this.w/2+sway*0.3, -this.h*0.4, sway, -this.h/2);
+      ctx.quadraticCurveTo(this.w/2-sway*0.3, -this.h*0.4, this.w/2, this.h/2);
+      ctx.closePath(); ctx.fill();
+      // brazos colgantes
+      ctx.strokeStyle = sq?'#fff':'#4a545f'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(-this.w/2+2, -2); ctx.lineTo(-this.w/2-2+sway, this.h/2+3); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(this.w/2-2, -2); ctx.lineTo(this.w/2+2-sway, this.h/2+3); ctx.stroke();
+      // cabeza hueca con cuencas brillantes
+      ctx.fillStyle = sq?'#fff':'#3a424e';
+      ctx.beginPath(); ctx.arc(0, -this.h/2+4, 5, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = chase ? '#e0483a' : '#8ad0ff';
+      ctx.fillRect(-3, -this.h/2+3, 2, 2); ctx.fillRect(1, -this.h/2+3, 2, 2);
+      // piernas
+      const leg = Math.sin(this.animT*5)*3;
+      ctx.strokeStyle = sq?'#fff':this.def.color; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(-2, this.h/2-2); ctx.lineTo(-3+leg, this.h/2+4); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(2, this.h/2-2); ctx.lineTo(3-leg, this.h/2+4); ctx.stroke();
+    }
+    else if (t==='wisp'){     // F4.5: lamento — espíritu flotante nocturno
+      const float = Math.sin(this.animT*2.2)*3;
+      // halo espectral
+      const glow = ctx.createRadialGradient(0, float, 2, 0, float, 16);
+      glow.addColorStop(0, sq ? 'rgba(255,255,255,.9)' : 'rgba(154,208,232,.5)');
+      glow.addColorStop(1, 'rgba(154,208,232,0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath(); ctx.arc(0, float, 16, 0, Math.PI*2); ctx.fill();
+      // núcleo
+      ctx.fillStyle = sq?'#fff':'rgba(210,240,255,.92)';
+      ctx.beginPath(); ctx.arc(0, float, 5, 0, Math.PI*2); ctx.fill();
+      // jirones de espectro
+      ctx.fillStyle = sq?'#fff':'rgba(154,208,232,.55)';
+      const rag = Math.sin(this.animT*4)*3;
+      ctx.beginPath();
+      ctx.moveTo(-6, float+2);
+      ctx.quadraticCurveTo(-3+rag, float+10, -5, float+14);
+      ctx.quadraticCurveTo(0+rag, float+9, 6, float+13);
+      ctx.quadraticCurveTo(4-rag, float+8, 6, float+2);
+      ctx.closePath(); ctx.fill();
+      // ojos vacíos
+      ctx.fillStyle = chase ? '#e0483a' : '#1a2233';
+      ctx.fillRect(-3, float-2, 2, 2); ctx.fillRect(1, float-2, 2, 2);
     }
     else if (t==='bat' || t==='vulture'){
       const flap = Math.sin(this.animT*16)*10;
