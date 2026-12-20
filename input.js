@@ -102,20 +102,37 @@ export class Input {
   joyMove(){
     if (!this.joy.active) return 0;
     const sens = this.game?.options?.get('joySens') ?? 1;
-    return clamp((this.joy.dx / 44) * sens, -1, 1);
+    // QOL: joystick de 1 eje — SOLO izquierda/derecha (dy ignorado),
+    // mover el dedo a la derecha → personaje a la derecha (nunca invertido)
+    const dx = this.joy.dx;
+    if (Math.abs(dx) < 8) return 0;   // zona muerta
+    return clamp((dx / 44) * sens, -1, 1);
   }
 
   // ---------- MÓVIL ----------
   _setupMobile(){
     const c = this.canvas;
-    // Joystick: mitad izquierda de la pantalla
+    // QOL: joystick FIJO visible abajo-izquierda, solo eje X (izquierda/derecha).
+    // Toques en la zona izquierda lo controlan; derecha = mover derecha (nunca invertido).
+    const JOY_HOME = ()=>({ x: 96, y: Math.max(innerHeight-110, 120) }); // centro de la base
+    const joyEl = document.getElementById('joy-base'), knobEl = document.getElementById('joy-knob');
+    if (joyEl && knobEl){
+      const home = JOY_HOME();
+      joyEl.style.left = (home.x-52)+'px'; joyEl.style.top = (home.y-52)+'px';
+      joyEl.style.display = 'block';
+      knobEl.style.left = (home.x-22)+'px'; knobEl.style.top = (home.y-22)+'px';
+      knobEl.style.display = 'block';
+      this._joyHome = home;
+    }
     c.addEventListener('touchstart', e=>{
       this.game.audio.ensure();
       for (const t of e.changedTouches){
+        // zona del joystick: mitad izquierda de la pantalla
         if (t.clientX < innerWidth*0.45 && !this.joy.active){
           this.joy.active=true; this.joy.id=t.identifier;
-          this.joy.baseX=t.clientX; this.joy.baseY=t.clientY;
-          this.joy.x=t.clientX; this.joy.y=t.clientY; this.joy.dx=0; this.joy.dy=0;
+          this.joy.baseX = this._joyHome ? this._joyHome.x : t.clientX;
+          this.joy.baseY = this._joyHome ? this._joyHome.y : t.clientY;
+          this.joy.x=this.joy.baseX; this.joy.y=this.joy.baseY; this.joy.dx=0; this.joy.dy=0;
         }
       }
     }, { passive:true });

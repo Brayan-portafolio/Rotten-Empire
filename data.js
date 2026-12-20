@@ -19,7 +19,7 @@ export const TILE_DEF = {
   [T.GRASS]:     { name:'Hierba',  solid:true,  col:'#4a9c3a', top:'#6cc24a', hard:250, drop:'tile:2', hp:35, tool:0 },
   [T.DIRT]:      { name:'Tierra',  solid:true,  col:'#7d5a36', hard:200, drop:'tile:2', hp:30, tool:0 },
   [T.STONE]:     { name:'Roca',    solid:true,  col:'#8f8f96', hard:400, drop:'tile:3', hp:60, tool:1 },
-  [T.WOOD]:      { name:'Tronco',  solid:true,  col:'#8a6438', hard:300, drop:'tile:4', hp:45, tool:0 },
+  [T.WOOD]:      { name:'Tronco',  solid:false, col:'#8a6438', hard:300, drop:'tile:4', hp:45, tool:0, background:true }, // QOL: árbol de fondo, camina libre, pica con puños (estilo Terraria)
   [T.LEAF]:      { name:'Hojas',   solid:false, col:'#3f8f34', hard:80,  drop:'tile:5', hp:8, tool:0, chance:.4 },
   [T.PLANK]:     { name:'Tablas',  solid:true,  col:'#bd8f4a', hard:220, drop:'tile:6', hp:30, tool:0 },
   [T.SAND]:      { name:'Arena',   solid:true,  col:'#e8cf8a', hard:150, drop:'tile:7', hp:22, tool:0 },
@@ -44,14 +44,14 @@ export const TILE_DEF = {
   [T.SNOW]:      { name:'Nieve',   solid:true,  col:'#eef4ff', top:'#ffffff', hard:110, drop:'tile:25', hp:16, tool:0 },
   [T.ICE]:       { name:'Hielo',   solid:true,  col:'#a8d8f0', top:'#d0ecfa', hard:220, drop:'tile:26', hp:30, tool:1, slippery:true },
   [T.MARBLE]:    { name:'Mármol',  solid:true,  col:'#e8e4dc', top:'#f4f2ec', hard:420, drop:'tile:27', hp:55, tool:1 },
-  [T.PINE]:      { name:'Pino',    solid:true,  col:'#2a5a3a', hard:240, drop:'tile:4', hp:40, tool:0 },
+  [T.PINE]:      { name:'Pino',    solid:false, col:'#2a5a3a', hard:240, drop:'tile:4', hp:40, tool:0, background:true }, // árbol de fondo
   [T.RUIN_BRICK]:{ name:'Ladrillo en ruinas', solid:true, col:'#6a6a78', hard:340, drop:'tile:29', hp:48, tool:1 },
   [T.CITY_BRICK]:{ name:'Ladrillo urbano', solid:true, col:'#7a6448', hard:380, drop:'tile:30', hp:52, tool:1 },
   [T.GOLD_BRICK]:{ name:'Ladrillo dorado', solid:true, col:'#d8b850', hard:500, drop:'tile:31', hp:65, tool:1 },
   [T.CASTLE_BRICK]:{ name:'Sillería de castillo', solid:true, col:'#5a5a70', hard:600, drop:'tile:32', hp:75, tool:2 },
-  [T.JUNGLE_TREE]:{ name:'Árbol tropical', solid:true, col:'#4a8a3a', hard:320, drop:'tile:4', hp:50, tool:0 },
+  [T.JUNGLE_TREE]:{ name:'Árbol tropical', solid:false, col:'#4a8a3a', hard:320, drop:'tile:4', hp:50, tool:0, background:true }, // árbol de fondo
   [T.VINE]:      { name:'Liana',   solid:false, col:'#3f8f34', hard:70, drop:'tile:16', hp:6, tool:0 },  // da fibra
-  [T.SWAMP_TREE]:{ name:'Árbol del pantano', solid:true, col:'#4a5a34', hard:280, drop:'tile:4', hp:45, tool:0 },
+  [T.SWAMP_TREE]:{ name:'Árbol del pantano', solid:false, col:'#4a5a34', hard:280, drop:'tile:4', hp:45, tool:0, background:true }, // árbol de fondo
   [T.PUDDLE]:    { name:'Charca',  solid:false, col:'#4a6a4a', hazard:0, hard:80, drop:'tile:2', hp:8, tool:0 }, // decorativa, no daña
   [T.WATERFALL]: { name:'Cascada', solid:false, col:'#7ab8e0', hazard:0, hard:60, drop:null, hp:6, tool:0, waterfall:true, replaceable:true }, // agua cayendo
   [T.BOSS_ALTAR]: { name:'Altar de invocación', solid:false, col:'#c8a0ff', hard:400, drop:null, hp:40, tool:1, altar:true, light:true }, // F5: invoca al jefe del bioma

@@ -28,10 +28,19 @@ const touchHTML = `
     <div id="btn-jump" class="tbtn big"><svg viewBox="0 0 24 24"><path d="M12 4 L20 14 H15 V20 H9 V14 H4 Z" fill="#f0e4c8"/></svg></div>
     <div id="btn-attack" class="tbtn"><svg viewBox="0 0 24 24"><path d="M4 20 L14 10 M13 5 l6 6 -4 4 -6-6 z M16 16 l4 4" stroke="#f0e4c8" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg></div>
     <div id="btn-dash" class="tbtn"><svg viewBox="0 0 24 24"><path d="M3 12 h8 M9 6 l6 6 -6 6 M14 6 l6 6 -6 6" stroke="#cfe8ff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-    <div id="btn-craft" class="tbtn small"><svg viewBox="0 0 24 24"><path d="M14 4 l6 6 -4 4 -6-6 z M4 20 l6-6 M10 14 l4 4" stroke="#f0e4c8" stroke-width="2" fill="none" stroke-linecap="round"/></svg></div>
     <div id="btn-bag" class="tbtn small"><svg viewBox="0 0 24 24"><path d="M6 8 h12 l-2 12 H8 z M9 8 V6 a3 3 0 0 1 6 0 v2" stroke="#f0e4c8" stroke-width="2" fill="none" stroke-linecap="round"/></svg></div>
+    <div id="btn-craft" class="tbtn small"><svg viewBox="0 0 24 24"><path d="M14 4 l6 6 -4 4 -6-6 z M4 20 l6-6 M10 14 l4 4" stroke="#f0e4c8" stroke-width="2" fill="none" stroke-linecap="round"/></svg></div>
     <div id="btn-pet" class="tbtn small"><svg viewBox="0 0 24 24"><path d="M12 21 C5 17 3 12 5.5 9 C8 6.5 11 8 12 10 C13 8 16 6.5 18.5 9 C21 12 19 17 12 21 Z" fill="#ff8aa0"/></svg></div>
     <div id="btn-journal" class="tbtn small"><svg viewBox="0 0 24 24"><path d="M6 3 h10 a2 2 0 0 1 2 2 v14 a2 2 0 0 1 -2 2 H6 a2 2 0 0 1 -2 -2 V5 a2 2 0 0 1 2 -2 z M8 7 h7 M8 11 h7 M8 15 h5" stroke="#f0e4c8" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg></div>
+    <!-- QOL: joystick fijo de 1 eje (izquierda/derecha) -->
+    <div id="joy-base">
+      <svg viewBox="0 0 104 104">
+        <circle cx="52" cy="52" r="46" fill="rgba(20,15,8,.4)" stroke="rgba(150,120,60,.55)" stroke-width="2"/>
+        <path d="M18 52 l10 -8 v16 z" fill="rgba(240,228,200,.55)"/>
+        <path d="M86 52 l-10 -8 v16 z" fill="rgba(240,228,200,.55)"/>
+      </svg>
+      <div id="joy-knob"></div>
+    </div>
   </div>
   <style>
     #touch-ui{ position:fixed; inset:0; pointer-events:none; z-index:50; display:none; }
@@ -43,17 +52,22 @@ const touchHTML = `
     .tbtn svg{ width:30px; height:30px; }
     .tbtn.small{ width:44px; height:44px; } .tbtn.small svg{ width:20px; height:20px; }
     .tbtn:active{ background:rgba(80,60,20,.7); }
+    /* botones de acción (saltar/atacar/dash) en la esquina derecha, cómodos para el pulgar */
     #btn-jump{ right:calc(18px + env(safe-area-inset-right)); bottom:calc(16px + env(safe-area-inset-bottom)); width:76px; height:76px; }
     #btn-attack{ right:calc(104px + env(safe-area-inset-right)); bottom:calc(38px + env(safe-area-inset-bottom)); }
     #btn-dash{ right:calc(30px + env(safe-area-inset-right)); bottom:calc(104px + env(safe-area-inset-bottom)); width:52px; height:52px; }
-    #btn-craft{ right:calc(150px + env(safe-area-inset-right)); bottom:calc(10px + env(safe-area-inset-bottom)); }
-    #btn-bag{ right:calc(150px + env(safe-area-inset-right)); bottom:calc(62px + env(safe-area-inset-bottom)); }
-    #btn-pet{ right:calc(200px + env(safe-area-inset-right)); bottom:calc(10px + env(safe-area-inset-bottom)); }
-    #btn-journal{ right:calc(200px + env(safe-area-inset-right)); bottom:calc(62px + env(safe-area-inset-bottom)); }
-    #joy-indicator{ position:fixed; width:92px; height:92px; border-radius:50%; border:2px solid rgba(150,120,60,.5);
-      background:rgba(20,15,8,.35); pointer-events:none; z-index:34; display:none; }
-    #joy-knob{ position:fixed; width:40px; height:40px; border-radius:50%; background:rgba(240,228,200,.8);
-      border:2px solid rgba(120,90,40,.8); pointer-events:none; z-index:34; display:none; }
+    /* menús SEPARADOS de las acciones: mochila + diario en columna superior derecha,
+       crafteo + acariciar separados abajo, con aire entre ellos (estilo Terraria) */
+    #btn-bag{ right:calc(14px + env(safe-area-inset-right)); top:calc(78px + env(safe-area-inset-top)); }
+    #btn-journal{ right:calc(64px + env(safe-area-inset-right)); top:calc(78px + env(safe-area-inset-top)); }
+    #btn-craft{ right:calc(168px + env(safe-area-inset-right)); bottom:calc(24px + env(safe-area-inset-bottom)); }
+    #btn-pet{ right:calc(168px + env(safe-area-inset-right)); bottom:calc(80px + env(safe-area-inset-bottom)); }
+    /* joystick fijo de 1 eje */
+    #joy-base{ position:fixed; width:104px; height:104px; pointer-events:none; z-index:34; display:none; }
+    #joy-base svg{ width:104px; height:104px; }
+    #joy-knob{ position:fixed; width:44px; height:44px; border-radius:50%; background:rgba(240,228,200,.85);
+      border:2px solid rgba(120,90,40,.8); pointer-events:none; z-index:35; display:none;
+      box-shadow:0 2px 6px rgba(0,0,0,.4); }
   </style>`;
 document.body.insertAdjacentHTML('beforeend', touchHTML);
 
@@ -266,8 +280,15 @@ class Game {
   // ---------- STATS DE NIVEL ----------
   applyLevelStats(){
     const p = this.player;
+    const hadDash = !!p.power?.dash;
     p.power = {};
     for (const ab of abilitiesForLevel(this.level)) p.power[ab] = true;
+    // QOL: el botón de Sprint móvil solo aparece al desbloquearlo (Nv 20)
+    const dashBtn = $('btn-dash');
+    if (dashBtn) dashBtn.style.display = p.power.dash ? 'flex' : 'none';
+    if (p.power.dash && !hadDash && this.level > 1){
+      toast('💨 ¡Sprint desbloqueado! (Nv 20)', 3000);
+    }
     // amuleto: +vida máxima
     const amulet = this.inv?.equippedAmuletInfo();
     p.applyStats(this.level, this.skillPts, this.inv?.equippedArmorInfo(), !!amulet);
@@ -399,8 +420,9 @@ class Game {
 
     this.enemies = this.enemies.filter(e=>!e.dead && Math.abs(e.x-px)<range*1.8);
     const pUnderground = this.world.isUnderground(px/TILE, Math.floor(this.player.y/TILE));
-    // F4.5: de noche hay más enemigos en superficie; en cuevas siempre 5
-    let wantEnemies = pUnderground ? 5 : (night ? 9 : 6);
+    // QOL: en superficie SOLO hay enemigos de noche; de día el mundo es pacífico
+    // (NPCs y animalitos). Las cuevas siguen teniendo fauna hostil siempre.
+    let wantEnemies = pUnderground ? 5 : (night ? 9 : 0);
     // F4.5: al amanecer, los nocturnos en superficie arden (estilo Minecraft)
     if (!night && !pUnderground){
       for (const e of this.enemies){
@@ -415,8 +437,15 @@ class Game {
         }
       }
     }
-    // F4.5: de día, despawn suave de nocturnos que quedaron lejos (ya no reaparecen)
-    if (!night) this.enemies = this.enemies.filter(e => !(e.def.nightOnly && !pUnderground && Math.abs(e.x-px)>range));
+    // QOL: de día, TODOS los enemigos de superficie se retiran (no solo nocturnos):
+    // el mundo diurno queda para NPCs y animalitos
+    if (!night){
+      this.enemies = this.enemies.filter(e => {
+        if (e.dead) return false;
+        const surf = !this.world.isUnderground(Math.floor(e.x/TILE), Math.floor(e.y/TILE));
+        return !(surf && Math.abs(e.x-px) > 220);   // los muy cercanos se desvanecen al alejarse
+      });
+    }
     if (this.enemies.length < wantEnemies){
       for (let i=this.enemies.length; i<wantEnemies; i++){
         const side = Math.random()<.5?-1:1;
@@ -2045,14 +2074,22 @@ class Game {
   }
 
   drawJoystick(ctx){
+    // QOL: joystick de 1 eje — el knob SOLO se desplaza horizontalmente
+    // (derecha = derecha, izquierda = izquierda, nunca invertido) y vuelve al centro
     const j = this.input.joy;
-    const joy = $('joy-indicator'), knob = $('joy-knob');
-    if (!joy || !knob) return;
+    const knob = $('joy-knob');
+    const home = this.input._joyHome;
+    if (!knob || !home) return;
     if (j.active){
-      joy.style.display='block'; knob.style.display='block';
-      joy.style.left = (j.baseX-46)+'px'; joy.style.top = (j.baseY-46)+'px';
-      knob.style.left = (j.x-20)+'px'; knob.style.top = (j.y-20)+'px';
-    } else { joy.style.display='none'; knob.style.display='none'; }
+      // posición del knob: base + dx limitado (eje X únicamente)
+      const kx = home.x + clamp(j.dx, -34, 34);
+      knob.style.left = (kx-22)+'px';
+      knob.style.top = (home.y-22)+'px';
+      knob.style.display='block';
+    } else {
+      knob.style.left = (home.x-22)+'px';
+      knob.style.top = (home.y-22)+'px';
+    }
   }
 
   drawMenuBG(dt){

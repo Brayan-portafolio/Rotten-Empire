@@ -64,8 +64,8 @@ export function statsForLevel(level){
 // ---------------- HABILIDADES DESBLOQUEABLES POR NIVEL ----------------
 export const ABILITIES = [
   { lvl:5,  id:'doubleJump', name:'Doble salto',   icon:'🪽', desc:'Salta una segunda vez en el aire.' },
-  { lvl:10, id:'dash',       name:'Dash',          icon:'💨', desc:'Impulso rápido (Shift/Q o botón).' },
   { lvl:15, id:'shield',     name:'Escudo temporal', icon:'🛡️', desc:'Burbuja que absorbe el próximo golpe (recarga 12 s).' },
+  { lvl:20, id:'dash',       name:'Sprint',        icon:'💨', desc:'Impulso rápido (Shift/Q o botón). ¡Solo los dignos coren!' },
   { lvl:20, id:'ironWill',   name:'Voluntad de hierro', icon:'✨', desc:'Al recibir daño letal, sobrevives con 1 de vida (1 vez por vida).' },
   { lvl:30, id:'regen',      name:'Regeneración',  icon:'🌱', desc:'+1 vida cada 3 s fuera de combate.' },
   { lvl:40, id:'wrath',      name:'Ira real',      icon:'🔥', desc:'+15% de daño con todo.' },

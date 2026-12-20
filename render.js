@@ -111,22 +111,25 @@ export class Renderer {
 
   // estrellas fijas en el cielo-mundo (parallax 0.05), titilan
   _drawStars(ctx, cam, nightAmt){
-    if (!this._stars) this._stars = Array.from({length:90}, (_,i)=>{
+    if (!this._stars) this._stars = Array.from({length:160}, (_,i)=>{
       const r1 = Math.abs(Math.sin(i*127.1)*43758.55) % 1;
       const r2 = Math.abs(Math.sin(i*311.7)*12578.14) % 1;
       const r3 = Math.abs(Math.sin(i*74.7)*9387.13) % 1;
-      return { x: r1*3000, y: r2*(this.h*0.55), s: 0.5+r3*1.4, tw: r3*6.28 };
+      // algunas con tono cálido o azulado para variedad
+      const tone = r3 > 0.8 ? [255,240,200] : r3 < 0.15 ? [200,220,255] : [255,255,240];
+      return { x: r1*3000, y: r2*(this.h*0.6), s: 0.5+r3*1.8, tw: r3*6.28, tone };
     });
     ctx.save();
     for (const s of this._stars){
       const sx = ((s.x - cam.x*0.05) % 3000 + 3000) % 3000;
       if (sx > this.w + 4) continue;
       const twinkle = 0.55 + 0.45*Math.sin(this._starT*1.8 + s.tw);
-      ctx.fillStyle = `rgba(255,255,240,${(nightAmt*twinkle).toFixed(2)})`;
+      const [tr,tg,tb] = s.tone;
+      ctx.fillStyle = `rgba(${tr},${tg},${tb},${(nightAmt*twinkle).toFixed(2)})`;
       ctx.fillRect(sx, s.y, s.s, s.s);
       // alguna estrella grande con destello
-      if (s.s > 1.6 && twinkle > 0.9){
-        ctx.fillStyle = `rgba(255,255,240,${(nightAmt*0.35).toFixed(2)})`;
+      if (s.s > 1.8 && twinkle > 0.9){
+        ctx.fillStyle = `rgba(${tr},${tg},${tb},${(nightAmt*0.35).toFixed(2)})`;
         ctx.fillRect(sx-1.5, s.y+s.s/2-0.5, s.s+3, 1);
         ctx.fillRect(sx+s.s/2-0.5, s.y-1.5, 1, s.s+3);
       }
@@ -137,18 +140,18 @@ export class Renderer {
   // nubes suaves a la deriva (2 capas de parallax, deterministas)
   _drawClouds(ctx, cam, dayT, sky){
     if (!this._clouds){
-      this._clouds = Array.from({length:14}, (_,i)=>{
+      this._clouds = Array.from({length:18}, (_,i)=>{
         const r1 = Math.abs(Math.sin(i*91.7)*83758.47) % 1;
         const r2 = Math.abs(Math.sin(i*47.3)*23074.63) % 1;
         const r3 = Math.abs(Math.sin(i*13.9)*91236.71) % 1;
-        return { x: r1*4000, y: 20 + r2*this.h*0.30, w: 90+r3*130, h: 22+r3*16, v: 4+r3*6, p: 0.03+r3*0.05 };
+        return { x: r1*4000, y: 16 + r2*this.h*0.34, w: 120+r3*160, h: 26+r3*20, v: 4+r3*6, p: 0.03+r3*0.05 };
       });
     }
     const dayLight = 1 - sky.nightAmt;
     for (const c of this._clouds){
       const wx = ((c.x + this._cloudT * c.v - cam.x*c.p) % 4200 + 4200) % 4200 - 100;
       if (wx > this.w + 200 || wx + c.w < -100) continue;
-      const alpha = (0.35 + dayLight*0.45).toFixed(2);
+      const alpha = (0.45 + dayLight*0.50).toFixed(2);
       // cuerpo de la nube: 3 elipses
       ctx.fillStyle = sky.nightAmt > 0.5
         ? `rgba(40,48,80,${alpha})`
@@ -688,6 +691,10 @@ export class Renderer {
     }
     // biomas oscuros (pantano, castillo, jefe) oscurecen también en superficie
     const darkBiome = ambient < 0.75;
+    // QOL: de DÍA en superficie la pantalla va completamente iluminada —
+    // sin gradiente oscuro ni siquiera con cuevas visibles al pie de pantalla.
+    // (Las cuevas conservan su oscuridad propia al ENTRAR en ellas.)
+    if (onSurface && nightAmt < 0.05) return;
     if (!undergroundVisible && !darkBiome && nightAmt < 0.05) return;
     // intensidad: caverna usa ambient del bioma caverna; superficie oscura usa alpha reducido
     const base = undergroundVisible ? (1 - (BIOMES.caverna.lighting?.ambient ?? 0.45))
