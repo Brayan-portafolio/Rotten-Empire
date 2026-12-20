@@ -96,10 +96,10 @@ export class Input {
       interactPressed: false,
     };
     this.jumpPressed = false; this.touchUI.jumpEdge = false;
-    // F6: auto-repetir COLOCAR si se mantiene el botón (cada 0.28 s)
+    // F6: auto-repetir COLOCAR si se mantiene el botón (cada 0.16 s)
     if (this._placeHold){
       this._placeT += 1/60;
-      if (this._placeT >= 0.28){ this._placeT = 0; this.game.place(); }
+      if (this._placeT >= 0.16){ this._placeT = 0; this.game.place(); }
     }
     return inp;
   }
@@ -167,7 +167,7 @@ export class Input {
     this._bindBtn('btn-attack', ()=>{ this.btns.attack=true; this.game.mobileAttack(); },
                           ()=>{ this.btns.attack=false; });
     // F6: botón COLOCAR — coloca el ítem seleccionado (mesa, yunque, fogata, bloques…)
-    // Tap = 1 colocación; mantener = repetir cada 0.28 s (construcción cómoda)
+    // Tap = 1 colocación; mantener = repetir cada 0.16 s (torres estilo Terraria)
     this._bindBtn('btn-place', ()=>{ this.game.place(); this._placeHold = true; this._placeT = 0; },
                           ()=>{ this._placeHold = false; });
     this._bindBtn('btn-dash',  ()=>{ this.touchUI.dash=true; },

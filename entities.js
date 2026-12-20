@@ -313,10 +313,14 @@ export class Player {
     // Cabeza
     ctx.fillStyle='#e8c8a8';
     ctx.fillRect(-5, -13+bob*0.5, 10, 9);
-    // Pelo
+    // Pelo — F6: el mechón ondea con el viento
+    const wv = game ? game.renderer.wind() : 0;
+    const hairSway = Math.sin((game?.time||0)*2.2) * (0.5 + Math.abs(wv)*2.5) * (wv>=0?1:-1)
+                   + wv * 2.2;
     ctx.fillStyle='#3a2c1c';
     ctx.fillRect(-5, -14+bob*0.5, 10, 4);
-    ctx.fillRect(f>0?-6:3, -13+bob*0.5, 3, 6);
+    ctx.fillRect((f>0?-6:3)+hairSway, -13+bob*0.5, 3, 6);
+    ctx.fillRect((f>0?-4:4)+hairSway*1.4, -12+bob*0.5, 2, 4);
     // Ojos
     ctx.fillStyle='#1a1a1a';
     ctx.fillRect(f>0?1:-3, -9+bob*0.5, 2, 2);
@@ -948,12 +952,15 @@ export class Critter {
     game.toast(`¡${this.def.name} te quiere! ♥ (+${this.def.xp ?? 3} XP)`, 1600);
     return true;
   }
-  draw(ctx, cam){
+  draw(ctx, cam, game){
     const x=this.x-cam.x, y=this.y-cam.y;
     ctx.save(); ctx.translate(x,y);
     const d = this.def;
     const dir = this.dir;
     const bob = Math.sin(this.animT*8)*1.2;
+    // F6: el viento mueve el pelaje — colas y mechones ondean más en ráfagas
+    const wv = game ? game.renderer.wind() : 0;
+    const fur = Math.sin(this.animT*4) * (0.6 + Math.abs(wv)*2.2) * (wv>=0?1:-1) + wv*1.6;
 
     // ---- forma base por familia ----
     if (d.cat || d.hump || d.shell || d.waddle || d.chubby){
@@ -1003,8 +1010,8 @@ export class Critter {
           ctx.beginPath(); ctx.moveTo(dir*4*S,-5*S); ctx.lineTo(dir*5.5*S,-8*S); ctx.lineTo(dir*7*S,-5*S); ctx.closePath(); ctx.fill();
           ctx.beginPath(); ctx.moveTo(dir*6*S,-4.5*S); ctx.lineTo(dir*8*S,-7*S); ctx.lineTo(dir*8.5*S,-4*S); ctx.closePath(); ctx.fill();
         }
-        // cola según tipo
-        const tw = Math.sin(this.animT*6)*2;
+        // cola según tipo — F6: ondea con el viento
+        const tw = Math.sin(this.animT*6)*2 + fur;
         if (d.tail==='fluffy'){ ctx.beginPath(); ctx.ellipse(-dir*8, -2, 3, 2.5, dir*.6+tw*.05, 0, Math.PI*2); ctx.fill(); }
         else { ctx.strokeStyle=d.color; ctx.lineWidth=1.5;
           ctx.beginPath(); ctx.moveTo(-dir*7,0); ctx.quadraticCurveTo(-dir*11, -2+tw, -dir*10, -6+tw); ctx.stroke(); }
@@ -1015,8 +1022,10 @@ export class Critter {
     else if (d.horns || (d.tail==='fluffy' && d.ears==='pointy')){
       // zorro ártico / cabrilla: cuerpo esponjoso con orejas puntiagudas
       ctx.fillStyle=d.color;
+      // F6: la cola esponjosa se mece con el viento
+      const foxTail = dir*.6 + fur*.18;
       ctx.beginPath(); ctx.ellipse(0, 1, 8, 5, 0, 0, Math.PI*2); ctx.fill();
-      ctx.beginPath(); ctx.ellipse(-dir*6, -1+bob*.5, 4, 3.5, 0, 0, Math.PI*2); ctx.fill(); // cola gruesa
+      ctx.beginPath(); ctx.ellipse(-dir*6, -1+bob*.5 - Math.abs(fur)*.8, 4, 3.5, foxTail, 0, Math.PI*2); ctx.fill(); // cola gruesa
       ctx.beginPath(); ctx.arc(dir*6, -3, 3.8, 0, Math.PI*2); ctx.fill();
       ctx.beginPath(); ctx.moveTo(dir*3,-5); ctx.lineTo(dir*4.5,-9); ctx.lineTo(dir*6.5,-5); ctx.closePath(); ctx.fill();
       ctx.beginPath(); ctx.moveTo(dir*6,-4.5); ctx.lineTo(dir*8,-8); ctx.lineTo(dir*8.5,-4); ctx.closePath(); ctx.fill();

@@ -485,10 +485,17 @@ export class Renderer {
             break;
           }
           case T.LEAF: {
+            // F6: la copa se mece con el viento (desplazamiento vertical sutil,
+            // más fuerte en ráfagas; ondulación por columna para ondas visibles)
+            const wv = game.renderer.wind();
+            const sway = Math.sin(game.time*1.6 + tx*0.8) * wv * 2.6
+                       + game.renderer.windGust() * Math.sin(game.time*3 + tx) * 2;
             ctx.fillStyle = 'rgba(0,0,0,.12)';
-            ctx.fillRect(sx+2, sy+2, 4, 4); ctx.fillRect(sx+9, sy+8, 4, 4);
+            ctx.fillRect(sx+2, sy+2+sway*0.4, 4, 4); ctx.fillRect(sx+9, sy+8+sway*0.4, 4, 4);
             ctx.fillStyle='rgba(120,200,90,.35)';
-            ctx.fillRect(sx+8, sy+1, 4, 3);
+            ctx.fillRect(sx+8, sy+1+sway, 4, 3);
+            ctx.fillStyle='rgba(80,170,70,.30)';
+            ctx.fillRect(sx+3, sy+10+sway*0.7, 4, 3);
             break;
           }
           case T.PLANK: {
@@ -836,6 +843,52 @@ export class Renderer {
 
   // ---------------- CLIMA (partículas por bioma) ----------------
   // weatherFlakes: estado persistente de partículas (lo alimenta game.updateWeather)
+  // F6: viento global compartido (-1..1) — árboles, hojas y pelaje lo consultan
+  wind(){ return this._windVal || 0; }
+  windGust(){ return this._windGust || 0; }
+  // hojas sueltas que el viento arrastra por la pantalla (independiente del clima)
+  _updateWindLeaves(dt){
+    if (!this._leaves) this._leaves = [];
+    const wv = this.wind();
+    // mantener ~10 hojas en pantalla; nacen de bordes/copas
+    while (this._leaves.length < 10){
+      const fromTop = Math.random() < 0.5;
+      this._leaves.push({
+        x: fromTop ? Math.random()*this.w : (wv >= 0 ? -12 : this.w+12),
+        y: fromTop ? -12 : Math.random()*this.h*0.8,
+        seed: Math.random()*10, spin: Math.random()*Math.PI*2,
+        hue: 20 + Math.random()*60,      // verdes a ocre
+        size: 2.5 + Math.random()*2,
+      });
+    }
+    for (const l of this._leaves){
+      const flutter = Math.sin((this._windT||0)*3 + l.seed*2);
+      l.x += (wv * (46 + Math.abs(this.windGust())*80) + flutter*14) * dt;
+      l.y += (16 + Math.sin(l.seed)*8 + flutter*10) * dt;
+      l.spin += (2 + Math.abs(wv)*4) * dt;
+      if (l.y > this.h+14 || l.x < -16 || l.x > this.w+16){
+        l.x = wv >= 0 ? -12 : this.w+12;
+        l.y = Math.random()*this.h*0.6;
+        l.seed = Math.random()*10;
+      }
+    }
+  }
+  drawWindLeaves(ctx, cam){
+    if (!this._leaves) return;
+    ctx.save();
+    for (const l of this._leaves){
+      const a = 0.55 + 0.25*Math.sin(l.spin);
+      ctx.fillStyle = `hsla(${l.hue|0}, 55%, 45%, ${a.toFixed(2)})`;
+      ctx.save();
+      ctx.translate(l.x, l.y);
+      ctx.rotate(l.spin);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, l.size, l.size*0.55, 0, 0, Math.PI*2);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
   initWeather(){
     this.weatherFlakes = [];
   }
@@ -846,6 +899,18 @@ export class Renderer {
     this._cloudT = (this._cloudT||0) + dt;  // F4.5: deriva de nubes
     this._birdT = (this._birdT||0) + dt;   // F6: aleteo/pasadas de aves
     this._ufoT  = (this._ufoT||0) + dt;    // F6: patrulla de naves alienígenas
+    // F6: VIENTO GLOBAL — ráfagas suaves con olas: base + 2 olas periódicas.
+    // wind() devuelve -1..1; lo usan árboles, hojas y pelaje para ondear.
+    this._windT = (this._windT||0) + dt;
+    const t = this._windT;
+    this._windBase = Math.sin(t*0.13) * 0.4 + Math.sin(t*0.31+1.7) * 0.25;
+    // ráfaga: pico suave cada ~9 s con duración corta
+    const gustPhase = (t % 9) / 9;
+    const gust = Math.exp(-Math.pow((gustPhase-0.5)*6, 2)) * (0.8 + 0.2*Math.sin(t*2.1));
+    this._windGust = gust * (Math.sin(t*0.07) > 0 ? 1 : -1);
+    this._windVal = Math.max(-1, Math.min(1, this._windBase + this._windGust*0.9));
+    // hojas sueltas arrastradas por el viento (siempre hay unas pocas en pantalla)
+    this._updateWindLeaves(dt);
     const b = BIOMES[biomeId];
     const w = b?.weather;
     if (!w || !w.type || w.type==='none' || w.type===null){

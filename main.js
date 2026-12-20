@@ -607,11 +607,22 @@ class Game {
   }
 
   // ---------- APUNTADO ----------
-  targetTile(){
+  targetTile(forMine=false){
     const p = this.player;
     let wx, wy;
     if (this.input.isMobile || !this.input.mouseActive){
-      wx = p.x + p.face*22; wy = p.y + 4;
+      // F6: apuntado Terraria-móvil — si delante no hay nada que picar,
+      // el objetivo baja al bloque bajo los pies (picar hacia abajo)
+      const front = { wx: p.x + p.face*22, wy: p.y + 4 };
+      const ftx = Math.floor(front.wx/TILE), fty = Math.floor(front.wy/TILE);
+      const frontTile = this.world.inBounds(ftx,fty) ? this.world.get(ftx,fty) : T.AIR;
+      const frontMinable = frontTile!==T.AIR && TILE_DEF[frontTile]?.hard !== Infinity;
+      if (frontMinable || !forMine){
+        wx = front.wx; wy = front.wy;
+      } else {
+        // bloque directamente bajo los pies (donde apoyo)
+        wx = p.x; wy = p.y + p.h/2 + 6;
+      }
     } else {
       const r = canvas.getBoundingClientRect();
       wx = this.input.mouseX * (this.renderer.w / r.width) + this.cam.x;
@@ -637,7 +648,7 @@ class Game {
   // ---------- MINAR ----------
   mine(dt){
     const p = this.player;
-    const {tx,ty} = this.targetTile();
+    const {tx,ty} = this.targetTile(true);   // F6: permite picar bajo los pies
     if (!this.world.inBounds(tx,ty)) return;
     const t = this.world.get(tx,ty);
     const d = TILE_DEF[t];
@@ -770,12 +781,27 @@ class Game {
     const info = itemInfo(it.key);
     if (!info || info.cat!=='tile') return;
     const p = this.player;
+    const tileId = parseInt(info.id);
+    const tileDefHere = TILE_DEF[tileId];
+    // F6: objetivo — el de enfrente; si no es colocable ahí, columna bajo los pies
+    // (así se hacen torres estilo Terraria: saltar + colocar debajo)
     let {tx,ty} = this.targetTile();
+    const colocableEn = (x,y)=>{
+      if (!this.world.inBounds(x,y)) return false;
+      const t0 = this.world.get(x,y);
+      return t0===T.AIR || TILE_DEF[t0]?.replaceable;
+    };
+    if (!colocableEn(tx,ty)){
+      const ptx = Math.floor(p.x/TILE);
+      // primer hueco bajo los pies dentro de la propia columna del jugador
+      const feetY = Math.floor((p.y + p.h/2 + 2)/TILE);
+      for (let yy = feetY; yy < feetY + 4; yy++){
+        if (colocableEn(ptx, yy)){ tx = ptx; ty = yy; break; }
+      }
+    }
     if (!this.world.inBounds(tx,ty)) return;
     // F6: colocación inteligente — si el objetivo flota sobre aire, el objeto
     // "cae" hasta el suelo (mesa, yunque, fogata… siempre apoyan en el suelo)
-    const tileId = parseInt(info.id);
-    const tileDefHere = TILE_DEF[tileId];
     if (tileDefHere && !tileDefHere.solid){
       let yy = ty;
       let guard = 0;
@@ -788,7 +814,13 @@ class Game {
     const tileHere = this.world.get(tx,ty);
     if (tileHere!==T.AIR && !TILE_DEF[tileHere]?.replaceable) return;
     const px0=p.x-p.w/2, px1=p.x+p.w/2, py0=p.y-p.h/2, py1=p.y+p.h/2;
-    if (tx*TILE < px1 && (tx+1)*TILE > px0 && ty*TILE < py1 && (ty+1)*TILE > py0 && tileDefHere && tileDefHere.solid) return;
+    // F6: colocar bajo los pies SÍ se permite (torre); solo se bloquea si el
+    // bloque sólido pisaría el cuerpo lateralmente
+    const tileBottom = ty*TILE, tileTop = (ty+1)*TILE;
+    if (tileDefHere && tileDefHere.solid &&
+        tx*TILE < px1 && (tx+1)*TILE > px0 &&
+        tileTop > py0 && tileBottom < py1 &&
+        tx !== Math.floor(p.x/TILE)) return;   // columna propia = torre, permitido
     this.world.set(tx,ty,tileId);
     this.world.recordEdit(tx,ty,tileId);
     this.inv.take(it.key, 1);
@@ -1872,6 +1904,32 @@ class Game {
     });
     this.bindOptions();
   }
+  // F6: portada animada — genera ascuas de lava sobre la imagen del menú.
+  // Posiciones fijas del río de lava detectadas en la portada: izquierda
+  // (x 0-20%, y 50-65%) y esquina inferior derecha (x 86-97%, y 75-92%).
+  _spawnMenuEmbers(){
+    const menu = $('menu');
+    if (!menu || menu.querySelector('.menu-ember')) return;   // ya generadas
+    const zones = [
+      { x:[0.00, 0.20], y:[0.50, 0.66], n:14 },   // río de lava izquierdo
+      { x:[0.84, 0.98], y:[0.74, 0.92], n:6 },    // lava inferior derecha
+    ];
+    for (const z of zones){
+      for (let i=0; i<z.n; i++){
+        const e = document.createElement('span');
+        e.className = 'menu-ember';
+        const sz = 3 + Math.random()*5;
+        e.style.left   = (z.x[0] + Math.random()*(z.x[1]-z.x[0]))*100 + '%';
+        e.style.top    = (z.y[0] + Math.random()*(z.y[1]-z.y[0]))*100 + '%';
+        e.style.width  = sz + 'px';
+        e.style.height = sz + 'px';
+        e.style.animationDuration = (3.2 + Math.random()*3.4) + 's';
+        e.style.animationDelay    = (-Math.random()*6) + 's';
+        menu.appendChild(e);
+      }
+    }
+  }
+
   updateRecordLabel(){
     const r = Save.record();
     $('menu-record').textContent = r.score > 0 ? `${fmt(r.score)} pts · Nv ${r.level}` : '—';
@@ -2116,7 +2174,7 @@ class Game {
       ctx.fillStyle='rgba(0,0,0,.2)';
       ctx.beginPath(); ctx.arc(sh.x-cam.x+1, sh.y-cam.y+1, 1.5, 0, Math.PI*2); ctx.fill();
     }
-    for (const c of this.critters) c.draw(ctx, cam);
+    for (const c of this.critters) c.draw(ctx, cam, this);
     for (const e of this.enemies) e.draw(ctx, cam, this);
     if (this.boss && !this.boss.dead) this.boss.draw(ctx, cam, this);
     this.drawNpcs(); // F4: NPCs + prompt E
@@ -2142,6 +2200,7 @@ class Game {
     this.renderer.drawLighting(ctx, this.world, cam, this);
     this.renderer.drawPlayerGlow(ctx, cam, this.player, this.world, this.biome);
     this.renderer.drawWeather(ctx);
+    this.renderer.drawWindLeaves(ctx, cam);   // F6: hojas arrastradas por el viento
     this.renderer.drawVibrance(ctx);
     this.drawJoystick(ctx);
   }
@@ -2188,6 +2247,7 @@ const game = new Game();
 window.__game = game;   // depuración
 game.refreshContinueBtn();
 $('menu').classList.add('on');
+game._spawnMenuEmbers();
 
 let last = performance.now();
 function loop(now){
