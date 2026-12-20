@@ -54,6 +54,8 @@ export class World {
     this.seed = String(seedStr);
     this.w = WORLD_W; this.h = WORLD_H;
     this.tiles = new Uint8Array(this.w * this.h);
+    this.fluid = new Uint8Array(this.w * this.h);  // F6.2: nivel de agua 1-8 por celda (0=seca)
+    this.fluidActive = [];                          // celdas con agua por simular (cola)
     this.edits = null;
     this.spawnX = 0; this.spawnY = 0;
     this.checkpoint = { x:0, y:0 };
@@ -61,6 +63,111 @@ export class World {
     this.discovered = new Set([0]); // regiones descubiertas (índices)
     this.altars = [];               // F5: altares de invocación de jefes
     this.generate();
+  }
+  // ---- F6.2: FLUIDOS (agua estilo Terraria) ----
+  // El agua vive en celdas WATER con nivel 1-8 en this.fluid.
+  // wake(x,y): programa esa celda (y vecinas) para el próximo paso de simulación.
+  wake(x,y){
+    if (!this.inBounds(x,y)) return;
+    const i = this.idx(x,y);
+    if (this.tiles[i]===T.WATER || this.fluid[i]>0 || TILE_DEF[this.tiles[i]]?.water){
+      if (this._wakeSet ? !this._wakeSet.has(i) : !this.fluidActive.includes(i)){
+        if (!this._wakeSet) this._wakeSet = new Set();
+        this._wakeSet.add(i);
+        this.fluidActive.push(i);
+      }
+    }
+  }
+  wakeArea(x,y){
+    this.wake(x,y); this.wake(x+1,y); this.wake(x-1,y); this.wake(x,y+1); this.wake(x,y-1);
+  }
+  // convierte una charca/cascada decorativa en agua viva al primer contacto
+  // (romper un bloque vecino, entrar nadando…): nivel 8 (celda llena)
+  activateWater(x,y){
+    if (!this.inBounds(x,y)) return false;
+    const i = this.idx(x,y);
+    const t = this.tiles[i];
+    if (t===T.WATER){ if (this.fluid[i]===0) this.fluid[i]=8; this.wake(x,y); return true; }
+    const d = TILE_DEF[t];
+    if (d && (d.waterfall || t===T.PUDDLE)){
+      this.tiles[i] = T.WATER; this.fluid[i] = 8;
+      this.recordEdit(x,y,T.WATER);
+      this.wakeArea(x,y);
+      return true;
+    }
+    return false;
+  }
+  // siembra agua en una celda de aire (llama del propio romper bloques)
+  pourWater(x,y){
+    if (!this.inBounds(x,y)) return false;
+    const i = this.idx(x,y);
+    if (this.tiles[i]!==T.AIR && !TILE_DEF[this.tiles[i]]?.replaceable) return false;
+    this.tiles[i] = T.WATER; this.fluid[i] = 8;
+    this.recordEdit(x,y,T.WATER);
+    this.wakeArea(x,y);
+    return true;
+  }
+  waterAt(x,y){
+    if (!this.inBounds(x,y)) return 0;
+    const i = this.idx(x,y);
+    return this.tiles[i]===T.WATER ? this.fluid[i] || 8 : 0;
+  }
+  // un paso del autómata: procesa la cola activa. dt en pasos (~cada 90 ms).
+  stepFluid(){
+    if (!this.fluidActive.length) return;
+    const cur = this.fluidActive;
+    this.fluidActive = []; this._wakeSet = new Set();
+    let ops = 0;
+    for (const i of cur){
+      if (ops > 400) { this.wake(i % this.w, (i / this.w)|0); continue; }  // presupuesto por paso
+      const x = i % this.w, y = (i / this.w)|0;
+      if (this.tiles[i] !== T.WATER){ this.fluid[i]=0; continue; }
+      let lvl = this.fluid[i] || 8;
+      // 1) filtrar hacia abajo (chorreo): celda de abajo aire/agua
+      const bi = this.idx(x, y+1);
+      if (y+1 < this.h){
+        const bt = this.tiles[bi];
+        const canFlow = bt===T.AIR || TILE_DEF[bt]?.water || TILE_DEF[bt]?.replaceable;
+        if (canFlow){
+          const bl = this.tiles[bi]===T.WATER ? (this.fluid[bi]||8) : 0;
+          const move = Math.min(lvl, 8 - bl);
+          if (move > 0){
+            if (this.tiles[bi]!==T.WATER){ this.tiles[bi]=T.WATER; this.recordEdit(x,y+1,T.WATER); }
+            this.fluid[bi] = bl + move; lvl -= move; ops++;
+            this.wake(x, y+1); this.wake(x, y+2);
+          }
+        } else if (bt===T.PUDDLE || bt===T.WATERFALL){
+          this.activateWater(x, y+1);   // charca decorativa → agua viva
+        }
+      }
+      if (lvl <= 0){ this.fluid[i]=0; this.tiles[i]=T.AIR; this.recordEdit(x,y,T.AIR); this.wake(x-1,y); this.wake(x+1,y); this.wake(x,y-1); continue; }
+      // 2) desborde lateral: reparte a los vecinos de igual nivel (menor primero)
+      for (const dx of [1,-1]){
+        const nx = x+dx; if (nx<0 || nx>=this.w) continue;
+        const ni = this.idx(nx, y);
+        const nt = this.tiles[ni];
+        const canSide = nt===T.AIR || TILE_DEF[nt]?.water || TILE_DEF[nt]?.replaceable;
+        if (canSide){
+          const nl = nt===T.WATER ? (this.fluid[ni]||8) : 0;
+          if (nl < lvl - 1){
+            const move = Math.min(lvl - nl - 1, lvl);
+            if (move > 0){
+              if (nt!==T.WATER){ this.tiles[ni]=T.WATER; this.recordEdit(nx,y,T.WATER); }
+              this.fluid[ni] = nl + Math.min(move, 8); lvl -= move; ops++;
+              this.wake(nx, y); this.wake(nx, y+1);
+              if (lvl <= 0) break;
+            }
+          }
+        } else if (nt===T.PUDDLE || nt===T.WATERFALL){
+          this.activateWater(nx, y);
+        }
+      }
+      if (lvl !== (this.fluid[i]||8)){
+        this.fluid[i] = lvl;
+        this.wake(x, y-1); this.wake(x, y+1); this.wake(x-1, y); this.wake(x+1, y);
+      }
+      if (lvl <= 0){ this.tiles[i]=T.AIR; this.fluid[i]=0; this.recordEdit(x,y,T.AIR); }
+    }
   }
   idx(x,y){ return y * this.w + x; }
   inBounds(x,y){ return x>=0 && y>=0 && x<this.w && y<this.h; }
@@ -510,6 +617,8 @@ export class World {
     for (const [idx, t] of map){
       const x = idx % this.w, y = Math.floor(idx / this.w);
       this.set(x, y, t);
+      // F6.2: agua guardada recupera su nivel y se re-despierta al cargar
+      if (t===T.WATER){ this.fluid[idx] = 8; this.wake(x,y); }
     }
   }
 }

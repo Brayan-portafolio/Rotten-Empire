@@ -9,14 +9,14 @@ import { T, TILE_DEF, ITEMS, RECIPES, itemInfo, SFX, ENEMY_DEF, LOOT, RARITY_COL
 import { BIOMES, BIOME_ORDER, pickWeighted } from './biomas.js';
 import { CRITTERS } from './critters.js';
 import { World, TILE } from './world.js';
-import { Player, Enemy, Critter, NPC, Particles, FloatTexts, moveCollide } from './entities.js';
+import { Player, Enemy, Critter, NPC, Particles, FloatTexts, moveCollide, Pet } from './entities.js';
 import { Boss } from './boss.js';
 import { Inventory, Crafting, Save, AudioSys, Options, SAVE_VERSION, toast } from './systems.js';
 import { DialogueSystem, QuestSystem, ReputationSystem, MemorySystem, StorySystem, checkCondition } from './rpg.js';
 import { NPCS, DIALOGUES, QUESTS, MEMORIES, STORY, FACTIONS } from './historia.js';
 import { Input } from './input.js';
 import { Renderer } from './render.js';
-import { clamp, xpForLevel, fmt, fmtTime, statsForLevel, abilitiesForLevel, ABILITIES } from './utils.js';
+import { clamp, xpForLevel, fmt, fmtTime, statsForLevel, abilitiesForLevel, ABILITIES, canPlaceTile } from './utils.js';
 
 // ---------- DOM ----------
 const $ = id => document.getElementById(id);
@@ -82,6 +82,11 @@ class Game {
     this.audio = new AudioSys(this.options);
     this.input = new Input(canvas, this);
     this.state = 'menu';   // menu | play | pause | dead | bag | craft | options | slots
+    this.buildMode = false;     // F6.2: modo construcción con zoom + cuadrícula
+    this.buildZoom = 0;         // 0→1 animación de zoom
+    this.buildDrag = null;      // celda bajo el dedo mientras arrastra
+    this.pet = null;            // F6.2: el gato mascota (se une al nivel 5)
+    this.petOwned = false;      // desbloqueado en el save
     this.time = 0; this.playedTime = 0;
     this.autosaveT = 0;
     this.particles = new Particles();
@@ -149,6 +154,7 @@ class Game {
 
   startPlay(fresh=false){
     this.state = 'play';
+    this.audio.stopMenuMusic();   // F6.2: la música épica se corta al empezar a jugar
     $('menu').classList.remove('on');
     $('hud').classList.add('on');
     $('pause').classList.remove('on');
@@ -207,6 +213,17 @@ class Game {
     this.mineTile = null;
     this._seenBiomes = new Set([s.biomeSeen||[]].flat());
     this.critterCollection = s.critterCollection || {}; // F3.4
+    // F6.2: el gato mascota — restaurarlo cerca del jugador
+    this.petOwned = !!(s.petOwned);
+    this._petName = s.petName || null;
+    if (this.petOwned){
+      this.pet = new Pet(this.player.x - 24, this.player.y);
+      if (this._petName) this.pet.name = this._petName;
+    } else if ((s.level||1) >= 5){
+      // partida antigua que ya superó el nivel 5 → el gato se une igualmente
+      this.unlockCat();
+      if (this._petName && this.pet) this.pet.name = this._petName;
+    }
     // F4: restaurar narrativa (guardado v4; v3 migra con narrativa vacía)
     this._savedRep = s.reputation || null;
     this._savedAct = s.currentAct || null;
@@ -252,6 +269,8 @@ class Game {
       zoneName: this.zoneName,
       biomeSeen: [...(this._seenBiomes||[])],
       critterCollection: this.critterCollection || {},   // F3.4: colección
+      petOwned: this.petOwned || false,                 // F6.2: gato mascota
+      petName: this.pet ? this.pet.name : (this._petName || null),
       discovered: [...(this.world?.discovered||[0])],      // F3.3: regiones descubiertas
       // ---- F4: narrativa ----
       flags: this.flags || {},
@@ -397,6 +416,10 @@ class Game {
       this.applyLevelStats();
       this.audio.play(SFX.level);
       this.updateHearts();
+      // F6.2: ¡el gato de la portada se une a ti al nivel 5!
+      if (this.level >= 5 && !this.petOwned){
+        this.unlockCat();
+      }
     }
     this.updateXpBar();
   }
@@ -407,10 +430,42 @@ class Game {
     $('lu-abil').textContent = ab ? `${ab.icon} Desbloqueado: ${ab.name} — ${ab.desc}` : '';
     $('lu-skill').textContent = (this.level % 5 === 0)
       ? `+1 punto de habilidad (total: ${this.availSkillPts+1}) — gástalo en la mochila`
-      : '';
-    $('levelup').classList.add('on');
+      : '';    $('levelup').classList.add('on');
     clearTimeout(this._luT);
     this._luT = setTimeout(()=> $('levelup').classList.remove('on'), ab ? 3200 : 1800);
+  }
+
+  // ---------- F6.2: EL GATO DE LA PORTADA (mascota) ----------
+  // Primera mascota coleccionable: se une al llegar a nivel 5.
+  // No combate, es invulnerable, dice "miau" y se puede acariciar y renombrar.
+  unlockCat(){
+    if (this.petOwned) return;
+    this.petOwned = true;
+    const p = this.player;
+    this.pet = new Pet(p.x - 30, p.y);
+    this.audio.play(SFX.capture);
+    this.audio.play(SFX.meow);
+    this.particles.burst(p.x-30, p.y-8, 18, '#ffd8a8', 80);
+    this.floatTexts.add(p.x-30, p.y-26, '🐱', '#ffd8a8');
+    toast('🐱 ¡El gato de la portada es tuyo! Primera mascota del reino', 3600);
+    toast('Acarícialo con E · ponle nombre en el diario (J)', 3600);
+    this.saveGame(true);
+  }
+  renamePet(){
+    if (!this.pet) return;
+    const name = prompt('¿Cómo se llama tu gato?', this.pet.name);
+    if (name !== null && name.trim()){
+      this.pet.name = name.trim().slice(0, 12);
+      this._petName = this.pet.name;   // persistir aunque el gato se reposicione
+      toast(`🐱 Ahora se llama ${this.pet.name}`, 1800);
+      this.saveGame(true);
+    }
+  }
+  petCat(){
+    if (!this.pet) return false;
+    const p = this.player;
+    if (Math.hypot(this.pet.x-p.x, this.pet.y-p.y) > 40) return false;
+    return this.pet.pet(this);
   }
 
   spendSkillPoint(stat){
@@ -685,13 +740,22 @@ class Game {
   breakTile(tx,ty){
     const t = this.world.get(tx,ty);
     const d = TILE_DEF[t];
-    if (t===T.AIR) return;
+    if (t===T.AIR || t===T.WATER) return;   // F6.2: el agua no se pica (Terraria)
     // Talado estilo Terraria: romper un tronco tumba el árbol entero
     if ([T.WOOD, T.PINE, T.JUNGLE_TREE, T.SWAMP_TREE].includes(t)){
       this.fellTree(tx,ty);
       return;
     }
     this._harvestTile(tx,ty,t,d);
+    // F6.2: agua Terraria — al romper un bloque, si al otro lado hay agua
+    // (charca/cascada/agua viva), se activa, se desborda y chorrea hacia aquí
+    for (const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const nx=tx+dx, ny=ty+dy;
+      const nt = this.world.get(nx,ny);
+      if (nt===T.WATER) this.world.wake(nx,ny);
+      else if (nt===T.PUDDLE || nt===T.WATERFALL) this.world.activateWater(nx,ny);
+    }
+    this.world.wake(tx, ty);   // el hueco puede recibir agua del paso siguiente
     this.updateStationNear();
   }
 
@@ -773,6 +837,74 @@ class Game {
     if (blocks > 0) toast(`🪓 Árbol talado (+${blocks} bloques)`, 1400);
     this.mineTile = null;
     this.updateStationNear();
+  }
+
+  // F6.2: modo construcción estilo Terraria — zoom + cuadrícula de colocación.
+  // Se activa manteniendo pulsado COLOCAR con un material de construcción
+  // seleccionado (troncos, tablas, tierra…). Tocar una casilla del grid
+  // coloca el bloque ahí; arrastrar coloca en serie.
+  toggleBuildMode(force){
+    const want = force ?? !this.buildMode;
+    if (want){
+      const it = this.selectedItem();
+      const info = it ? itemInfo(it.key) : null;
+      if (!info || info.cat!=='tile' || !it.n){
+        this.toast('Selecciona un material de construcción 🧱', 1600);
+        this.sfx('error');
+        return;
+      }
+      this.buildMode = true;
+      this.sfx('ui');
+      this.toast('🧱 Modo construir: toca las casillas · B para salir', 2200);
+    } else {
+      this.buildMode = false;
+      this.buildDrag = null;
+      this.sfx('ui');
+    }
+  }
+
+  // ¿es válido colocar el tile seleccionado en (tx,ty)? (reutiliza las reglas de place)
+  _canPlaceAt(tx,ty,tileId,tileDefHere){
+    // F6.2: reglas compartidas con los tests (utils.canPlaceTile)
+    return canPlaceTile(this.world, this.player, TILE_DEF, T, tx, ty, tileId);
+  }
+
+  // colocar en la casilla del grid que se ha tocado
+  placeAt(tx,ty){
+    const it = this.selectedItem();
+    if (!it || it.n <= 0) return;
+    const info = itemInfo(it.key);
+    if (!info || info.cat!=='tile') return;
+    const tileId = parseInt(info.id);
+    const tileDefHere = TILE_DEF[tileId];
+    if (!this._canPlaceAt(tx,ty,tileId,tileDefHere)) return;
+    this.world.set(tx,ty,tileId);
+    this.world.recordEdit(tx,ty,tileId);
+    this.inv.take(it.key, 1);
+    this.audio.play(SFX.place);
+    this.particles.burst(tx*TILE+8, ty*TILE+8, 3, '#fff', 30);
+    this.updateHotbar();
+    if (tileDefHere && tileDefHere.checkpoint){
+      this.world.checkpoint = { x: tx*TILE+8, y: ty*TILE-14 };
+      toast('🏕️ Punto de control establecido', 1800);
+    }
+    this.updateStationNear();
+    if (it.n <= 0) this.toggleBuildMode(false);   // se acabó el material → salir
+  }
+
+  // celda del grid de construcción bajo un punto de pantalla
+  buildCellAt(clientX, clientY){
+    const r = canvas.getBoundingClientRect();
+    const zs = this.renderer.scale ?? 1;
+    const p = this.player;
+    // pantalla → mundo con el MISMO zoom que el render (centrado en el jugador):
+    // render: ctx.translate(ox,oy); ctx.scale(zs) sobre coords cam-relativas,
+    // así que world = cam + (pantalla - ox)/zs
+    const cx = p.x - this.cam.x, cy = p.y - this.cam.y;
+    const ox = cx - cx*zs, oy = cy - cy*zs;
+    const wx = ((clientX - r.left) * (this.renderer.w / r.width) - ox) / zs + this.cam.x;
+    const wy = ((clientY - r.top) * (this.renderer.h / r.height) - oy) / zs + this.cam.y;
+    return { tx: Math.floor(wx/TILE), ty: Math.floor(wy/TILE), wx, wy };
   }
 
   place(){
@@ -1254,6 +1386,25 @@ class Game {
         <span class="bar"><i style="width:${pct}%; background:${f.color}"></i></span>
         <span>${tier.name} (${v})</span></div>`;
     }
+    // F6.2: mascota — el gato de la portada (nivel 5) con renombrado
+    const petBox = document.createElement('div');
+    petBox.style.cssText = 'margin-top:12px; padding:8px; border:1px solid #6a5a3a; border-radius:6px; background:rgba(30,24,16,.5);';
+    if (this.petOwned && this.pet){
+      petBox.innerHTML = `<div style="color:#e8b23a; font-size:.72rem; letter-spacing:2px; margin-bottom:6px;">MASCOTA</div>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span style="font-size:1.4rem;">🐱</span>
+          <div style="flex:1;">
+            <div style="color:#f0e4c8; font-weight:bold;">${this.pet.name}</div>
+            <div style="color:#a08c68; font-size:.74rem;">Gato real · invulnerable · dice miau · acaríciale con E</div>
+          </div>
+          <button id="btn-rename-pet" style="background:#5a4a2a; color:#f0e4c8; border:1px solid #8a7a4a; border-radius:4px; padding:4px 8px; font-size:.78rem; cursor:pointer;">✏️ Nombre</button>
+        </div>`;
+      rep.appendChild(petBox);
+      petBox.querySelector('#btn-rename-pet')?.addEventListener('click', ()=> this.renamePet());
+    } else {
+      petBox.innerHTML = `<div style="color:#6a5a3a; font-size:.78rem; font-style:italic;">🐾 Mascota: el gato de la portada se unirá a ti al alcanzar el nivel 5.</div>`;
+      rep.appendChild(petBox);
+    }
     $('journal').classList.add('on');
   }
 
@@ -1360,6 +1511,18 @@ class Game {
 
   interact(){
     const p = this.player;
+    // 0a) F6.2: el gato mascota — acariciar (toque corto) / renombrar (si acariciaste hace <1.5 s)
+    if (this.pet && Math.hypot(this.pet.x-p.x, this.pet.y-p.y) < 40){
+      const now = this.time;
+      if (this._lastPetTap && now - this._lastPetTap < 1.5){
+        this.renamePet();
+        this._lastPetTap = null;
+      } else {
+        this.petCat();
+        this._lastPetTap = now;
+      }
+      return;
+    }
     // 0b) F5: altar de jefe cercano → invocar (si no está vencido y hay nivel)
     if (this.world.altars?.length && !this.boss){
       for (const a of this.world.altars){
@@ -1871,6 +2034,7 @@ class Game {
       this.state='menu';
       $('pause').classList.remove('on'); $('hud').classList.remove('on');
       $('menu').classList.add('on');
+      this.audio.startMenuMusic();   // F6.2: la música vuelve al menú
       this.refreshContinueBtn();
       this.updateRecordLabel();
     });
@@ -1911,8 +2075,8 @@ class Game {
     const menu = $('menu');
     if (!menu || menu.querySelector('.menu-ember')) return;   // ya generadas
     const zones = [
-      { x:[0.00, 0.20], y:[0.50, 0.66], n:14 },   // río de lava izquierdo
-      { x:[0.84, 0.98], y:[0.74, 0.92], n:6 },    // lava inferior derecha
+      { x:[0.60, 0.71], y:[0.08, 0.30], n:12 },   // cascada de lava (derecha)
+      { x:[0.00, 0.15], y:[0.43, 0.62], n:8 },   // río de lava izquierdo
     ];
     for (const z of zones){
       for (let i=0; i<z.n; i++){
@@ -1938,6 +2102,10 @@ class Game {
   // ---------- BUCLE ----------
   update(dt){
     this.time += dt;
+    // F6.2: música épica del menú — suena en el menú, se CORTA al jugar
+    if (this.state==='menu'){
+      this.audio.retryMenuMusic();          // reintentar si el autoplay fue bloqueado
+    }
     // ---- F6: ciclo día/noche LARGO (estilo Terraria): 90 min de día + 90 min de noche ----
     // 10800 s = 3 h reales el ciclo completo; dayTime sigue siendo 0-1
     const prevDayTime = this.dayTime ?? 0.25;
@@ -1973,6 +2141,8 @@ class Game {
     const p = this.player;
     const input = this.input.poll();
     p.update(dt, input, this.world, this);
+    // F6.2: el gato mascota te sigue (no combate, invulnerable)
+    if (this.pet) this.pet.update(dt, this.world, this);
 
     // acciones
     const btnAttackHeld = this.input.btns.attack || this.input.mouseDown;
@@ -1992,6 +2162,15 @@ class Game {
     }
     if (this.input.rightDown) this.place();
     if (this.input.keys['KeyE']) this.interact();
+    // F6.2: B alterna el modo construcción; animación suave de zoom
+    if (this.input.keys['KeyB'] && !this._keyBHeld){
+      this._keyBHeld = true;
+      if (!this.buildMode) this.toggleBuildMode(true);
+      else this.toggleBuildMode(false);
+    }
+    if (!this.input.keys['KeyB']) this._keyBHeld = false;
+    this.buildZoom += ((this.buildMode ? 1 : 0) - this.buildZoom) * Math.min(1, 8*dt);
+    this.renderer.scale = 1 + this.buildZoom * 0.35;   // zoom 1 → 1.35
 
     // monedas
     for (const c of this.coinsList){
@@ -2135,11 +2314,28 @@ class Game {
     // clima del bioma (nieve, lluvia, hojas, arena, ceniza, pétalos...)
     this.renderer.updateWeather(dt, playerBiome);
     this.renderer._weatherBiome = playerBiome;
+
+    // F6.2: simulación de agua viva (desborde/chorreo) — 1 paso cada 90 ms
+    this._fluidT = (this._fluidT || 0) + dt;
+    if (this._fluidT >= 0.09){
+      this._fluidT = 0;
+      this.world.stepFluid();
+    }
     this.draw();
   }
 
   draw(){
     const ctx = this.renderer.ctx, cam = this.cam;
+    // F6.2: zoom del modo construcción — escala centrada en el jugador
+    const zs = this.renderer.scale ?? 1;
+    if (zs > 1.001){
+      const p = this.player;
+      const cx = p.x - cam.x, cy = p.y - cam.y;       // jugador en pantalla
+      const ox = cx - cx*zs, oy = cy - cy*zs;          // desplazamiento del zoom
+      ctx.save();
+      ctx.setTransform(DPR*zs, 0, 0, DPR*zs, DPR*ox, DPR*oy);
+    }
+    this._zoomed = zs > 1.001;
     this.renderer.drawBackground(ctx, cam, this.biome, this);
     this.renderer.drawTiles(ctx, this.world, cam, this);
     // drops
@@ -2175,6 +2371,7 @@ class Game {
       ctx.beginPath(); ctx.arc(sh.x-cam.x+1, sh.y-cam.y+1, 1.5, 0, Math.PI*2); ctx.fill();
     }
     for (const c of this.critters) c.draw(ctx, cam, this);
+    if (this.pet) this.pet.draw(ctx, cam, this);   // F6.2: gato mascota
     for (const e of this.enemies) e.draw(ctx, cam, this);
     if (this.boss && !this.boss.dead) this.boss.draw(ctx, cam, this);
     this.drawNpcs(); // F4: NPCs + prompt E
@@ -2202,7 +2399,60 @@ class Game {
     this.renderer.drawWeather(ctx);
     this.renderer.drawWindLeaves(ctx, cam);   // F6: hojas arrastradas por el viento
     this.renderer.drawVibrance(ctx);
+    // F6.2: restaurar la transformación antes del HUD (joystick/grid UI)
+    if (this._zoomed) ctx.restore();
+    if (this.buildMode) this.drawBuildGrid(ctx);
     this.drawJoystick(ctx);
+  }
+
+  // F6.2: cuadrícula de construcción estilo Terraria — recuadros colocables
+  // alrededor del jugador, casilla tocada resaltada
+  drawBuildGrid(ctx){
+    const p = this.player, cam = this.cam;
+    const R = 4;   // radio del grid en celdas (9×9)
+    const ptx = Math.floor(p.x/TILE), pty = Math.floor(p.y/TILE);
+    const zs = this.renderer.scale ?? 1;
+    ctx.save();
+    if (zs > 1.001){
+      const cx = p.x - cam.x, cy = p.y - cam.y;
+      ctx.setTransform(DPR*zs, 0, 0, DPR*zs, DPR*(cx - cx*zs), DPR*(cy - cy*zs));
+    }
+    for (let dy=-R; dy<=R; dy++){
+      for (let dx=-R; dx<=R; dx++){
+        const tx = ptx+dx, ty = pty+dy;
+        const dist = Math.abs(dx) + Math.abs(dy);
+        if (dist > R+1) continue;                      // grid romboidal (Terraria)
+        if (!this.world.inBounds(tx,ty)) continue;
+        const it = this.selectedItem();
+        const info = it ? itemInfo(it.key) : null;
+        const tileId = info && info.cat==='tile' ? parseInt(info.id) : -1;
+        const ok = tileId>=0 && this._canPlaceAt(tx,ty,tileId,TILE_DEF[tileId]) && it.n>0;
+        const sx = tx*TILE - cam.x, sy = ty*TILE - cam.y;
+        // recuadro
+        ctx.strokeStyle = ok ? 'rgba(160,255,170,.55)' : 'rgba(255,110,110,.35)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(sx+0.5, sy+0.5, TILE-1, TILE-1);
+        // celda tocada/actual: relleno suave
+        if (this.buildDrag && this.buildDrag.tx===tx && this.buildDrag.ty===ty){
+          ctx.fillStyle = ok ? 'rgba(160,255,170,.35)' : 'rgba(255,110,110,.3)';
+          ctx.fillRect(sx+1, sy+1, TILE-2, TILE-2);
+        }
+      }
+    }
+    // alcance circular suave alrededor del jugador
+    ctx.strokeStyle = 'rgba(255,255,255,.22)';
+    ctx.setLineDash([4,4]);
+    ctx.beginPath();
+    ctx.arc(p.x-cam.x, p.y-cam.y, (R+0.5)*TILE, 0, Math.PI*2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+    // etiqueta (fuera del zoom, es UI)
+    ctx.fillStyle = 'rgba(255,255,255,.85)';
+    ctx.font = 'bold 12px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('🧱 CONSTRUIR — toca una casilla · B/botón para salir', this.renderer.w/2, 26);
+    ctx.textAlign = 'left';
   }
 
   drawJoystick(ctx){
@@ -2248,6 +2498,12 @@ window.__game = game;   // depuración
 game.refreshContinueBtn();
 $('menu').classList.add('on');
 game._spawnMenuEmbers();
+// F6.2: música épica del menú — el autoplay necesita un clic/toque del usuario;
+// se arranca en el primer input y se reintenta en cada frame del menú
+game.audio.startMenuMusic();
+window.addEventListener('pointerdown', function unlockMenuMusic(){
+  game.audio.retryMenuMusic();
+}, { passive:true });
 
 let last = performance.now();
 function loop(now){

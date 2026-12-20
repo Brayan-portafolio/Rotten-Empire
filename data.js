@@ -11,50 +11,51 @@ export const T = {
   SANDSTONE:21, CACTUS:22, CAMPFIRE:23, GLASS:24,
   SNOW:25, ICE:26, MARBLE:27, PINE:28, RUIN_BRICK:29, CITY_BRICK:30,
   GOLD_BRICK:31, CASTLE_BRICK:32, JUNGLE_TREE:33, VINE:34, SWAMP_TREE:35, PUDDLE:36,
-  WATERFALL:37, BOSS_ALTAR:38,
+  WATERFALL:37, BOSS_ALTAR:38, WATER:39,
 };
 
 export const TILE_DEF = {
   [T.AIR]:       { name:'Aire', solid:false },
   [T.GRASS]:     { name:'Hierba',  solid:true,  col:'#4a9c3a', top:'#6cc24a', hard:250, drop:'tile:2', hp:35, tool:0 },
   [T.DIRT]:      { name:'Tierra',  solid:true,  col:'#7d5a36', hard:200, drop:'tile:2', hp:30, tool:0 },
-  [T.STONE]:     { name:'Roca',    solid:true,  col:'#8f8f96', hard:400, drop:'tile:3', hp:60, tool:1 },
+  [T.STONE]:     { name:'Roca',    solid:true,  col:'#8f8f96', hard:400, drop:'tile:3', hp:60, tool:0 },
   [T.WOOD]:      { name:'Tronco',  solid:false, col:'#8a6438', hard:300, drop:'tile:4', hp:45, tool:0, background:true }, // QOL: árbol de fondo, camina libre, pica con puños (estilo Terraria)
   [T.LEAF]:      { name:'Hojas',   solid:false, col:'#3f8f34', hard:80,  drop:'tile:5', hp:8, tool:0, chance:.4 },
   [T.PLANK]:     { name:'Tablas',  solid:true,  col:'#bd8f4a', hard:220, drop:'tile:6', hp:30, tool:0 },
   [T.SAND]:      { name:'Arena',   solid:true,  col:'#e8cf8a', hard:150, drop:'tile:7', hp:22, tool:0 },
-  [T.COAL]:      { name:'Carbón',  solid:true,  col:'#4a4a52', spark:'#d8d8e0', hard:500, drop:'mat:coal', hp:70, tool:1, n:[1,2] },
-  [T.IRON]:      { name:'Hierro',  solid:true,  col:'#c4a488', spark:'#f0dcc8', hard:800, drop:'tile:9', hp:100, tool:2 },
-  [T.GOLD]:      { name:'Oro',     solid:true,  col:'#e0bb30', spark:'#fff0a0', hard:1100, drop:'tile:10', hp:130, tool:2 },
-  [T.GEM]:       { name:'Gema',    solid:true,  col:'#9a52e8', spark:'#d8a8ff', hard:1400, drop:'mat:gem', hp:160, tool:2 },
+  [T.COAL]:      { name:'Carbón',  solid:true,  col:'#4a4a52', spark:'#d8d8e0', hard:500, drop:'mat:coal', hp:70, tool:0, n:[1,2] },
+  [T.IRON]:      { name:'Hierro',  solid:true,  col:'#c4a488', spark:'#f0dcc8', hard:800, drop:'tile:9', hp:100, tool:1 },
+  [T.GOLD]:      { name:'Oro',     solid:true,  col:'#e0bb30', spark:'#fff0a0', hard:1100, drop:'tile:10', hp:130, tool:1 },
+  [T.GEM]:       { name:'Gema',    solid:true,  col:'#9a52e8', spark:'#d8a8ff', hard:1400, drop:'mat:gem', hp:160, tool:1 },
   [T.BEDROCK]:   { name:'Roca madre', solid:true, col:'#2c2833', hard:Infinity, drop:null, hp:Infinity, tool:9 },
   [T.TORCH]:     { name:'Antorcha', solid:false, col:'#ffcc55', light:true, hard:60, drop:'tile:13', hp:6, tool:0 },
   [T.WORKBENCH]: { name:'Mesa de trabajo', solid:false, col:'#b5854a', station:'craft', hard:250, drop:'tile:14', hp:30, tool:0 },
-  [T.FURNACE]:   { name:'Horno',   solid:false, col:'#8a8a92', station:'smelt', light:true, hard:400, drop:'tile:15', hp:50, tool:1 },
+  [T.FURNACE]:   { name:'Horno',   solid:false, col:'#8a8a92', station:'smelt', light:true, hard:400, drop:'tile:15', hp:50, tool:0 },
   [T.CAVE_FLOWER]:{name:'Flor de caverna', solid:false, col:'#8ad0ff', light:true, hard:40, drop:'tile:16', hp:4, tool:0 },
   [T.MUSHROOM]:  { name:'Champiñón', solid:false, col:'#d96a6a', light:true, hard:40, drop:'tile:17', hp:4, tool:0 },
   [T.COBWEB]:    { name:'Telaraña', solid:false, col:'#d8d8e8', hard:70, drop:'tile:18', hp:7, tool:0 },
-  [T.ANVIL]:     { name:'Yunque',  solid:false, col:'#5a5a66', station:'forge', light:true, hard:600, drop:'tile:19', hp:70, tool:1 },
+  [T.ANVIL]:     { name:'Yunque',  solid:false, col:'#5a5a66', station:'forge', light:true, hard:600, drop:'tile:19', hp:70, tool:0 },
   [T.LAVA]:      { name:'Lava',    solid:false, col:'#ff6a1a', hazard:40, dmgType:'fire', hard:Infinity, drop:null, hp:Infinity, tool:9 },
-  [T.SANDSTONE]: { name:'Arenisca', solid:true,  col:'#d4b678', hard:300, drop:'tile:21', hp:45, tool:1 },
+  [T.SANDSTONE]: { name:'Arenisca', solid:true,  col:'#d4b678', hard:300, drop:'tile:21', hp:45, tool:0 },
   [T.CACTUS]:    { name:'Cactus',  solid:true,  col:'#54b054', hard:180, drop:'tile:22', hp:25, tool:0 },
   [T.CAMPFIRE]:  { name:'Fogata',  solid:false, col:'#ff8a3a', light:true, checkpoint:true, hard:120, drop:'tile:23', hp:14, tool:0 },
   [T.GLASS]:     { name:'Vidrio',  solid:true,  col:'rgba(180,220,240,.45)', hard:110, drop:'tile:24', hp:14, tool:0 },
   // --- Fase 3 ---
   [T.SNOW]:      { name:'Nieve',   solid:true,  col:'#eef4ff', top:'#ffffff', hard:110, drop:'tile:25', hp:16, tool:0 },
-  [T.ICE]:       { name:'Hielo',   solid:true,  col:'#a8d8f0', top:'#d0ecfa', hard:220, drop:'tile:26', hp:30, tool:1, slippery:true },
-  [T.MARBLE]:    { name:'Mármol',  solid:true,  col:'#e8e4dc', top:'#f4f2ec', hard:420, drop:'tile:27', hp:55, tool:1 },
+  [T.ICE]:       { name:'Hielo',   solid:true,  col:'#a8d8f0', top:'#d0ecfa', hard:220, drop:'tile:26', hp:30, tool:0, slippery:true },
+  [T.MARBLE]:    { name:'Mármol',  solid:true,  col:'#e8e4dc', top:'#f4f2ec', hard:420, drop:'tile:27', hp:55, tool:0 },
   [T.PINE]:      { name:'Pino',    solid:false, col:'#2a5a3a', hard:240, drop:'tile:4', hp:40, tool:0, background:true }, // árbol de fondo
-  [T.RUIN_BRICK]:{ name:'Ladrillo en ruinas', solid:true, col:'#6a6a78', hard:340, drop:'tile:29', hp:48, tool:1 },
-  [T.CITY_BRICK]:{ name:'Ladrillo urbano', solid:true, col:'#7a6448', hard:380, drop:'tile:30', hp:52, tool:1 },
-  [T.GOLD_BRICK]:{ name:'Ladrillo dorado', solid:true, col:'#d8b850', hard:500, drop:'tile:31', hp:65, tool:1 },
-  [T.CASTLE_BRICK]:{ name:'Sillería de castillo', solid:true, col:'#5a5a70', hard:600, drop:'tile:32', hp:75, tool:2 },
+  [T.RUIN_BRICK]:{ name:'Ladrillo en ruinas', solid:true, col:'#6a6a78', hard:340, drop:'tile:29', hp:48, tool:0 },
+  [T.CITY_BRICK]:{ name:'Ladrillo urbano', solid:true, col:'#7a6448', hard:380, drop:'tile:30', hp:52, tool:0 },
+  [T.GOLD_BRICK]:{ name:'Ladrillo dorado', solid:true, col:'#d8b850', hard:500, drop:'tile:31', hp:65, tool:0 },
+  [T.CASTLE_BRICK]:{ name:'Sillería de castillo', solid:true, col:'#5a5a70', hard:600, drop:'tile:32', hp:75, tool:1 },
   [T.JUNGLE_TREE]:{ name:'Árbol tropical', solid:false, col:'#4a8a3a', hard:320, drop:'tile:4', hp:50, tool:0, background:true }, // árbol de fondo
   [T.VINE]:      { name:'Liana',   solid:false, col:'#3f8f34', hard:70, drop:'tile:16', hp:6, tool:0 },  // da fibra
   [T.SWAMP_TREE]:{ name:'Árbol del pantano', solid:false, col:'#4a5a34', hard:280, drop:'tile:4', hp:45, tool:0, background:true }, // árbol de fondo
-  [T.PUDDLE]:    { name:'Charca',  solid:false, col:'#4a6a4a', hazard:0, hard:80, drop:'tile:2', hp:8, tool:0 }, // decorativa, no daña
-  [T.WATERFALL]: { name:'Cascada', solid:false, col:'#7ab8e0', hazard:0, hard:60, drop:null, hp:6, tool:0, waterfall:true, replaceable:true }, // agua cayendo
-  [T.BOSS_ALTAR]: { name:'Altar de invocación', solid:false, col:'#c8a0ff', hard:400, drop:null, hp:40, tool:1, altar:true, light:true }, // F5: invoca al jefe del bioma
+  [T.PUDDLE]:    { name:'Charca',  solid:false, col:'#4a6a4a', hazard:0, hard:80, drop:'tile:2', hp:8, tool:0, swim:true, replaceable:true }, // agua viva: nadas al entrar
+  [T.WATERFALL]: { name:'Cascada', solid:false, col:'#7ab8e0', hazard:0, hard:60, drop:null, hp:6, tool:0, waterfall:true, replaceable:true, swim:true }, // agua cayendo
+  [T.WATER]:     { name:'Agua', solid:false, col:'#3a78c8', water:true, hard:Infinity, drop:null, hp:Infinity, tool:9, replaceable:true, swim:true }, // no se pica: fluye como en Terraria
+  [T.BOSS_ALTAR]: { name:'Altar de invocación', solid:false, col:'#c8a0ff', hard:400, drop:null, hp:40, tool:0, altar:true, light:true }, // F5: invoca al jefe del bioma
 };
 
 // ---------------- BIOMAS ----------------
@@ -115,9 +116,9 @@ export const ITEMS = {
     esquirla_runa: { name:'Runa del Pacto', icon:'🔯', rarity:'epic', desc:'Una runa del ritual prohibido. Se oye un susurro al sostenerla.' },
   },
   tool: {
-    wood_pick:   { name:'Pico de madera',  icon:'⛏️', rarity:'common', dmg:5,  speed:1.0, range:3.6, desc:'Pica tierra y madera.' },
-    stone_pick:  { name:'Pico de piedra',  icon:'⛏️', rarity:'common', dmg:7,  speed:1.3, range:3.9, desc:'Pica piedra.' },
-    iron_pick:   { name:'Pico de hierro',  icon:'⛏️', rarity:'rare', dmg:10, speed:1.7, range:4.2, desc:'Pica oro y gemas.' },
+    wood_pick:   { name:'Pico de madera',  icon:'⛏️', rarity:'common', dmg:5,  speed:1.0, range:3.6, desc:'Pica tierra, madera y roca.' },
+    stone_pick:  { name:'Pico de piedra',  icon:'⛏️', rarity:'common', dmg:7,  speed:1.3, range:3.9, desc:'Pica roca, hierro y ladrillos.' },
+    iron_pick:   { name:'Pico de hierro',  icon:'⛏️', rarity:'rare', dmg:10, speed:1.7, range:4.2, desc:'Pica oro y gemas rápido.' },
     steel_pick:  { name:'Pico de acero',   icon:'⛏️', rarity:'epic', dmg:16, speed:2.2, range:4.6, desc:'Devora la roca.' },
     wood_sword:  { name:'Espada de madera', icon:'🗡️', rarity:'common', dmg:9,  kb:5, dur:60,  desc:'Mejor que las manos.' },
     stone_sword: { name:'Espada de piedra', icon:'🗡️', rarity:'common', dmg:14, kb:6, dur:90,  desc:'Con filo tallado.' },
@@ -390,6 +391,9 @@ export const SFX = {
   level:  { f:523, seq:[523,659,784,1046], dur:.1, type:'triangle', vol:.2 },
   ui:     { f:600, slide:640, dur:.05, type:'sine', vol:.1 },
   craft:  { f:392, seq:[392,494,587], dur:.09, type:'triangle', vol:.16 },
+  // F6.2: gato mascota
+  meow:   { f:820, slide:560, dur:.22, type:'sawtooth', vol:.12 },   // ¡miau!
+  purr:   { f:120, slide:90,  dur:.5,  type:'triangle', vol:.1  },   // ronroneo
 };
 
 export const RARITY_COLORS = { common:'#cbbf9a', rare:'#7ab0d8', epic:'#b07ad8', legendary:'#e8b23a' };

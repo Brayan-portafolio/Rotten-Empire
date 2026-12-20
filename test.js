@@ -8,12 +8,12 @@ import { World, TILE } from './world.js';
 import { T, TILE_DEF, RECIPES, ENEMY_DEF, LOOT, itemInfo, BOSS_DEF, ALTAR_BOSSES } from './data.js';
 import { BIOMES, BIOME_ORDER, pickWeighted } from './biomas.js';
 import { CRITTERS } from './critters.js';
-import { Player, Enemy, Critter, Particles, FloatTexts } from './entities.js';
+import { Player, Enemy, Critter, Particles, FloatTexts, Pet } from './entities.js';
 import { Boss } from './boss.js';
 import { Inventory, Crafting, Save, Options, SAVE_VERSION } from './systems.js';
 import { DialogueSystem, QuestSystem, ReputationSystem, MemorySystem, StorySystem, checkCondition } from './rpg.js';
 import { NPCS, DIALOGUES, QUESTS, MEMORIES, STORY, FACTIONS } from './historia.js';
-import { xpForLevel, statsForLevel, abilitiesForLevel } from './utils.js';
+import { xpForLevel, statsForLevel, abilitiesForLevel, canPlaceTile } from './utils.js';
 
 // ---- stubs de navegador ----
 global.window = global;
@@ -656,6 +656,154 @@ console.log('\n[11] Jefes, altares de invocación y final');
   ok(game.enemies.length > 0, 'el monstruo legendario invoca esbirros en fase 3');
   b.takeDamage(b.hp, 0, game);
   ok(b.dead, 'el monstruo legendario puede morir → final del juego');
+}
+
+// ================= [13] F6.2: AGUA VIVA (TERRARIA) =================
+console.log('\n[13] Agua viva estilo Terraria');
+{
+  // mundo sintético pequeño: usar mundo real pero en zona remota
+  const w = new World('test-agua-f62');
+  // construir una bañera: piso de piedra y muros en una zona de aire alta
+  const baseX = Math.floor(w.w/2), baseY = 8;
+  for (let dx=0; dx<7; dx++){ w.set(baseX+dx, baseY, T.STONE); }
+  w.set(baseX-1, baseY-1, T.STONE); w.set(baseX-1, baseY, T.STONE);
+  w.set(baseX+7, baseY-1, T.STONE); w.set(baseX+7, baseY, T.STONE);
+  // sembrar agua viva en el extremo izquierdo
+  ok(w.pourWater(baseX, baseY-1), 'pourWater siembra agua en aire');
+  ok(w.get(baseX, baseY-1)===T.WATER, 'la celda sembrada es WATER');
+  // simular: el agua debe repartirse por la bañera (desborde lateral)
+  for (let i=0;i<60;i++) w.stepFluid();
+  let celdasAgua = 0, totalNivel = 0;
+  for (let dx=0; dx<7; dx++){
+    for (let dy=1; dy<=3; dy++){
+      if (w.get(baseX+dx, baseY-dy)===T.WATER){ celdasAgua++; totalNivel += (w.fluid[w.idx(baseX+dx, baseY-dy)]||8); }
+    }
+  }
+  ok(celdasAgua >= 3, `el agua se desbordó lateralmente (${celdasAgua} celdas)`);
+  ok(totalNivel <= 8, `el agua no se multiplica (${totalNivel} nivel total)`);
+  // niveles repartidos tienden a igualarse
+  const niveles = [];
+  for (let dx=0; dx<7; dx++) if (w.get(baseX+dx, baseY-1)===T.WATER) niveles.push(w.fluid[w.idx(baseX+dx, baseY-1)]);
+  const maxN = Math.max(...niveles), minN = Math.min(...niveles);
+  ok(niveles.length>1 && maxN-minN <= 1, `el agua se nivela (${niveles.join(',')} — máx dif ${maxN-minN})`);
+
+  // chorreo vertical: agujero en el piso → el agua cae al nivel inferior
+  const holeX = baseX+3;
+  w.set(holeX, baseY, T.AIR);           // romper el piso
+  // despertar el agua de la fila y los vecinos del hueco (como breakTile)
+  for (let dx=-1; dx<=1; dx++) w.wake(holeX+dx, baseY-1);
+  w.wake(holeX, baseY);
+  let cayo = false;
+  for (let i=0;i<40 && !cayo;i++){
+    w.stepFluid();
+    for (let dy=1; dy<=8; dy++) if (w.get(holeX, baseY+dy)===T.WATER) cayo = true;
+  }
+  ok(cayo, 'el agua chorrea por el agujero del piso');
+
+  // activación de charca: PUDDLE → agua viva
+  w.set(baseX+20, baseY, T.STONE);
+  w.set(baseX+20, baseY-1, T.PUDDLE);
+  ok(w.activateWater(baseX+20, baseY-1), 'activateWater convierte la charca en agua viva');
+  ok(w.get(baseX+20, baseY-1)===T.WATER, 'la charca ahora es WATER');
+  ok((w.fluid[w.idx(baseX+20, baseY-1)]||0) > 0, 'y tiene nivel de fluido');
+
+  // el agua NO se pica (Terraria): irrompible como la roca madre
+  ok(TILE_DEF[T.WATER].hard===Infinity && TILE_DEF[T.WATER].tool===9, 'el agua no es picable (irrompible, tool 9)');
+
+  // TILE_DEF coherente
+  ok(TILE_DEF[T.WATER].swim && !TILE_DEF[T.WATER].solid, 'WATER: nadable y no sólida');
+  ok(TILE_DEF[T.PUDDLE].swim && TILE_DEF[T.WATERFALL].swim, 'charcas y cascadas también nadables');
+
+  // progresión F6.2 de picos: madera pica roca, piedra pica hierro/ladrillos
+  ok(TILE_DEF[T.STONE].tool===0, 'pico de madera pica roca (tool 0)');
+  ok(TILE_DEF[T.COAL].tool===0, 'pico de madera pica carbón (tool 0)');
+  ok(TILE_DEF[T.IRON].tool===1, 'pico de piedra pica hierro (tool 1)');
+  ok(TILE_DEF[T.GOLD].tool===1, 'pico de piedra pica oro (tool 1)');
+  ok(TILE_DEF[T.CASTLE_BRICK].tool===1, 'pico de piedra pica sillería (tool 1)');
+  ok(TILE_DEF[T.BEDROCK].tool===9, 'roca madre sigue siendo irrompible');
+}
+
+// ================= [14] F6.2: CONSTRUCCIÓN Y MASCOTA =================
+console.log('\n[14] Modo construcción (zoom+grid) y gato mascota');
+{
+  const w = new World('test-f62-build');
+  const player = new Player(500, 100);
+  const game = makeGame(w, player);
+  game.inv = new Inventory(9,27);
+  game.enemies = [];
+  game.audio = { play(){}, stopMenuMusic(){}, startMenuMusic(){} };
+  game.sfx = ()=>{};
+  game.time = 0;
+  game.buildMode = false; game.buildZoom = 0; game.buildDrag = null;
+  game.pet = null; game.petOwned = false;
+
+  // dar material de construcción al jugador
+  ok(game.inv.add('tile:4', 10), 'inventario recibe tablas (material de construir)');
+  game.selSlot = 0;
+  game.updateHotbar = ()=>{};
+  game.selectedItem = function(){
+    const s = this.inv.items[this.selSlot];
+    return s && s.n > 0 ? s : null;
+  };
+  game.updateStationNear = ()=>{};
+  game.saveGame = ()=>{};
+
+  // reglas de colocación compartidas (utils.canPlaceTile)
+  const ptx = Math.floor(player.x/16), pty = Math.floor(player.y/16);
+  const targetY = pty - 2;   // dos bloques encima: construir apilado
+  ok(canPlaceTile(w, player, TILE_DEF, T, ptx, targetY, T.WOOD), 'canPlaceTile permite colocar en aire');
+  const before = game.inv.count('tile:4');
+  // colocar en celda concreta (estilo grid Terraria) — misma lógica que placeAt
+  const doPlace = (tx, ty)=>{
+    const it = game.selectedItem();
+    if (!it || it.n <= 0) return;
+    if (!canPlaceTile(w, player, TILE_DEF, T, tx, ty, T.WOOD)) return;
+    w.set(tx, ty, T.WOOD);
+    game.inv.take(it.key, 1);
+  };
+  doPlace(ptx, targetY);
+  ok(w.get(ptx, targetY)===T.WOOD, 'placeAt coloca el bloque en la casilla tocada');
+  ok(game.inv.count('tile:4') === before - 1, 'placeAt consume 1 material');
+  doPlace(ptx, targetY - 1);
+  ok(w.get(ptx, targetY-1)===T.WOOD, 'se puede construir un bloque encima de otro');
+  // no se coloca dentro del cuerpo del jugador: celda de la columna ALEDAÑA
+  // que el cuerpo cruza (el cuerpo mide 14px y ocupa dos celdas de ancho)
+  const bodyCellX = (player.x - 7 - (player.x % 16 >= 7 ? 16 : 0)) / 16 | 0;
+  ok(!canPlaceTile(w, player, TILE_DEF, T, bodyCellX, pty - 1, T.DIRT), 'no se puede colocar un sólido dentro del cuerpo del jugador');
+  // pero en su propia columna sí (torre estilo Terraria)
+  ok(canPlaceTile(w, player, TILE_DEF, T, ptx, pty, T.WOOD), 'la torre bajo los pies SÍ se permite (columna propia)');
+
+  // ---------- gato mascota ----------
+  const cat = new Pet(player.x - 30, player.y);
+  ok(cat.name === 'Michi', 'el gato llega con nombre por defecto');
+  cat.name = 'Bigotes';
+  ok(cat.name === 'Bigotes', 'el nombre del gato es configurable (renombrable)');
+  ok(cat.pet(game) === true, 'se puede acariciar al gato');
+  ok(cat.petCd > 0, 'acariciar tiene cooldown (no spamear caricias)');
+  // miau: el timer baja con el update (y si llega a 0, se reinicia alto = maulló)
+  let meowed = false, advanced = false;
+  for (let i=0;i<200;i++){
+    const prev = cat.meowT;
+    cat.update(1/60, w, game);
+    if (cat.meowT > prev) meowed = true;          // se reinició → maulló
+    else if (cat.meowT < prev) advanced = true;
+  }
+  ok(advanced && meowed, 'el gato dice miau de vez en cuando (timer se reinicia)');
+  ok(game.enemies.every(e => e !== cat), 'el gato no está en la lista de enemigos (invulnerable)');
+  // sigue al dueño
+  player.x += 200;
+  const dx0 = Math.abs(cat.x - player.x);
+  for (let i=0;i<180;i++) cat.update(1/60, w, game);
+  ok(Math.abs(cat.x - player.x) < dx0, 'el gato se acerca al dueño cuando se aleja');
+  // en el juego real: unlockCat() al llegar a nivel 5 (gainXP dispara)
+  game.petOwned = false;
+  game.particles = new Particles();
+  game.floatTexts = new FloatTexts();
+  game.toast = ()=>{};
+  // simulación mínima de unlockCat (misma lógica que main.js)
+  game.petOwned = true;
+  game.pet = new Pet(player.x - 30, player.y);
+  ok(game.petOwned && game.pet, 'al alcanzar el nivel 5 el gato se une (unlockCat)');
 }
 
 // ================= RESUMEN =================

@@ -83,3 +83,29 @@ export function fmtTime(s){
   const h = Math.floor(s/3600), m = Math.floor((s%3600)/60);
   return h > 0 ? `${h}h ${m}m` : `${m}m`;
 }
+
+// ============================================================
+// F6.2: helpers del modo construcción (testeables sin DOM)
+// ============================================================
+// ¿se puede colocar tileId en (tx,ty)? Reglas de place():
+// - celda vacía o reemplazable (charca/cascada)
+// - un bloque sólido no puede pisar el cuerpo del jugador
+//   (salvo su propia columna: eso es hacer una torre, permitido)
+export function canPlaceTile(world, player, TILE_DEF, T, tx, ty, tileId){
+  if (!world.inBounds(tx, ty)) return false;
+  const t0 = world.get(tx, ty);
+  if (t0 !== T.AIR && !TILE_DEF[t0]?.replaceable) return false;
+  const tileDef = TILE_DEF[tileId];
+  if (tileDef && tileDef.solid){
+    const px0 = player.x - player.w/2, px1 = player.x + player.w/2;
+    const py0 = player.y - player.h/2, py1 = player.y + player.h/2;
+    const tileTop = ty*16, tileBottom = (ty+1)*16;
+    // solape AABB del bloque con el CUERPO (no con la columna propia:
+    // debajo de los pies hacer torre siempre está permitido)
+    const overlapsBody = tx*16 < px1 && (tx+1)*16 > px0 &&
+                         tileTop < py1 && tileBottom > py0;
+    const isOwnColumn = tx === Math.floor(player.x/16);
+    if (overlapsBody && !isOwnColumn) return false;
+  }
+  return true;
+}

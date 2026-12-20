@@ -13,7 +13,7 @@ export class Input {
     // ratón
     this.mouseX=0; this.mouseY=0; this.mouseDown=false; this.rightDown=false; this.mouseActive=false;
     // táctil
-    this.touchUI = { moveX:0, jump:false, jumpEdge:false, dash:false };
+    this.touchUI = { moveX:0, jump:false, jumpEdge:false, dash:false, down:false };
     this.isMobile = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
     this.joy = { active:false, id:null, baseX:0, baseY:0, dx:0, dy:0, x:0, y:0 };
     this.btns = {};       // id → estado
@@ -68,10 +68,37 @@ export class Input {
     });
     this.canvas.addEventListener('mousedown', e=>{
       this.game.audio.ensure(); // desbloquear audio con gesto
+      // F6.2: modo construcción — el tap va a la casilla del grid
+      if (this.game.buildMode && e.button===0){
+        const cell = this.game.buildCellAt(e.clientX, e.clientY);
+        this.game.buildDrag = cell;
+        this.mouseDown = 'build';   // marca para el arrastre en serie
+        this._lastBuildTx = cell.tx; this._lastBuildTy = cell.ty;
+        this.game.placeAt(cell.tx, cell.ty);
+        return;
+      }
       if (e.button===0) this.mouseDown = true;
       if (e.button===2) this.rightDown = true;
     });
+    addEventListener('mousemove', e=>{
+      // F6.2: arrastrar coloca en serie en modo construcción
+      if (this.game.buildMode && this.mouseDown === 'build'){
+        const r = this.canvas.getBoundingClientRect();
+        const cell = this.game.buildCellAt(e.clientX, e.clientY);
+        this.game.buildDrag = cell;
+        if (cell.tx !== this._lastBuildTx || cell.ty !== this._lastBuildTy){
+          this._lastBuildTx = cell.tx; this._lastBuildTy = cell.ty;
+          this.game.placeAt(cell.tx, cell.ty);
+        }
+      }
+    });
     addEventListener('mouseup', e=>{
+      if (this.game.buildMode && e.button===0){
+        this.mouseDown = false;
+        this.game.buildDrag = null;
+        this._lastBuildTx = this._lastBuildTy = null;
+        return;
+      }
       if (e.button===0) this.mouseDown = false;
       if (e.button===2) this.rightDown = false;
     });
@@ -90,16 +117,20 @@ export class Input {
     const inp = {
       left: mv < -0.3, right: mv > 0.3,
       jump: jumpHeld,
+      down: !!(k['KeyS']||k['ArrowDown']) || this.touchUI.down,   // F6.2: sumergirse al nadar
       jumpPressed: this.jumpPressed || this.touchUI.jumpEdge,
       dash: (k['ShiftLeft']||k['ShiftRight']||k['KeyQ']) || this.touchUI.dash,
       attack: this.mouseDown || this.btns.attack,
       interactPressed: false,
     };
     this.jumpPressed = false; this.touchUI.jumpEdge = false;
-    // F6: auto-repetir COLOCAR si se mantiene el botón (cada 0.16 s)
-    if (this._placeHold){
-      this._placeT += 1/60;
-      if (this._placeT >= 0.16){ this._placeT = 0; this.game.place(); }
+    // F6.2: mantener COLOCAR entra en modo construcción (zoom + grid)
+    if (this._placeHold && !this.game.buildMode){
+      this._placeHoldLong = (this._placeHoldLong || 0) + 1/60;
+      if (this._placeHoldLong >= 0.35){
+        this._placeHold = false; this._placeHoldLong = null;
+        this.game.toggleBuildMode(true);
+      }
     }
     return inp;
   }
@@ -131,6 +162,18 @@ export class Input {
     }
     c.addEventListener('touchstart', e=>{
       this.game.audio.ensure();
+      // F6.2: modo construcción — el toque coloca en la casilla del grid
+      if (this.game.buildMode){
+        e.preventDefault();
+        const r = c.getBoundingClientRect();
+        const t = e.changedTouches[0];
+        const cell = this.game.buildCellAt(t.clientX, t.clientY);
+        this.game.buildDrag = cell;
+        this._lastBuildTx = cell.tx; this._lastBuildTy = cell.ty;
+        this.game.placeAt(cell.tx, cell.ty);
+        this._buildTouchId = t.identifier;
+        return;
+      }
       for (const t of e.changedTouches){
         // zona del joystick: mitad izquierda de la pantalla
         if (t.clientX < innerWidth*0.45 && !this.joy.active){
@@ -142,6 +185,20 @@ export class Input {
       }
     }, { passive:true });
     c.addEventListener('touchmove', e=>{
+      // F6.2: arrastrar en modo construcción coloca en serie
+      if (this.game.buildMode){
+        e.preventDefault();
+        for (const t of e.changedTouches){
+          if (t.identifier !== this._buildTouchId) continue;
+          const cell = this.game.buildCellAt(t.clientX, t.clientY);
+          this.game.buildDrag = cell;
+          if (cell.tx !== this._lastBuildTx || cell.ty !== this._lastBuildTy){
+            this._lastBuildTx = cell.tx; this._lastBuildTy = cell.ty;
+            this.game.placeAt(cell.tx, cell.ty);
+          }
+        }
+        return;
+      }
       for (const t of e.changedTouches){
         if (this.joy.active && t.identifier===this.joy.id){
           this.joy.x=t.clientX; this.joy.y=t.clientY;
@@ -152,6 +209,13 @@ export class Input {
       e.preventDefault();
     }, { passive:false });
     const joyEnd = e=>{
+      // F6.2: fin del toque de construcción
+      if (this.game.buildMode){
+        this.game.buildDrag = null;
+        this._buildTouchId = null;
+        this._lastBuildTx = this._lastBuildTy = null;
+        return;
+      }
       for (const t of e.changedTouches){
         if (this.joy.active && t.identifier===this.joy.id){
           this.joy.active=false; this.joy.dx=0; this.joy.dy=0;
@@ -166,10 +230,12 @@ export class Input {
                           ()=>{ this.touchUI.jump=false; });
     this._bindBtn('btn-attack', ()=>{ this.btns.attack=true; this.game.mobileAttack(); },
                           ()=>{ this.btns.attack=false; });
-    // F6: botón COLOCAR — coloca el ítem seleccionado (mesa, yunque, fogata, bloques…)
-    // Tap = 1 colocación; mantener = repetir cada 0.16 s (torres estilo Terraria)
-    this._bindBtn('btn-place', ()=>{ this.game.place(); this._placeHold = true; this._placeT = 0; },
-                          ()=>{ this._placeHold = false; });
+    // F6.2: botón COLOCAR — tap = 1 colocación; MANTENER = modo construcción
+    // con zoom y cuadrícula (Terraria); dentro del modo, tap = colocar casilla
+    this._bindBtn('btn-place', ()=>{
+      if (this.game.buildMode){ this.game.toggleBuildMode(false); return; }
+      this.game.place(); this._placeHold = true; this._placeT = 0; this._placeHoldLong = 0;
+    }, ()=>{ this._placeHold = false; this._placeHoldLong = null; });
     this._bindBtn('btn-dash',  ()=>{ this.touchUI.dash=true; },
                           ()=>{ this.touchUI.dash=false; });
     this._bindBtn('btn-craft', ()=>{ this.game.toggleCraft(); },

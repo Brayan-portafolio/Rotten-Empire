@@ -256,6 +256,40 @@ export class AudioSys {
     this.ctx=null; this.enabled=true; this.musicT=0;
     this.options = options; // {musicVol, sfxVol}
     this.musicOn = true;
+    this.menuMusicEl = null;   // F6.2: <audio> con la música épica del menú
+  }
+  // F6.2: música épica del menú (data:URI en CSS var --menu-music).
+  // loop=true; arranca tras interacción del usuario (autoplay policy).
+  startMenuMusic(){
+    if (!this.enabled || this.menuMusicEl){ return; }
+    try {
+      const css = getComputedStyle(document.documentElement);
+      let uri = css.getPropertyValue('--menu-music') || '';
+      uri = uri.trim().replace(/^url\(["']?/, '').replace(/["']?\)$/, '');
+      if (!uri || !uri.startsWith('data:')) return;
+      const el = new Audio(uri);
+      el.loop = true;
+      el.volume = Math.min(1, (this.options?.get?.('musicVol') ?? 0.6) * 0.9);
+      this.menuMusicEl = el;
+      el.play().catch(()=>{ /* se reitenta al primer toque */ });
+    } catch { /* sin audio disponible */ }
+  }
+  // cortar la música del menú (al empezar a jugar / pausar el navegador)
+  stopMenuMusic(){
+    if (!this.menuMusicEl) return;
+    try {
+      this.menuMusicEl.pause();
+      this.menuMusicEl.currentTime = 0;
+    } catch { /* noop */ }
+  }
+  // reanudar si el navegador bloqueó el autoplay (llamar en cada interacción en menú)
+  retryMenuMusic(){
+    if (this.menuMusicEl && this.menuMusicEl.paused && this.enabled){
+      this.menuMusicEl.play().catch(()=>{ /* noop */ });
+    }
+  }
+  menuMusicPlaying(){
+    return !!(this.menuMusicEl && !this.menuMusicEl.paused && !this.menuMusicEl.ended);
   }
   ensure(){
     if (!this.ctx){

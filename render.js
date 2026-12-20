@@ -702,6 +702,27 @@ export class Renderer {
             ctx.beginPath(); ctx.ellipse(sx+8, sy+8, 2.5, 1.5, 0, 0, Math.PI*2); ctx.fill(); // burbuja
             break;
           }
+          case T.WATER: {
+            // F6.2: agua viva — la altura del rectángulo = nivel del fluido (1-8)
+            const lvl = Math.min(8, world.fluid ? world.fluid[world.idx(tx,ty)] || 8 : 8);
+            const hpx = (lvl/8) * px;
+            const rip = Math.sin(game.time*3 + tx*1.3 + ty)*1.1;
+            const top = sy + px - hpx + rip*0.5;
+            const grad = ctx.createLinearGradient(sx, top, sx, sy+px);
+            grad.addColorStop(0, 'rgba(120,190,240,.62)');
+            grad.addColorStop(1, 'rgba(30,90,170,.72)');
+            ctx.fillStyle = grad;
+            ctx.fillRect(sx, top, px, sy+px-top);
+            // brillo en la superficie
+            ctx.fillStyle = 'rgba(220,245,255,.4)';
+            ctx.fillRect(sx, top, px, 1.4);
+            // burbujas ocasionales
+            if (((tx*7 + ty*13 + Math.floor(game.time*2)) % 11) === 0){
+              ctx.fillStyle='rgba(255,255,255,.35)';
+              ctx.beginPath(); ctx.arc(sx+4+((tx*3)%8), sy+px-3, 1, 0, Math.PI*2); ctx.fill();
+            }
+            break;
+          }
           case T.WATERFALL: {
             // F4.5: cascada animada — columnas de agua cayendo
             const flow = (game.time*90 + tx*23) % 16;

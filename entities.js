@@ -123,14 +123,22 @@ export class Player {
     if (this.combatT < 10) this.combatT += dt;
     this.stam = Math.min(this.maxstam, this.stam + 22*dt); // regen de stamina
 
-    // F4.5: ¿estás en agua? (charcas/lagunas) — nadar: flotabilidad + freno
+    // F4.5/F6.2: ¿estás en agua? (charcas/cascadas/AGUA VIVA) — nadar estilo Terraria
     const feetTile = world.get(Math.floor(this.x/16), Math.floor((this.y+this.h/2-2)/16));
-    this.inWater = feetTile===T.PUDDLE || feetTile===T.WATERFALL;
+    const headTile = world.get(Math.floor(this.x/16), Math.floor((this.y-this.h/2)/16));
+    this.inWater = !!(TILE_DEF[feetTile]?.swim);
+    this.submerged = this.inWater && !!TILE_DEF[headTile]?.swim;   // cabeza bajo el agua
     if (this.inWater){
       this.vy = Math.min(this.vy, 40);          // el agua frena la caída
+      this.vy += 26*dt;                         // flotabilidad: hundir lento
       this.vx *= 0.94;                          // y también el paso
-      if (input.jump) this.vy = -60;            // nadar hacia arriba
+      if (input.jump) this.vy = -72;            // nadar hacia arriba
+      if (input.down) this.vy = 66;             // sumergirse
       this.stam = Math.min(this.maxstam, this.stam - 4*dt); // nadar cansa un poco
+      // burbujas al nadar (F6.2)
+      if (Math.random() < dt*6 && game?.particles){
+        game.particles.burst(this.x + (Math.random()*8-4), this.y - this.h/2, 1, '#bfe6ff', 26);
+      }
     }
 
     const accel = 900, maxSpd = 145 + this.speedBonus, frict = 1700;
@@ -1147,6 +1155,111 @@ export class Critter {
       ctx.fillStyle='rgba(255,138,160,.85)';
       ctx.font='8px sans-serif'; ctx.textAlign='center';
       ctx.fillText('♥', 0, -14);
+    }
+    ctx.restore();
+  }
+}
+
+// ============================================================
+// F6.2: MASCOTA — el gato de la portada. Primera mascota
+// coleccionable: se obtiene al nivel 5. No combate (no hace
+// nada), te sigue, los enemigos NO pueden dañarle y dice
+// "miau" de vez en cuando. Se puede acariciar y renombrar.
+// ============================================================
+export class Pet {
+  constructor(x, y){
+    this.x=x; this.y=y; this.vx=0; this.vy=0;
+    this.w=14; this.h=12;
+    this.dir=1; this.onGround=false; this.hitWall=false;
+    this.animT=Math.random()*10;
+    this.name = 'Michi';            // renombrable
+    this.meowT = 3 + Math.random()*5;
+    this.petCd = 0; this.loveT = 0; // cooldown y efectos al acariciar
+    this.teleCd = 0;
+  }
+  update(dt, world, game){
+    this.animT += dt;
+    if (this.petCd > 0) this.petCd -= dt;
+    if (this.loveT > 0) this.loveT -= dt;
+    if (this.teleCd > 0) this.teleCd -= dt;
+    const p = game.player;
+    const d = Math.hypot(p.x-this.x, p.y-this.y);
+    // seguir al dueño: camina hacia él si está lejos, se queda cerca si no
+    if (d > 26){
+      this.dir = Math.sign(p.x-this.x) || 1;
+      const spd = d > 120 ? 150 : 66;   // corre si te alejas mucho
+      this.vx = this.dir * spd;
+      // salto si hay un bloque delante o si el dueño está arriba
+      const frontSolid = world.solid(Math.floor((this.x+this.dir*10)/16), Math.floor(this.y/16));
+      const aboveSolid = world.solid(Math.floor(this.x/16), Math.floor((this.y-this.h/2-2)/16));
+      if (this.onGround && (frontSolid || p.y < this.y-24)) this.vy = -190;
+      if (this.onGround && aboveSolid && Math.random()<.1) this.vy = -170;
+    } else {
+      this.vx *= .8;
+    }
+    this.vy += 830*dt;
+    moveCollide(this, world, dt);
+    // teleport de rescate si te pierde (o cae del mundo)
+    if (d > 700 || this.y > (world.h+4)*TILE){
+      if (this.teleCd <= 0){
+        this.x = p.x; this.y = p.y - 20; this.vx = 0; this.vy = 0;
+        this.teleCd = 3;
+        game.particles.burst(this.x, this.y, 10, '#e8d8ff', 60);
+      }
+    }
+    // ¡miau! de vez en cuando
+    this.meowT -= dt;
+    if (this.meowT <= 0){
+      this.meowT = 6 + Math.random()*9;
+      if (Math.abs(p.x-this.x) < 340){   // solo si el dueño está cerca (se oye)
+        game.sfx('meow');
+        game.floatTexts.add(this.x, this.y-16, '♪', '#ffd8a8');
+      }
+    }
+  }
+  // acariciar: corazones + ronroneo
+  pet(game){
+    if (this.petCd > 0) return false;
+    this.petCd = 1.2; this.loveT = 1.2;
+    game.sfx('meow'); game.sfx('purr');
+    game.particles.burst(this.x, this.y-8, 8, '#ff8aa0', 46);
+    game.floatTexts.add(this.x, this.y-20, '♥', '#ff8aa0');
+    this.meowT = Math.min(this.meowT, .4);
+    return true;
+  }
+  draw(ctx, cam, game){
+    const x = this.x-cam.x, y = this.y-cam.y;
+    ctx.save(); ctx.translate(x,y);
+    const dir = this.dir;
+    const bob = Math.sin(this.animT*8)*1.1;
+    const wv = game ? game.renderer.wind() : 0;
+    const fur = Math.sin(this.animT*4)*(0.6+Math.abs(wv)*2.2)*(wv>=0?1:-1)+wv*1.6;
+    // cuerpo de gato (mismo estilo que los critters felinos)
+    ctx.fillStyle = '#e8a85a';                       // naranja de la portada
+    ctx.beginPath(); ctx.ellipse(0, 0, 7, 4.5, 0, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(dir*6, -3, 3.5, 0, Math.PI*2); ctx.fill();
+    // orejas
+    ctx.beginPath(); ctx.moveTo(dir*4,-5); ctx.lineTo(dir*5.5,-8); ctx.lineTo(dir*7,-5); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(dir*6,-4.5); ctx.lineTo(dir*8,-7); ctx.lineTo(dir*8.5,-4); ctx.closePath(); ctx.fill();
+    // cola ondeando
+    const tw = Math.sin(this.animT*6)*2 + fur;
+    ctx.strokeStyle = '#e8a85a'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(-dir*7,0); ctx.quadraticCurveTo(-dir*11, -2+tw, -dir*10, -6+tw); ctx.stroke();
+    // ojo + hocico
+    ctx.fillStyle = '#1a1a1a';
+    ctx.beginPath(); ctx.arc(dir*7, -3.5, .8, 0, Math.PI*2); ctx.fill();
+    // patitas
+    ctx.fillStyle = '#d89448';
+    ctx.fillRect(-6+bob*.5, 2, 2.5, 3); ctx.fillRect(3.5-bob*.5, 2, 2.5, 3);
+    // nombre encima
+    ctx.fillStyle = 'rgba(255,255,255,.9)';
+    ctx.font = 'bold 8px sans-serif'; ctx.textAlign='center';
+    ctx.fillText(this.name, 0, -14);
+    // corazón al acariciar
+    if (this.loveT > 0){
+      ctx.fillStyle = `rgba(255,138,160,${Math.min(1,this.loveT)})`;
+      ctx.font = '10px sans-serif';
+      ctx.fillText('♥', 0, -22);
     }
     ctx.restore();
   }
