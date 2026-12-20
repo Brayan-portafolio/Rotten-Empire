@@ -325,7 +325,19 @@ class Game {
         const info = itemInfo(it.key);
         ic.textContent = info ? info.icon : '?';
         qty.textContent = it.n > 1 ? it.n : '';
-      } else { ic.textContent=''; qty.textContent=''; }
+        // F6: armas con durabilidad — barrita de filo bajo el icono
+        let edgeEl = el.querySelector('.edge');
+        if (info && info.dur && it.dur !== undefined){
+          if (!edgeEl){
+            edgeEl = document.createElement('i');
+            edgeEl.className = 'edge';
+            el.appendChild(edgeEl);
+          }
+          const r = it.dur / info.dur;
+          edgeEl.style.width = `${Math.round(r*100)}%`;
+          edgeEl.style.background = r > 0.6 ? '#8ad04a' : r > 0.3 ? '#e8b23a' : '#e05a3a';
+        } else if (edgeEl) edgeEl.remove();
+      } else { ic.textContent=''; qty.textContent=''; const e2=el.querySelector('.edge'); if (e2) e2.remove(); }
     }
   }
   updateHearts(){
@@ -832,7 +844,13 @@ class Game {
     }
     p.attackCd = 0.35;
     const baseDmg = isWeapon ? info.dmg : (info && info.cat==='tool' ? info.dmg : 4);
-    const dmg = Math.round((baseDmg + p.dmgBonus) * wrathMul);
+    // F6: el filo modula el daño — Afilada 100% · Desgastada 80% · Embotada 60%
+    let edgeMul = 1;
+    if (isWeapon && info.dur && this.inv.items[this.selSlot]?.dur !== undefined){
+      edgeMul = this.inv._edgeState(this.inv.items[this.selSlot], info)==='sharp' ? 1
+              : this.inv._edgeState(this.inv.items[this.selSlot], info)==='worn' ? 0.8 : 0.6;
+    }
+    const dmg = Math.round((baseDmg + p.dmgBonus) * wrathMul * edgeMul);
     const kb = isWeapon ? info.kb : 3;
     const hx = p.x + p.face*14, hy = p.y;
     let hitAny = false;
@@ -850,12 +868,33 @@ class Game {
         hitAny = true;
       }
     }
+    // F6: desgaste del arma — cada golpe que acierta resta 1 de durabilidad;
+    // al llegar a 0 el arma se rompe (aviso + partículas)
+    if (isWeapon && hitAny){
+      const res = this.inv.wearWeapon(this.selSlot);
+      if (res==='broken'){
+        toast(`💔 ¡Tu ${info.name} se rompió!`, 2500);
+        this.audio.play(SFX.break);
+        this.particles.burst(p.x + p.face*10, p.y-4, 8, '#c8c8d0', 80);
+        this.updateHotbar();
+      } else if (res==='dull'){
+        const st = this.inv._edgeState(this.inv.items[this.selSlot], info);
+        toast(`${this.inv.edgeName(st)} — el daño baja`, 1800);
+      }
+    }
     if (hitAny) this.audio.play(SFX.hit);
     this.swingT = 0.18;
   }
 
   mobileAttack(){
     const p = this.player;
+    // F6: igual que el botón de escritorio — con espada golpea SIEMPRE
+    // (antes solo atacaba si había un enemigo común a <42px: los jefes
+    // quedaban fuera y la espada "solo servía para cortar madera")
+    const sel = this.selectedItem();
+    const selInfo = sel ? itemInfo(sel.key) : null;
+    const isSword = selInfo && selInfo.cat==='tool' && selInfo.kb && !selInfo.ranged && !selInfo.speed;
+    if (isSword){ this.attack(); return; }
     const near = this.enemies.some(e=>!e.dead && Math.hypot(e.x-p.x,e.y-p.y) < 42);
     if (near) this.attack();
   }
@@ -1544,6 +1583,17 @@ class Game {
     let stats = '';
     if (info.dmg) stats += ` · Daño ${info.dmg}`;
     if (info.kb) stats += ` · Empuje ${info.kb}`;
+    // F6: armas con durabilidad — estado del filo y durabilidad restante
+    if (info.dur){
+      if (it.dur === undefined) it.dur = info.dur;   // compat: armas anteriores al cambio
+      const edge = this.inv._edgeState(it, info);
+      const edgeTxt = { sharp:'Afilada', worn:'Desgastada', dull:'Embotada' }[edge];
+      const edgeCol = { sharp:'#8ad04a', worn:'#e8b23a', dull:'#e05a3a' }[edge];
+      stats += ` · Durabilidad <b style="color:${edgeCol};">${it.dur}/${info.dur}</b>`;
+      stats += ` · <b style="color:${edgeCol};">Filo: ${edgeTxt}</b>`;
+      if (edge==='worn') stats += ` <span style="color:#9a8a68;">(daño ×0.8)</span>`;
+      if (edge==='dull') stats += ` <span style="color:#9a8a68;">(daño ×0.6)</span>`;
+    }
     if (info.def) stats += ` · Defensa ${info.def}`;
     if (info.heal) stats += ` · Cura ${info.heal}♥`;
     if (info.maxhp) stats += ` · +${info.maxhp} vida máx.`;
@@ -1869,9 +1919,18 @@ class Game {
     // acciones
     const btnAttackHeld = this.input.btns.attack || this.input.mouseDown;
     if (btnAttackHeld){
-      const near = this.enemies.some(e=>!e.dead && Math.hypot(e.x-p.x,e.y-p.y) < 42 && Math.abs(e.y-p.y)<26);
-      if (near) this.attack();
-      else this.mine(dt);
+      // F6: con un ARMA (espada) el botón siempre golpea — daña al jefe y a los
+      // enemigos en el arco del golpe. Con pico/puños: minar, y atacar si hay
+      // alguien delante (comportamiento anterior).
+      const sel = this.selectedItem();
+      const selInfo = sel ? itemInfo(sel.key) : null;
+      const isSword = selInfo && selInfo.cat==='tool' && selInfo.kb && !selInfo.ranged && !selInfo.speed;
+      if (isSword) this.attack();
+      else {
+        const near = this.enemies.some(e=>!e.dead && Math.hypot(e.x-p.x,e.y-p.y) < 42 && Math.abs(e.y-p.y)<26);
+        if (near) this.attack();
+        else this.mine(dt);
+      }
     }
     if (this.input.rightDown) this.place();
     if (this.input.keys['KeyE']) this.interact();

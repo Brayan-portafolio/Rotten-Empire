@@ -5,10 +5,10 @@
 // números flotantes y partículas
 // ============================================================
 import { TILE } from './world.js';
+import { clamp } from './utils.js';
 import { T, TILE_DEF, ENEMY_DEF, LOOT, itemInfo } from './data.js';
 import { CRITTERS } from './critters.js';
 import { NPCS } from './historia.js'; // bundle: scope único, ya está en historia.js
-import { clamp } from './utils.js';
 
 // ---------- Colisión AABB entidad-tiles ----------
 export function moveCollide(ent, world, dt){
@@ -324,17 +324,45 @@ export class Player {
     ctx.fillStyle='#e8b23a';
     ctx.fillRect(-4, -16+bob*0.5, 8, 2);
     ctx.fillRect(-4, -18+bob*0.5, 2, 2); ctx.fillRect(2, -18+bob*0.5, 2, 2);
-    // Herramienta en mano
+    // Herramienta/arma en mano — F6: animación de golpe según lo equipado
     const sel = game?.inv ? game.inv.items[game.selSlot] : null;
     if (sel && this.attackCd > 0.05){
       const info = itemInfo(sel.key);
+      // attackCd va 0.35→0.05: el swing barre de arriba-abajo en el primer 40%
+      const swing = clamp((0.35 - this.attackCd) / 0.30, 0, 1);   // 0→1
+      const isSword = info && info.cat==='tool' && info.kb && !info.ranged && !info.speed;
       ctx.save();
-      ctx.translate(f*8, -2+bob*0.5);
-      ctx.rotate(f * (this.attackCd*10));
-      ctx.strokeStyle='#8a6a3a'; ctx.lineWidth=2;
-      ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(f*7,-5); ctx.stroke();
-      ctx.fillStyle='#b8b8c0';
-      if (info && info.cat==='tool') { ctx.beginPath(); ctx.arc(f*7,-6,3,0,Math.PI*2); ctx.fill(); }
+      ctx.translate(f*6, -3+bob*0.5);
+      if (isSword){
+        // --- Espada: arco de slash con hoja ---
+        const ang0 = -2.2, ang1 = 0.9;              // barrido (rad, mirando a f>0)
+        const ang = ang0 + (ang1-ang0)*swing;
+        ctx.rotate(f * ang);
+        // hoja (largo y color según tier)
+        const tierCol = { wood_sword:'#a8824a', stone_sword:'#9a9aa2', iron_sword:'#c8c8d4',
+                          steel_sword:'#dce4f0', kingslayer:'#ffd76a' }[sel.key.split(':')[1]] || '#c0c0c8';
+        ctx.strokeStyle = '#6a4a2a'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(f*3,0); ctx.stroke();   // mango
+        ctx.strokeStyle = tierCol; ctx.lineWidth = 2.5; ctx.lineCap='round';
+        ctx.beginPath(); ctx.moveTo(f*3,0); ctx.lineTo(f*15,0); ctx.stroke(); // hoja
+        ctx.strokeStyle = '#8a6a3a'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(f*4,-3); ctx.lineTo(f*4,3); ctx.stroke(); // guarda
+        // estela del slash (arco que se desvanece)
+        if (swing < 0.85){
+          ctx.strokeStyle = `rgba(255,255,255,${(0.55*(1-swing/0.85)).toFixed(2)})`;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(0, 0, 14, f>0?ang0:-ang1, f>0?ang:-ang, f<0);
+          ctx.stroke();
+        }
+      } else {
+        // --- Pico/puños: palito girando (comportamiento anterior) ---
+        ctx.rotate(f * (this.attackCd*10));
+        ctx.strokeStyle='#8a6a3a'; ctx.lineWidth=2;
+        ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(f*7,-5); ctx.stroke();
+        ctx.fillStyle='#b8b8c0';
+        if (info && info.cat==='tool') { ctx.beginPath(); ctx.arc(f*7,-6,3,0,Math.PI*2); ctx.fill(); }
+      }
       ctx.restore();
     }
     // Escudo activo (Nv 15)

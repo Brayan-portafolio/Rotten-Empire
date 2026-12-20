@@ -30,9 +30,39 @@ export class Inventory {
     }
     // 2) hueco libre
     for (let i=0;i<this.items.length;i++){
-      if (!this.items[i]){ this.items[i]={key, n:Math.min(n, stack)}; n-=Math.min(n,stack); if(n<=0) return true; }
+      if (!this.items[i]){
+        this.items[i]={key, n:Math.min(n, stack)};
+        // F6: armas con durabilidad empiezan "recién forjadas"
+        const inf = itemInfo(key);
+        if (inf && inf.dur) this.items[i].dur = inf.dur;
+        n-=Math.min(n,stack); if(n<=0) return true;
+      }
     }
     return n<=0; // inventario lleno → se pierde el resto
+  }
+  // F6: desgaste de arma — resta 1 de durabilidad al slot indicado;
+  // devuelve 'ok' | 'dull' (cambió de filo) | 'broken' (se rompió)
+  wearWeapon(slotIdx){
+    const it = this.items[slotIdx];
+    if (!it) return 'ok';
+    const info = itemInfo(it.key);
+    if (!info || !info.dur || it.dur===undefined) return 'ok';
+    const edgeBefore = this._edgeState(it, info);
+    it.dur--;
+    const edgeAfter = this._edgeState(it, info);
+    if (it.dur <= 0){
+      this.items[slotIdx] = null;
+      return 'broken';
+    }
+    return edgeBefore===edgeAfter ? 'ok' : 'dull';
+  }
+  // filo según durabilidad restante: Afilada >60% · Desgastada 30-60% · Embotada <30%
+  _edgeState(it, info){
+    const r = it.dur / info.dur;
+    return r > 0.6 ? 'sharp' : r > 0.3 ? 'worn' : 'dull';
+  }
+  edgeName(state){
+    return { sharp:'🗡️ Filo: Afilada', worn:'🗡️ Filo: Desgastada', dull:'🗡️ Filo: Embotada' }[state] || '';
   }
   count(key){
     let c=0; for (const s of this.items) if (s && s.key===key) c+=s.n;
