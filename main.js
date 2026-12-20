@@ -27,6 +27,7 @@ const touchHTML = `
   <div id="touch-ui">
     <div id="btn-jump" class="tbtn big"><svg viewBox="0 0 24 24"><path d="M12 4 L20 14 H15 V20 H9 V14 H4 Z" fill="#f0e4c8"/></svg></div>
     <div id="btn-attack" class="tbtn"><svg viewBox="0 0 24 24"><path d="M4 20 L14 10 M13 5 l6 6 -4 4 -6-6 z M16 16 l4 4" stroke="#f0e4c8" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg></div>
+    <div id="btn-place" class="tbtn"><svg viewBox="0 0 24 24"><path d="M12 3 l7 4 v6 c0 4-3 7-7 8 c-4-1-7-4-7-8 V7 z" fill="none" stroke="#9fe89a" stroke-width="2" stroke-linejoin="round"/><path d="M12 8 v6 M9 11 h6" stroke="#9fe89a" stroke-width="2" stroke-linecap="round"/></svg></div>
     <div id="btn-dash" class="tbtn"><svg viewBox="0 0 24 24"><path d="M3 12 h8 M9 6 l6 6 -6 6 M14 6 l6 6 -6 6" stroke="#cfe8ff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
     <div id="btn-bag" class="tbtn small"><svg viewBox="0 0 24 24"><path d="M6 8 h12 l-2 12 H8 z M9 8 V6 a3 3 0 0 1 6 0 v2" stroke="#f0e4c8" stroke-width="2" fill="none" stroke-linecap="round"/></svg></div>
     <div id="btn-craft" class="tbtn small"><svg viewBox="0 0 24 24"><path d="M14 4 l6 6 -4 4 -6-6 z M4 20 l6-6 M10 14 l4 4" stroke="#f0e4c8" stroke-width="2" fill="none" stroke-linecap="round"/></svg></div>
@@ -55,13 +56,15 @@ const touchHTML = `
     /* botones de acción (saltar/atacar/dash) en la esquina derecha, cómodos para el pulgar */
     #btn-jump{ right:calc(18px + env(safe-area-inset-right)); bottom:calc(16px + env(safe-area-inset-bottom)); width:76px; height:76px; }
     #btn-attack{ right:calc(104px + env(safe-area-inset-right)); bottom:calc(38px + env(safe-area-inset-bottom)); }
+    #btn-place{ right:calc(176px + env(safe-area-inset-right)); bottom:calc(10px + env(safe-area-inset-bottom)); width:52px; height:52px; }
+    #btn-place svg{ width:26px; height:26px; }
     #btn-dash{ right:calc(30px + env(safe-area-inset-right)); bottom:calc(104px + env(safe-area-inset-bottom)); width:52px; height:52px; }
     /* menús SEPARADOS de las acciones: mochila + diario en columna superior derecha,
        crafteo + acariciar separados abajo, con aire entre ellos (estilo Terraria) */
     #btn-bag{ right:calc(14px + env(safe-area-inset-right)); top:calc(78px + env(safe-area-inset-top)); }
     #btn-journal{ right:calc(64px + env(safe-area-inset-right)); top:calc(78px + env(safe-area-inset-top)); }
-    #btn-craft{ right:calc(168px + env(safe-area-inset-right)); bottom:calc(24px + env(safe-area-inset-bottom)); }
-    #btn-pet{ right:calc(168px + env(safe-area-inset-right)); bottom:calc(80px + env(safe-area-inset-bottom)); }
+    #btn-craft{ right:calc(240px + env(safe-area-inset-right)); bottom:calc(24px + env(safe-area-inset-bottom)); }
+    #btn-pet{ right:calc(240px + env(safe-area-inset-right)); bottom:calc(80px + env(safe-area-inset-bottom)); }
     /* joystick fijo de 1 eje */
     #joy-base{ position:fixed; width:104px; height:104px; pointer-events:none; z-index:34; display:none; }
     #joy-base svg{ width:104px; height:104px; }
@@ -755,14 +758,24 @@ class Game {
     const info = itemInfo(it.key);
     if (!info || info.cat!=='tile') return;
     const p = this.player;
-    const {tx,ty} = this.targetTile();
+    let {tx,ty} = this.targetTile();
+    if (!this.world.inBounds(tx,ty)) return;
+    // F6: colocación inteligente — si el objetivo flota sobre aire, el objeto
+    // "cae" hasta el suelo (mesa, yunque, fogata… siempre apoyan en el suelo)
+    const tileId = parseInt(info.id);
+    const tileDefHere = TILE_DEF[tileId];
+    if (tileDefHere && !tileDefHere.solid){
+      let yy = ty;
+      let guard = 0;
+      while (guard++ < 6 && this.world.inBounds(tx, yy+1) &&
+             this.world.get(tx,yy+1)===T.AIR) yy++;
+      ty = yy;
+    }
     if (!this.world.inBounds(tx,ty)) return;
     // se puede colocar sobre aire o sobre agua decorativa (charca/cascada, F4.5)
     const tileHere = this.world.get(tx,ty);
     if (tileHere!==T.AIR && !TILE_DEF[tileHere]?.replaceable) return;
     const px0=p.x-p.w/2, px1=p.x+p.w/2, py0=p.y-p.h/2, py1=p.y+p.h/2;
-    const tileId = parseInt(info.id);
-    const tileDefHere = TILE_DEF[tileId];
     if (tx*TILE < px1 && (tx+1)*TILE > px0 && ty*TILE < py1 && (ty+1)*TILE > py0 && tileDefHere && tileDefHere.solid) return;
     this.world.set(tx,ty,tileId);
     this.world.recordEdit(tx,ty,tileId);
@@ -1817,9 +1830,10 @@ class Game {
   // ---------- BUCLE ----------
   update(dt){
     this.time += dt;
-    // ---- F4.5: ciclo día/noche (~7 min el ciclo completo) ----
+    // ---- F6: ciclo día/noche LARGO (estilo Terraria): 90 min de día + 90 min de noche ----
+    // 10800 s = 3 h reales el ciclo completo; dayTime sigue siendo 0-1
     const prevDayTime = this.dayTime ?? 0.25;
-    this.dayTime = (this.dayTime + dt/420) % 1;
+    this.dayTime = (this.dayTime + dt/10800) % 1;
     // cantidad de noche 0-1 para render/oscuridad (transición suave 0.42-0.58)
     const t = this.dayTime;
     this._nightAmt = t < 0.42 ? 0 : t < 0.58 ? (t-0.42)/0.16 : t < 0.98 ? 1 : 1-(t-0.98)/0.02;

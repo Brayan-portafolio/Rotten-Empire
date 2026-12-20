@@ -60,6 +60,10 @@ export class Renderer {
       this._drawClouds(ctx, cam, dayT, sky);
       // ---- sol y luna arqueándose por el cielo ----
       this._drawSunMoon(ctx, dayT, sky);
+      // ---- F6: decoración del cielo (solo visual, no interaccionable) ----
+      // de día: bandadas de aves cruzando; de noche: naves alienígenas alumbrando
+      if (sky.nightAmt < 0.5) this._drawSkyBirds(ctx, cam, sky.nightAmt);
+      else this._drawSkyUFOs(ctx, cam, sky.nightAmt);
       // 3 capas de parallax con siluetas por bioma
       const kind = this._bgKind(biomeId);
       ctx.fillStyle = this._tint(b.parallax[0], sky.nightAmt*0.55);
@@ -211,6 +215,92 @@ export class Renderer {
       ctx.beginPath(); ctx.arc(arcX-2, arcY+11, 2.5, 0, Math.PI*2); ctx.fill();
     }
     ctx.restore();
+  }
+
+  // ---------------- F6: AVES decorativas (solo visual, no atacables) ----------------
+  // Bandadas deterministas en "V" cruzando el cielo de día, con aleteo suave
+  _drawSkyBirds(ctx, cam, nightAmt){
+    if (!this._birdT) this._birdT = 0;
+    const T = this._birdT;
+    // 3 bandadas con velocidad/altura/intervalo distintos; ciclo determinista
+    for (let f=0; f<3; f++){
+      const speed = 26 + f*7;                    // px/s mundo-cielo
+      const period = 46 + f*13;                  // s entre pasadas
+      const phase = (T/period + f*0.37) % 1;     // 0-1 progreso de la pasada
+      if (phase > 0.62) continue;                // descanso fuera de pantalla
+      const dir = f%2===0 ? 1 : -1;               // unas van a la izquierda
+      const baseX = dir===1 ? -140 + phase/0.62*(this.w+280)
+                            : this.w+140 - phase/0.62*(this.w+280);
+      const baseY = this.h*(0.10 + f*0.055) + Math.sin(T*0.7 + f)*6;
+      const n = 4 + (f%3);                        // aves por bandada
+      const alpha = (0.55 + 0.35*(1-nightAmt)).toFixed(2);
+      ctx.save();
+      ctx.strokeStyle = `rgba(40,34,28,${alpha})`;
+      ctx.fillStyle = `rgba(40,34,28,${alpha})`;
+      ctx.lineWidth = 1.6;
+      for (let i=0; i<n; i++){
+        // formación en V: el líder delante, el resto escalonados atrás
+        const off = Math.floor((i+1)/2) * (dir===1 ? 14 : -14);
+        const side = i%2===0 ? 1 : -1;
+        const bx = baseX - off*dir;
+        const by = baseY + Math.floor((i+1)/2) * 9 * side;
+        // aleteo: las "alas" suben y bajan con distinto ritmo por ave
+        const flap = Math.sin(T*7 + i*1.7);
+        const wing = 4 + flap*3;                  // apertura del ala
+        ctx.beginPath();
+        ctx.moveTo(bx - 6, by - wing);
+        ctx.quadraticCurveTo(bx - 2, by, bx, by);
+        ctx.quadraticCurveTo(bx + 2, by, bx + 6, by - wing);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  // ---------------- F6: NAVES ALIENÍGENAS de noche (solo visual) ----------------
+  // Platillos con luces que patrullan el cielo nocturno alumbrando hacia abajo
+  _drawSkyUFOs(ctx, cam, nightAmt){
+    if (!this._ufoT) this._ufoT = 0;
+    const T = this._ufoT;
+    for (let u=0; u<2; u++){
+      const period = 38 + u*17;                  // s por cruzar la pantalla
+      const phase = (T/period + u*0.53) % 1;
+      if (phase > 0.55) continue;                // la nave "despega" y no se ve
+      const dir = u===0 ? 1 : -1;
+      const x = dir===1 ? -180 + phase/0.55*(this.w+360)
+                        : this.w+180 - phase/0.55*(this.w+360);
+      const y = this.h*(0.10 + u*0.09) + Math.sin(T*0.9 + u*2)*10;  // bamboleo
+      const bob = Math.sin(T*2.2 + u)*2;          // vibración fina
+      const sy = y + bob;
+      ctx.save();
+      // haz de luz hacia abajo (alumbra el cielo nocturno)
+      const beam = ctx.createLinearGradient(x, sy, x, sy+120);
+      beam.addColorStop(0, `rgba(120,220,255,${(0.30*nightAmt).toFixed(2)})`);
+      beam.addColorStop(1, 'rgba(120,220,255,0)');
+      ctx.fillStyle = beam;
+      ctx.beginPath();
+      ctx.moveTo(x-7, sy+6); ctx.lineTo(x+7, sy+6);
+      ctx.lineTo(x+34, sy+120); ctx.lineTo(x-34, sy+120);
+      ctx.closePath(); ctx.fill();
+      // cúpula
+      const dome = `rgba(150,230,255,${(0.75*nightAmt+0.1).toFixed(2)})`;
+      ctx.fillStyle = dome;
+      ctx.beginPath(); ctx.arc(x, sy-1, 7, Math.PI, 0); ctx.fill();
+      // platillo
+      ctx.fillStyle = `rgba(90,110,140,${(0.9*nightAmt+0.15).toFixed(2)})`;
+      ctx.beginPath(); ctx.ellipse(x, sy+4, 17, 4.5, 0, 0, Math.PI*2); ctx.fill();
+      // luces parpadeantes alrededor (rotan)
+      for (let i=0; i<5; i++){
+        const ang = T*3 + i*(Math.PI*2/5);
+        const lx = x + Math.cos(ang)*13;
+        const on = Math.sin(T*6 + i*1.3) > 0.2 ? 1 : 0.25;
+        ctx.fillStyle = i%2===0
+          ? `rgba(255,120,170,${(on*nightAmt).toFixed(2)})`
+          : `rgba(140,255,190,${(on*nightAmt).toFixed(2)})`;
+        ctx.beginPath(); ctx.arc(lx, sy+4, 1.8, 0, Math.PI*2); ctx.fill();
+      }
+      ctx.restore();
+    }
   }
 
   _bgKind(id){
@@ -674,10 +764,12 @@ export class Renderer {
     const biomeId = game.biome === 'caverna' ? 'caverna' : game.biome;
     const b = BIOMES[biomeId] || BIOMES.bosque;
     let ambient = b.lighting?.ambient ?? 0.9;
-    // F4.5: de noche la superficie se oscurece (no bajo tierra: allí ya hay oscuridad propia)
+    // F6: de noche en superficie la oscuridad es SUAVE y azulada (no mancha negra):
+    // se ve el mundo como "a la luz de la luna" — la laguna y el terreno siguen
+    // distinguiéndose. Antes: ambient*(1-0.55) = velo casi negro.
     const nightAmt = game._nightAmt || 0;
     const onSurface = !world.isUnderground(Math.floor((cam.x+this.w/2)/TILE), Math.floor((cam.y+this.h*0.3)/TILE));
-    if (onSurface && biomeId !== 'caverna') ambient = ambient * (1 - nightAmt*0.55);
+    if (onSurface && biomeId !== 'caverna') ambient = ambient * (1 - nightAmt*0.28);
     // ¿Hay zonas subterráneas visibles?
     const x0 = Math.floor(cam.x/TILE), x1 = Math.ceil((cam.x+this.w)/TILE);
     const y0 = Math.floor(cam.y/TILE), y1 = Math.ceil((cam.y+this.h)/TILE);
@@ -708,9 +800,17 @@ export class Renderer {
       const sY = (world.surfaceY(clamp(midX, 0, world.w-1)) * TILE) - cam.y - this.h*0.25;
       gradTop = Math.max(0, Math.min(this.h*0.55, sY));
     }
+    // F6: gradiente NOCTURNO azul-luna en superficie (antes negro casi opaco);
+    // bajo tierra se mantiene la penumbra profunda clásica
+    const nightSurface = onSurface && biomeId !== 'caverna' && nightAmt > 0.05;
     const dark = ctx.createLinearGradient(0,gradTop,0,this.h);
-    dark.addColorStop(0, `rgba(8,6,16,${(base*0.38).toFixed(2)})`);
-    dark.addColorStop(1, `rgba(4,3,10,${(base*0.58).toFixed(2)})`);
+    if (nightSurface){
+      dark.addColorStop(0, `rgba(16,24,58,${(base*0.55).toFixed(2)})`);
+      dark.addColorStop(1, `rgba(10,16,44,${(base*0.75).toFixed(2)})`);
+    } else {
+      dark.addColorStop(0, `rgba(8,6,16,${(base*0.38).toFixed(2)})`);
+      dark.addColorStop(1, `rgba(4,3,10,${(base*0.58).toFixed(2)})`);
+    }
     ctx.save();
     ctx.fillStyle = dark;
     ctx.beginPath(); ctx.rect(0,gradTop,this.w,this.h-gradTop);
@@ -744,6 +844,8 @@ export class Renderer {
     if (!this.weatherFlakes) this.initWeather();
     this._starT = (this._starT||0) + dt;    // F4.5: titilado de estrellas
     this._cloudT = (this._cloudT||0) + dt;  // F4.5: deriva de nubes
+    this._birdT = (this._birdT||0) + dt;   // F6: aleteo/pasadas de aves
+    this._ufoT  = (this._ufoT||0) + dt;    // F6: patrulla de naves alienígenas
     const b = BIOMES[biomeId];
     const w = b?.weather;
     if (!w || !w.type || w.type==='none' || w.type===null){
