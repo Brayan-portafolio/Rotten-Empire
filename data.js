@@ -12,6 +12,8 @@ export const T = {
   SNOW:25, ICE:26, MARBLE:27, PINE:28, RUIN_BRICK:29, CITY_BRICK:30,
   GOLD_BRICK:31, CASTLE_BRICK:32, JUNGLE_TREE:33, VINE:34, SWAMP_TREE:35, PUDDLE:36,
   WATERFALL:37, BOSS_ALTAR:38, WATER:39,
+  // --- F6.3: muebles y construcción de casas ---
+  CHAIR:40, PAINTING:41, CANDELABRUM:42, HOUSE_WALL:43, CHEST:44,
 };
 
 export const TILE_DEF = {
@@ -56,6 +58,13 @@ export const TILE_DEF = {
   [T.WATERFALL]: { name:'Cascada', solid:false, col:'#7ab8e0', hazard:0, hard:60, drop:null, hp:6, tool:0, waterfall:true, replaceable:true, swim:true }, // agua cayendo
   [T.WATER]:     { name:'Agua', solid:false, col:'#3a78c8', water:true, hard:Infinity, drop:null, hp:Infinity, tool:9, replaceable:true, swim:true }, // no se pica: fluye como en Terraria
   [T.BOSS_ALTAR]: { name:'Altar de invocación', solid:false, col:'#c8a0ff', hard:400, drop:null, hp:40, tool:0, altar:true, light:true }, // F5: invoca al jefe del bioma
+
+  // --- F6.3: muebles para construir casas/refugios (estilo Terraria) ---
+  [T.CHAIR]:      { name:'Silla',     solid:false, col:'#a8794a', furniture:'chair',   hard:60,  drop:'tile:40', hp:8,  tool:0, replaceable:false, interact:true },
+  [T.PAINTING]:   { name:'Cuadro',    solid:false, col:'#c8a05a', furniture:'painting',hard:50,  drop:'tile:41', hp:7,  tool:0, replaceable:false, interact:true },
+  [T.CANDELABRUM]:{ name:'Candelabro', solid:false, col:'#e8c060', furniture:'candle', light:true, hard:50, drop:'tile:42', hp:7, tool:0, replaceable:false, interact:true },
+  [T.HOUSE_WALL]: { name:'Pared de casa', solid:true, col:'#d8c8a8', top:'#e8dcc0', wall:true, hard:150, drop:'tile:43', hp:22, tool:0 },
+  [T.CHEST]:      { name:'Cofre',     solid:false, col:'#b8894a', furniture:'chest',   hard:80,  drop:'tile:44', hp:10, tool:0, replaceable:false, interact:true, chest:true },
 };
 
 // ---------------- BIOMAS ----------------
@@ -98,6 +107,11 @@ export const ITEMS = {
     35: { name:'Árbol del pantano', icon:'🪵', desc:'Húmedo y retorcido.' },
     36: { name:'Charca',  icon:'💧', desc:'Agua estancada de la ciénaga.' },
     37: { name:'Cascada', icon:'🌊', desc:'Agua cayendo del acantilado.' },
+    40: { name:'Silla', icon:'🪑', rarity:'common', desc:'Un sitio donde descansar.' },
+    41: { name:'Cuadro', icon:'🖼️', rarity:'common', desc:'Arte para las paredes de tu casa.' },
+    42: { name:'Candelabro', icon:'🕯️', rarity:'common', desc:'Ilumina tu refugio.' },
+    43: { name:'Pared de casa', icon:'🧱', rarity:'common', desc:'Pared de adobe para tu casa.' },
+    44: { name:'Cofre', icon:'📦', rarity:'common', desc:'Guarda tus cosas dentro.' }
   },
   mat: {
     coal:    { name:'Carbón',      icon:'⚫', desc:'Combustible básico.' },
@@ -116,10 +130,12 @@ export const ITEMS = {
     esquirla_runa: { name:'Runa del Pacto', icon:'🔯', rarity:'epic', desc:'Una runa del ritual prohibido. Se oye un susurro al sostenerla.' },
   },
   tool: {
-    wood_pick:   { name:'Pico de madera',  icon:'⛏️', rarity:'common', dmg:5,  speed:1.0, range:3.6, desc:'Pica tierra, madera y roca.' },
-    stone_pick:  { name:'Pico de piedra',  icon:'⛏️', rarity:'common', dmg:7,  speed:1.3, range:3.9, desc:'Pica roca, hierro y ladrillos.' },
-    iron_pick:   { name:'Pico de hierro',  icon:'⛏️', rarity:'rare', dmg:10, speed:1.7, range:4.2, desc:'Pica oro y gemas rápido.' },
-    steel_pick:  { name:'Pico de acero',   icon:'⛏️', rarity:'epic', dmg:16, speed:2.2, range:4.6, desc:'Devora la roca.' },
+    // F6.3: tier explícito — sin él, tool.tier ?? 0 hacía que TODOS los picos
+    // contaran como tier 0 y el pico de piedra no picara hierro/sillería (bug)
+    wood_pick:   { name:'Pico de madera',  icon:'⛏️', rarity:'common', dmg:5,  speed:1.0, range:3.6, tier:0, desc:'Pica tierra, madera y roca.' },
+    stone_pick:  { name:'Pico de piedra',  icon:'⛏️', rarity:'common', dmg:7,  speed:1.3, range:3.9, tier:1, desc:'Pica roca, hierro y ladrillos.' },
+    iron_pick:   { name:'Pico de hierro',  icon:'⛏️', rarity:'rare', dmg:10, speed:1.7, range:4.2, tier:2, desc:'Pica oro y gemas rápido.' },
+    steel_pick:  { name:'Pico de acero',   icon:'⛏️', rarity:'epic', dmg:16, speed:2.2, range:4.6, tier:3, desc:'Devora la roca.' },
     wood_sword:  { name:'Espada de madera', icon:'🗡️', rarity:'common', dmg:9,  kb:5, dur:60,  desc:'Mejor que las manos.' },
     stone_sword: { name:'Espada de piedra', icon:'🗡️', rarity:'common', dmg:14, kb:6, dur:90,  desc:'Con filo tallado.' },
     iron_sword:  { name:'Espada de hierro', icon:'⚔️', rarity:'rare', dmg:22, kb:7, dur:150, desc:'Arma de soldado.' },
@@ -182,6 +198,12 @@ export const RECIPES = [
   { out:'mat:rawIron', n:1, need:{ 'tile:9':1 }, station:'smelt', lvl:1 },
   { out:'mat:rawGold', n:1, need:{ 'tile:10':1 }, station:'smelt', lvl:1 },
   { out:'tile:24', n:2, need:{ 'tile:7':2 }, station:'smelt', lvl:5 },              // vidrio
+  // --- F6.3: muebles para construir casas ---
+  { out:'tile:40', n:1, need:{ 'tile:6':4 },  station:'craft', lvl:1 },   // silla
+  { out:'tile:41', n:1, need:{ 'tile:6':3, 'tile:7':1 }, station:'craft', lvl:1 },   // cuadro
+  { out:'tile:42', n:1, need:{ 'tile:4':1, 'mat:coal':1 }, station:'craft', lvl:1 }, // candelabro
+  { out:'tile:43', n:4, need:{ 'tile:2':2 },  station:'craft', lvl:1 },   // pared (x4)
+  { out:'tile:44', n:1, need:{ 'tile:6':8, 'mat:rawIron':1 }, station:'craft', lvl:2 }, // cofre
   { out:'food:mushroom', n:1, need:{ 'tile:17':1 }, station:'smelt', lvl:1 },
   { out:'food:bread', n:1, need:{ 'mat:fiber':3, 'mat:slime':1 }, station:'smelt', lvl:3 },
   { out:'tool:iron_pick', n:1, need:{ 'mat:coal':4, 'mat:rawIron':6 }, station:'forge', lvl:7 },
@@ -291,6 +313,7 @@ export const BOSS_DEF = {
     id:'ancestral_slime', name:'Limo Ancestral', act:1, biome:'reino_natal',
     hp:180, dmg:10, xp:120, coins:[20,40], w:52, h:40, color:'#5ab84a',
     minLevel:3,
+    dayOnly:true,   // F6.3: el primer jefe (slime verde) SOLO se invoca de DÍA
     intro:'Un limo viejo como el bosque emerge del altar. El barro recuerda al rey.',
     patterns:[
       { at:1.0,  speed:30, jump:{cd:2.2, vy:-330}, shots:null },                         // hop pesado

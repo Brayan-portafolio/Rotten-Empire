@@ -284,7 +284,12 @@ export class Player {
     game.floatTexts.add(this.x, this.y-14, '-'+dmg, type==='fire'?'#ff9a3a':type==='poison'?'#8ad04a':'#ff6a5a');
     game.particles.burst(this.x, this.y, 10, type==='fire'?'#ff9a3a':'#e05a3a', 90);
     game.updateHearts();
-    if (this.hp <= 0){ this.hp = 0; this.dead = true; game.onPlayerDeath(); }
+    if (this.hp <= 0){
+      this.hp = 0; this.dead = true;
+      // F6.3: en co-op, la muerte del P2 NO termina la partida (respawnea)
+      if (this.coop){ game.floatTexts?.add?.(this.x, this.y-20, '💀 P2', '#c8a8ff'); }
+      else game.onPlayerDeath();
+    }
   }
 
   heal(n, game){
@@ -536,6 +541,13 @@ export class Enemy {
     if (!p.dead && Math.abs(p.x-this.x) < (p.w+this.w)/2 && Math.abs(p.y-this.y) < (p.h+this.h)/2){
       p.damage(this.def.dmg, game, this.x, this.y, this.def.poison ? 'poison' : 'phys');
       if (this.def.poison) p.poisonT = 3.5; // aplica veneno por contacto
+    }
+    // F6.3: co-op — el Jugador 2 también recibe daño de contacto
+    const p2 = game.player2;
+    if (p2 && !p2.dead && p2.inv <= 0 &&
+        Math.abs(p2.x-this.x) < (p2.w+this.w)/2 && Math.abs(p2.y-this.y) < (p2.h+this.h)/2){
+      p2.damage(Math.max(1, this.def.dmg - 2), game, this.x, this.y, this.def.poison ? 'poison' : 'phys');
+      if (this.def.poison) p2.poisonT = 3.5;
     }
   }
 
@@ -1287,8 +1299,12 @@ export class NPC {
 
   update(dt, player, world){
     this.animT += dt;
+    // F6.3 bugfix: gravedad + colisión reales — antes los NPCs cruzaban el
+    // terreno sin física (solo invertían velocidad) y acababan bajo tierra.
+    if (this.def.behavior !== 'float') this.vy += 830 * dt;
     switch (this.def.behavior){
       case 'idle':
+        this.vx = 0;
         break;
       case 'wander': {
         if (this.timer <= 0){
@@ -1297,26 +1313,42 @@ export class NPC {
           this.timer = 1.5 + Math.random()*2.5;
         }
         this.timer -= dt;
-        // moverse con colisión simple y borde de plataforma
-        const nx = this.x + this.vx * dt;
-        const tx = Math.floor(nx / 16);
-        const footY = Math.floor((this.y + this.h/2) / 16);
-        const ahead = Math.floor((nx + Math.sign(this.vx)*this.w/2) / 16);
-        if (world && !world.solid(ahead, footY)) this.vx = -this.vx; // no caerse
-        else this.x = nx;
+        // borde de plataforma: no caminar hacia un hueco (comprobado en el suelo)
+        if (this.onGround && Math.abs(this.vx) > 1){
+          const footY = Math.floor((this.y + this.h/2 + 2) / 16);
+          const ahead = Math.floor((this.x + Math.sign(this.vx)*(this.w/2+2)) / 16);
+          if (world && !world.solid(ahead, footY)) this.vx = -this.vx;
+        }
         break;
       }
       case 'follow': {
-        // aliado: te sigue a distancia si te alejas mucho
+        // aliado: te sigue a distancia si te alejas mucho (con física)
         const dx = player.x - this.x;
         if (Math.abs(dx) > 90){ this.vx = Math.sign(dx) * 62; this.facing = Math.sign(dx); }
         else this.vx = 0;
-        this.x += this.vx * dt;
+        // salto si hay un bloque delante (puede subir colinas contigo)
+        if (this.onGround && Math.abs(this.vx) > 1){
+          const ahead = Math.floor((this.x + Math.sign(this.vx)*(this.w/2+2)) / 16);
+          const midY = Math.floor(this.y / 16);
+          if (world && world.solid(ahead, midY)) this.vy = -250;
+        }
         break;
       }
       case 'float': {
         this.y += Math.sin(this.animT * 1.4) * 0.22;
         break;
+      }
+    }
+    // F6.3: colisión con el terreno (misma física que critters/mascota)
+    if (this.def.behavior !== 'float' && world){
+      moveCollide(this, world, dt);
+      // rescate: si el spawn le dejó dentro de un bloque, subirlo a la superficie
+      const tx = Math.floor(this.x/16), ty = Math.floor(this.y/16);
+      if (world.solid(tx, ty)){
+        let sy = ty, guard = 0;
+        while (guard++ < 48 && world.solid(tx, sy)) sy--;
+        this.y = sy*16 - this.h/2 - 1;
+        this.vy = 0;
       }
     }
   }

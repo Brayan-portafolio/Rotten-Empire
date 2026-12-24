@@ -154,7 +154,13 @@ class Game {
 
   startPlay(fresh=false){
     this.state = 'play';
-    this.audio.stopMenuMusic();   // F6.2: la música épica se corta al empezar a jugar
+    this.audio.stopMenuMusic();   // F6.3: cortar cualquier música al entrar a jugar
+    // F6.3: primer punto de control de la partida — destino fijo del portal
+    // del gato (siempre te lleva al inicio, aunque pongas fogatas después)
+    if (fresh || !this.firstCheckpoint){
+      this.firstCheckpoint = { x: this.world.spawnX, y: this.world.spawnY };
+    }
+    this.portal = null;           // F6.3: portal del gato (se abre al tocarlo)
     $('menu').classList.remove('on');
     $('hud').classList.add('on');
     $('pause').classList.remove('on');
@@ -213,6 +219,7 @@ class Game {
     this.mineTile = null;
     this._seenBiomes = new Set([s.biomeSeen||[]].flat());
     this.critterCollection = s.critterCollection || {}; // F3.4
+    this.chests = s.chests || {};                       // F6.3: cofres (por posición)
     // F6.2: el gato mascota — restaurarlo cerca del jugador
     this.petOwned = !!(s.petOwned);
     this._petName = s.petName || null;
@@ -271,6 +278,7 @@ class Game {
       critterCollection: this.critterCollection || {},   // F3.4: colección
       petOwned: this.petOwned || false,                 // F6.2: gato mascota
       petName: this.pet ? this.pet.name : (this._petName || null),
+      chests: this.chests || {},                        // F6.3: contenido de los cofres
       discovered: [...(this.world?.discovered||[0])],      // F3.3: regiones descubiertas
       // ---- F4: narrativa ----
       flags: this.flags || {},
@@ -468,6 +476,225 @@ class Game {
     return this.pet.pet(this);
   }
 
+  // F6.3: menú del gato — acariciar / portal / nombre
+  showPetMenu(){
+    if (!this.pet) return;
+    this.sfx('ui');
+    // panel flotante junto al gato (se cierra al tocar fuera o elegir)
+    const existing = document.getElementById('pet-menu');
+    if (existing){ existing.remove(); return; }
+    const div = document.createElement('div');
+    div.id = 'pet-menu';
+    div.style.cssText = `position:absolute; left:50%; top:18%; transform:translateX(-50%);
+      background:rgba(24,18,12,.94); border:2px solid #8a7a4a; border-radius:10px;
+      padding:12px 14px; z-index:60; text-align:center; min-width:220px;
+      box-shadow:0 4px 18px rgba(0,0,0,.6); font-family:inherit;`;
+    div.innerHTML = `
+      <div style="color:#e8b23a; font-weight:bold; letter-spacing:2px; margin-bottom:4px;">🐱 ${this.pet.name}</div>
+      <div style="color:#a08c68; font-size:.72rem; margin-bottom:10px;">¿Qué quieres hacer?</div>
+      <button id="petm-pet"    style="display:block; width:100%; margin:4px 0; padding:8px; background:#4a3a2a; color:#f0e4c8; border:1px solid #8a7a4a; border-radius:6px; cursor:pointer; font-size:.9rem;">🐾 Acariciar</button>
+      <button id="petm-portal" style="display:block; width:100%; margin:4px 0; padding:8px; background:#3a2a5a; color:#d8c8ff; border:1px solid #7a5aa8; border-radius:6px; cursor:pointer; font-size:.9rem;">🌀 Portal al inicio</button>
+      <button id="petm-name"   style="display:block; width:100%; margin:4px 0; padding:8px; background:#4a3a2a; color:#f0e4c8; border:1px solid #8a7a4a; border-radius:6px; cursor:pointer; font-size:.9rem;">✏️ Cambiar nombre</button>
+      <button id="petm-close"  style="display:block; width:100%; margin:4px 0 4px; padding:6px; background:transparent; color:#a08c68; border:none; cursor:pointer; font-size:.8rem;">cerrar</button>`;
+    document.body.appendChild(div);
+    const close = ()=> div.remove();
+    div.querySelector('#petm-pet').onclick = ()=>{ this.petCat(); close(); };
+    div.querySelector('#petm-portal').onclick = ()=>{ this.openCatPortal(); close(); };
+    div.querySelector('#petm-name').onclick = ()=>{ this.renamePet(); close(); };
+    div.querySelector('#petm-close').onclick = close;
+    // cerrar al tocar fuera o tras 6 s
+    setTimeout(()=>{ if (document.body.contains(div)) close(); }, 6000);
+  }
+
+  // F6.3: portal del gato — SIEMPRE lleva al primer punto de control del juego
+  openCatPortal(){
+    if (!this.pet) return;
+    const dst = this.firstCheckpoint || this.world.checkpoint;
+    // el portal aparece junto al gato
+    this.portal = {
+      x: this.pet.x, y: this.pet.y - 10,
+      tx: dst.x, ty: dst.y - 20,       // destino de teletransporte
+      t: 0, life: 20,                   // dura 20 s
+      used: false,
+    };
+    this.sfx('capture');
+    this.particles.burst(this.pet.x, this.pet.y, 16, '#b08aff', 80);
+    this.floatTexts.add(this.pet.x, this.pet.y-24, '🌀', '#c8a8ff');
+    toast('🌀 ¡Portal abierto! Atraviésalo para volver al primer punto de control', 3000);
+  }
+
+  // F6.3: cofre — almacenamiento propio por posición. UI: depositar 1 del
+  // item seleccionado / retirar con clic. 18 huecos por cofre.
+  chestKey(tx,ty){ return tx + ',' + ty; }
+  openChest(tx, ty){
+    const key = this.chestKey(tx, ty);
+    if (!this.chests) this.chests = {};
+    if (!this.chests[key]){
+      this.chests[key] = [];
+      // F6.3: cofres de los REFUGIOS ABANDONADOS: la primera vez que se
+      // abren traen el tesoro de quien murió ahí (monedas + botín por nivel)
+      const isShelter = (this.world.shelters||[]).some(s => s.tx===tx && s.ty===ty);
+      if (isShelter && !this._shelterLoot?.[key]){
+        if (!this._shelterLoot) this._shelterLoot = {};
+        this._shelterLoot[key] = true;
+        const rng = Math.random;
+        const lvl = this.level;
+        this.chests[key].push({ key:'mat:coal', n: 2+Math.floor(rng()*4) });
+        this.chests[key].push({ key:'food:bread', n: 1+Math.floor(rng()*2) });
+        if (rng() < 0.6) this.chests[key].push({ key:'mat:rawIron', n: 1+Math.floor(rng()*3) });
+        if (rng() < 0.35 && lvl >= 5) this.chests[key].push({ key:'mat:gem', n: 1 });
+        if (rng() < 0.25) this.chests[key].push({ key:'tool:stone_sword', n: 1 });
+        if (rng() < 0.15 && lvl >= 10) this.chests[key].push({ key:'power:heart_amulet', n: 1 });
+        // y monedas sueltas encima
+        this.spawnCoins(tx*TILE+8, ty*TILE-6, 8 + Math.floor(rng()*14));
+        toast('📦 ¡El tesoro de los caídos! (las monedas cayeron al suelo)', 2400);
+      }
+    }
+    this._openChest = { tx, ty, key };
+    this.state = 'chest';
+    this.sfx('ui');
+    this.renderChestUI();
+  }
+  chestAdd(key, n){
+    const ch = this.chests[this._openChest.key];
+    if (!ch) return false;
+    // apilar
+    for (const s of ch){
+      if (s && s.key === key){ s.n += n; return true; }
+    }
+    if (ch.length >= 18) return false;
+    ch.push({ key, n });
+    return true;
+  }
+  renderChestUI(){
+    const div = document.getElementById('chest-ui');
+    if (div) div.remove();
+    const ch = this.chests[this._openChest.key];
+    const d = document.createElement('div');
+    d.id = 'chest-ui';
+    d.style.cssText = `position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+      background:rgba(24,18,12,.96); border:2px solid #8a7a4a; border-radius:10px;
+      padding:14px; z-index:70; min-width:280px; box-shadow:0 4px 22px rgba(0,0,0,.7); font-family:inherit;`;
+    const sel = this.selectedItem();
+    const selInfo = sel ? itemInfo(sel.key) : null;
+    let slotsHtml = '';
+    for (let i=0;i<18;i++){
+      const s = ch[i];
+      if (s){
+        const info = itemInfo(s.key);
+        slotsHtml += `<button data-ci="${i}" style="width:44px;height:44px;margin:2px;background:#3a2f22;border:1px solid #6a5a3a;border-radius:6px;color:#f0e4c8;font-size:1rem;cursor:pointer;position:relative;">${info?.icon||'?'}<span style="position:absolute;bottom:1px;right:3px;font-size:.62rem;">${s.n>1?s.n:''}</span></button>`;
+      } else {
+        slotsHtml += `<div style="width:44px;height:44px;margin:2px;background:rgba(255,255,255,.04);border:1px dashed #4a3f2a;border-radius:6px;"></div>`;
+      }
+    }
+    d.innerHTML = `
+      <div style="color:#e8b23a; font-weight:bold; letter-spacing:2px; margin-bottom:2px;">📦 Cofre</div>
+      <div style="color:#a08c68; font-size:.72rem; margin-bottom:8px;">Toca un hueco para retirar · deposita con el botón</div>
+      <div style="display:flex; flex-wrap:wrap; max-width:290px;">${slotsHtml}</div>
+      <div style="margin-top:10px; display:flex; gap:8px; justify-content:center;">
+        <button id="chest-dep" style="padding:8px 12px;background:${selInfo?'#4a3a2a':'#333'};color:${selInfo?'#f0e4c8':'#777'};border:1px solid #8a7a4a;border-radius:6px;cursor:${selInfo?'pointer':'not-allowed'};font-size:.85rem;">⬇ Depositar ${selInfo ? (selInfo.icon+' '+selInfo.name+' ×'+sel.n) : '(selecciona un objeto)'}</button>
+        <button id="chest-close" style="padding:8px 12px;background:transparent;color:#a08c68;border:1px solid #6a5a3a;border-radius:6px;cursor:pointer;font-size:.85rem;">Cerrar</button>
+      </div>`;
+    document.body.appendChild(d);
+    // retirar
+    d.querySelectorAll('[data-ci]').forEach(b=>{
+      b.onclick = ()=>{
+        const i = parseInt(b.dataset.ci);
+        const s = ch[i];
+        if (!s) return;
+        if (this.inv.add(s.key, s.n)){
+          ch.splice(i,1);
+          this.audio.play(SFX.coin);
+          this.updateHotbar();
+          this.renderChestUI();
+        }
+      };
+    });
+    // depositar todo el stack seleccionado
+    const dep = d.querySelector('#chest-dep');
+    if (dep && selInfo){
+      dep.onclick = ()=>{
+        const it = this.selectedItem();
+        if (!it) return;
+        if (this.chestAdd(it.key, it.n)){
+          this.inv.take(it.key, it.n);
+          this.audio.play(SFX.place);
+          this.updateHotbar();
+          this.renderChestUI();
+        } else {
+          this.toast('El cofre está lleno', 1400);
+        }
+      };
+    }
+    d.querySelector('#chest-close').onclick = ()=> this.closeChest();
+  }
+  closeChest(){
+    const d = document.getElementById('chest-ui');
+    if (d) d.remove();
+    this._openChest = null;
+    this.state = 'play';
+    this.sfx('ui');
+    this.saveGame(true);   // persistir el contenido del cofre
+  }
+
+  // el jugador cruza el portal → teletransporte al inicio
+  updatePortal(dt){
+    if (!this.portal) return;
+    const po = this.portal;
+    po.t += dt; po.life -= dt;
+    if (po.life <= 0){ this.portal = null; return; }
+    const p = this.player;
+    if (!po.used && Math.hypot(p.x-po.x, p.y-po.y) < 26){
+      po.used = true;
+      // destello de ida
+      this.particles.burst(p.x, p.y, 20, '#b08aff', 100);
+      p.x = po.tx; p.y = po.ty;
+      p.vx = 0; p.vy = 0;
+      // recolocar cámara de golpe
+      this.cam.x = clamp(p.x - this.renderer.w/2, 0, this.world.w*TILE - this.renderer.w);
+      this.cam.y = clamp(p.y - this.renderer.h/2, -60, this.world.h*TILE - this.renderer.h);
+      this.particles.burst(p.x, p.y, 24, '#b08aff', 100);
+      this.sfx('capture');
+      toast('🌀 ¡De vuelta al inicio!', 1800);
+      this.portal = null;
+    }
+  }
+
+  drawPortal(ctx){
+    if (!this.portal) return;
+    const po = this.portal, cam = this.cam;
+    const x = po.x - cam.x, y = po.y - cam.y;
+    const pul = 1 + Math.sin(po.t*5)*0.12;
+    // óvalo del portal (violeta, girando)
+    ctx.save();
+    ctx.translate(x, y);
+    for (let i=0;i<3;i++){
+      ctx.strokeStyle = `rgba(${170+i*20},${120+i*20},255,${0.85-i*0.25})`;
+      ctx.lineWidth = 3-i*0.7;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 13*pul*(1-i*0.14), 20*pul*(1-i*0.14), Math.sin(po.t*1.6+i)*0.22, 0, Math.PI*2);
+      ctx.stroke();
+    }
+    // núcleo brillante
+    ctx.fillStyle = 'rgba(140,80,255,.45)';
+    ctx.beginPath(); ctx.ellipse(0, 0, 8*pul, 14*pul, 0, 0, Math.PI*2); ctx.fill();
+    // partículas ascendentes
+    for (let i=0;i<4;i++){
+      const a = po.t*2 + i*Math.PI/2;
+      ctx.fillStyle = 'rgba(200,168,255,.8)';
+      ctx.beginPath();
+      ctx.arc(Math.cos(a)*11, Math.sin(a)*17 - (po.t*14 % 30), 1.2, 0, Math.PI*2);
+      ctx.fill();
+    }
+    ctx.restore();
+    // etiqueta
+    ctx.fillStyle = 'rgba(200,168,255,.9)';
+    ctx.font = 'bold 10px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('🌀 Portal', x, y - 30);
+    ctx.textAlign = 'left';
+  }
+
   spendSkillPoint(stat){
     if (this.availSkillPts <= 0) return false;
     if (!['fuerza','vitalidad','agilidad'].includes(stat)) return false;
@@ -599,6 +826,19 @@ class Game {
       return;
     }
     if (this.boss){ toast('¡Ya hay un jefe despierto!', 1600); return; }
+    // F6.3: horario de invocación estilo Terraria — el slime verde (primer
+    // jefe) SOLO de día; todos los demás SOLO de noche (tensión nocturna)
+    const isDaylight = !this.isNight();
+    if (def.dayOnly && !isDaylight){
+      toast('☀ El Limo Ancestral solo despierta con la luz del sol. Vuelve de día.', 2800);
+      this.audio.play(SFX.error);
+      return;
+    }
+    if (!def.dayOnly && isDaylight){
+      toast(`🌙 ${def.name} solo despierta bajo la luna. Vuelve de noche.`, 2800);
+      this.audio.play(SFX.error);
+      return;
+    }
     // invocación: humo + rugido + jefe cayendo del cielo
     this.boss = new Boss(altar.boss, altar.x, altar.y - 120);
     this.boss.altarX = altar.x;
@@ -607,12 +847,15 @@ class Game {
     this.audio.play(SFX.kill);
     toast('⚔ ' + def.intro, 4200);
     this.showBossBar(true);
+    // F6.3: la música épica suena durante la batalla del jefe
+    this.audio.startMenuMusic();
   }
 
   onBossDefeated(boss){
     this.bossesDefeated[boss.id] = true;
     this.flags[boss.def.flag] = true;
     this.showBossBar(false);
+    this.audio.stopMenuMusic();   // F6.3: victoria → la música de batalla se corta
     toast(`🏆 ¡${boss.def.name} derrotado!`, 3200);
     this.audio.play(SFX.kill);
     // FINAL DEL JUEGO: el Monstruo Legendario abre el final cinematográfico
@@ -872,7 +1115,17 @@ class Game {
   // colocar en la casilla del grid que se ha tocado
   placeAt(tx,ty){
     const it = this.selectedItem();
-    if (!it || it.n <= 0) return;
+    // F6.3: MODO BORRAR — con la mano vacía (o sin material), tocar una
+    // casilla del grid QUITA el bloque de ahí (recuperas el drop).
+    // Colocar y quitar, independientes del pico (estilo Terraria móvil).
+    if (!it || it.n <= 0 || itemInfo(it.key)?.cat !== 'tile'){
+      const t = this.world.get(tx,ty);
+      const d = TILE_DEF[t];
+      if (t!==T.AIR && t!==T.WATER && d && d.hard !== Infinity && d.hard <= 200){
+        this.breakTile(tx,ty);   // quita el bloque (y suelta el drop)
+      }
+      return;
+    }
     const info = itemInfo(it.key);
     if (!info || info.cat!=='tile') return;
     const tileId = parseInt(info.id);
@@ -1511,16 +1764,9 @@ class Game {
 
   interact(){
     const p = this.player;
-    // 0a) F6.2: el gato mascota — acariciar (toque corto) / renombrar (si acariciaste hace <1.5 s)
+    // 0a) F6.2/F6.3: gato mascota — menú con ACariciar / Portal / Nombre
     if (this.pet && Math.hypot(this.pet.x-p.x, this.pet.y-p.y) < 40){
-      const now = this.time;
-      if (this._lastPetTap && now - this._lastPetTap < 1.5){
-        this.renamePet();
-        this._lastPetTap = null;
-      } else {
-        this.petCat();
-        this._lastPetTap = now;
-      }
+      this.showPetMenu();
       return;
     }
     // 0b) F5: altar de jefe cercano → invocar (si no está vencido y hay nivel)
@@ -1536,6 +1782,17 @@ class Game {
     if (this.npcs){
       for (const n of this.npcs){
         if (n.canInteract(p)){ this.talkToNpc(n); return; }
+      }
+    }
+    // 0.5) F6.3: cofre cercano → abrir su almacenamiento
+    {
+      const ptx = Math.floor(p.x/TILE), pty = Math.floor(p.y/TILE);
+      for (let dy=-1; dy<=1; dy++) for (let dx=-2; dx<=2; dx++){
+        const tx = ptx+dx, ty = pty+dy;
+        if (this.world.get(tx,ty)===T.CHEST){
+          this.openChest(tx, ty);
+          return;
+        }
       }
     }
     // 1) acariciar o capturar critter cercano (red seleccionada = captura)
@@ -1623,6 +1880,16 @@ class Game {
     Save.setRecord(this.score, this.level);
     $('go-score').textContent = fmt(this.score);
     $('go-lvl').textContent = this.level;
+    // F6.3: si un jefe te mata, DESAPARECE (estilo Terraria): tendrás que
+    // volver al altar e invocarlo de nuevo para la revancha
+    if (this.boss && !this.boss.dead){
+      const name = this.boss.def.name;
+      this.boss = null;
+      this.showBossBar(false);
+      this.enemies = this.enemies.filter(e => !e.summoned);
+      this.audio.stopMenuMusic();   // F6.3: la música de batalla se corta
+      toast(`💀 ${name} se ha retirado. Vuelve al altar para la revancha.`, 3200);
+    }
     this.state = 'dead';
     this.saveGame(true); // guardar al morir (F2.7)
     setTimeout(()=>{
@@ -2029,12 +2296,26 @@ class Game {
     $('btn-poptions').addEventListener('click', ()=> this.toggleOptions());
     $('btn-resume').addEventListener('click', ()=> this.togglePause());
     $('btn-save').addEventListener('click', ()=> this.saveGame());
+    // F6.3: CO-OP LOCAL — el Jugador 2 se une con su propio teclado
+    $('btn-coop').addEventListener('click', ()=>{
+      if (!this.player2){
+        this.player2 = new Player(this.player.x - 30, this.player.y);
+        this.player2.coop = true;
+        this.player2.maxhp = 80; this.player2.hp = 80;   // algo más frágil
+        toast('👥 ¡Jugador 2 unido! Flechas = mover/saltar · , = atacar/picar · . = colocar', 4200);
+      } else {
+        this.player2 = null;
+        toast('👥 Jugador 2 se ha ido', 1800);
+      }
+      this.state = 'play';
+      $('pause').classList.remove('on');
+    });
     $('btn-tomenu').addEventListener('click', ()=>{
       this.saveGame();
       this.state='menu';
       $('pause').classList.remove('on'); $('hud').classList.remove('on');
       $('menu').classList.add('on');
-      this.audio.startMenuMusic();   // F6.2: la música vuelve al menú
+      this.audio.stopMenuMusic();    // F6.3: en el menú no hay música
       this.refreshContinueBtn();
       this.updateRecordLabel();
     });
@@ -2102,10 +2383,6 @@ class Game {
   // ---------- BUCLE ----------
   update(dt){
     this.time += dt;
-    // F6.2: música épica del menú — suena en el menú, se CORTA al jugar
-    if (this.state==='menu'){
-      this.audio.retryMenuMusic();          // reintentar si el autoplay fue bloqueado
-    }
     // ---- F6: ciclo día/noche LARGO (estilo Terraria): 90 min de día + 90 min de noche ----
     // 10800 s = 3 h reales el ciclo completo; dayTime sigue siendo 0-1
     const prevDayTime = this.dayTime ?? 0.25;
@@ -2143,6 +2420,58 @@ class Game {
     p.update(dt, input, this.world, this);
     // F6.2: el gato mascota te sigue (no combate, invulnerable)
     if (this.pet) this.pet.update(dt, this.world, this);
+    // F6.3: CO-OP — el Jugador 2 tiene su propio teclado:
+    // flechas = mover/saltar, ',' = atacar/picar, '.' = colocar
+    if (this.player2){
+      const k = this.input.keys;
+      const inp2 = {
+        left: !!(k['ArrowLeft']), right: !!(k['ArrowRight']),
+        jump: !!(k['ArrowUp']), down: !!(k['ArrowDown']),
+        jumpPressed: !!k['ArrowUp'],
+        dash: false, attack: !!k['Comma'], interactPressed: false,
+      };
+      this.player2.update(dt, inp2, this.world, this);
+      // acción de picar/atacar del P2 (delante de él)
+      if (inp2.attack && this.player2.attackCd <= 0){
+        const p2 = this.player2;
+        const front = { tx: Math.floor((p2.x + p2.face*22)/TILE), ty: Math.floor((p2.y+4)/TILE) };
+        const ft = this.world.get(front.tx, front.ty);
+        const near = this.enemies.some(e=>!e.dead && Math.hypot(e.x-p2.x, e.y-p2.y) < 34);
+        if (near){
+          this.player2.attackCd = 0.42;
+          for (const e of this.enemies){
+            if (!e.dead && Math.hypot(e.x-p2.x, e.y-p2.y) < 38 && Math.sign(e.x-p2.x) === p2.face){
+              e.hurt(6, 4, p2.x, this);
+              this.audio.play(SFX.hit);
+              this.particles.burst(e.x, e.y-6, 5, '#fff', 60);
+            }
+          }
+        } else if (ft !== T.AIR && ft !== T.WATER && TILE_DEF[ft]?.hard !== Infinity){
+          const d = TILE_DEF[ft];
+          if (!this._p2mine) this._p2mine = { x:front.tx, y:front.ty, hp: d.hp };
+          if (this._p2mine.x!==front.tx || this._p2mine.y!==front.ty) this._p2mine = { x:front.tx, y:front.ty, hp: d.hp };
+          this._p2mine.hp -= 14 * dt;
+          this.player2.attackCd = 0.2;
+          if (Math.random()<.25) this.audio.play(SFX.mine);
+          if (this._p2mine.hp <= 0){
+            this.breakTile(front.tx, front.ty);
+            this._p2mine = null;
+          }
+        }
+      }
+      // P2 muerto → reaparece junto al P1 con vida completa
+      if (this.player2.dead || this.player2.hp <= 0){
+        this.player2.hp = this.player2.maxhp;
+        this.player2.dead = false;
+        this.player2.x = this.player.x - 24;
+        this.player2.y = this.player.y - 10;
+        this.player2.vx = 0; this.player2.vy = 0;
+        this.player2.inv = 2;
+        toast('👥 Jugador 2 reaparece junto a ti', 1600);
+      }
+    }
+    // F6.3: portal del gato (cruzar = volver al primer punto de control)
+    this.updatePortal(dt);
 
     // acciones
     const btnAttackHeld = this.input.btns.attack || this.input.mouseDown;
@@ -2238,6 +2567,7 @@ class Game {
       if (this.boss.dead){
         this.boss = null;
         this.showBossBar(false);
+        this.audio.stopMenuMusic();   // F6.3: fin de batalla → sin música
       } else {
         this.boss.update(dt, this.player, this.world, this);
         this.updateBossBar();
@@ -2391,6 +2721,42 @@ class Game {
       }
     }
     this.player.draw(ctx, cam, this);
+    // F6.3: Jugador 2 — mismo sprite con paleta azul y etiqueta "P2"
+    if (this.player2 && !this.player2.dead){
+      const p2 = this.player2, c = cam;
+      ctx.save();
+      ctx.translate(p2.x-c.x, p2.y-c.y);
+      // aura + etiqueta
+      ctx.fillStyle='rgba(120,170,255,.18)';
+      ctx.beginPath(); ctx.ellipse(0, p2.h/2, 10, 4, 0, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle='#9fc4ff'; ctx.font='bold 8px sans-serif'; ctx.textAlign='center';
+      ctx.fillText('P2', 0, -p2.h/2 - 6);
+      ctx.textAlign='left';
+      ctx.restore();
+      // cuerpo (reusar el draw del Player con filtro de color via globalCompositeOperation)
+      ctx.save();
+      ctx.globalAlpha = 0.95;
+      p2.face = p2.face || 1;
+      // dibujar con tinte: primero el sprite normal, luego una capa azul suave
+      const px = p2.x-c.x, py = p2.y-c.y;
+      ctx.translate(px, py);
+      ctx.scale(p2.face < 0 ? -1 : 1, 1);
+      // mini-sprite propio (cuerpo azulado)
+      ctx.fillStyle = p2.hurtT>0 ? '#e05a3a' : '#4a6a9a';
+      ctx.fillRect(-6, -12, 12, 20);                     // torso
+      ctx.fillStyle = '#e8d8c8';
+      ctx.beginPath(); ctx.arc(0, -14, 5, 0, Math.PI*2); ctx.fill();  // cabeza
+      ctx.fillStyle = '#4a6a9a';
+      ctx.fillRect(-6, 8, 5, 5); ctx.fillRect(1, 8, 5, 5);            // piernas
+      const sw = Math.sin(p2.walkAnim*10)* (Math.abs(p2.vx)>10?3:0);
+      ctx.fillRect(-6+sw, 13, 4, 3); ctx.fillRect(2-sw, 13, 4, 3);    // pies al andar
+      ctx.restore();
+      // barra de vida del P2 (encima de su cabeza)
+      const hpw = 26, hpx = p2.x-c.x - hpw/2, hpy = p2.y-c.y - p2.h/2 - 16;
+      ctx.fillStyle='rgba(0,0,0,.55)'; ctx.fillRect(hpx-1, hpy-1, hpw+2, 5);
+      ctx.fillStyle='#6a9ae0'; ctx.fillRect(hpx, hpy, hpw * Math.max(0,p2.hp/p2.maxhp), 3);
+    }
+    this.drawPortal(ctx);          // F6.3: portal del gato
     this.particles.draw(ctx, cam);
     this.floatTexts.draw(ctx, cam);
 
@@ -2498,12 +2864,8 @@ window.__game = game;   // depuración
 game.refreshContinueBtn();
 $('menu').classList.add('on');
 game._spawnMenuEmbers();
-// F6.2: música épica del menú — el autoplay necesita un clic/toque del usuario;
-// se arranca en el primer input y se reintenta en cada frame del menú
-game.audio.startMenuMusic();
-window.addEventListener('pointerdown', function unlockMenuMusic(){
-  game.audio.retryMenuMusic();
-}, { passive:true });
+// F6.3: la música épica YA NO suena en el menú — solo durante las batallas
+// de jefe (trySummonBoss la arranca; victoria/derrota la cortan)
 
 let last = performance.now();
 function loop(now){

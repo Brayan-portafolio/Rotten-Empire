@@ -425,6 +425,7 @@ canvas#game{ display:block; width:100%; height:100%; image-rendering: pixelated;
     <button class="btn" id="btn-resume">▶ Continuar</button>
     <button class="btn" id="btn-save">💾 Guardar partida</button>
     <button class="btn" id="btn-poptions">⚙ Opciones</button>
+    <button class="btn" id="btn-coop">👥 Co-op: que se una el Jugador 2</button>
     <button class="btn" id="btn-tomenu">🏠 Menú principal</button>
   </div>
 </div>
@@ -724,6 +725,8 @@ const T = {
   SNOW:25, ICE:26, MARBLE:27, PINE:28, RUIN_BRICK:29, CITY_BRICK:30,
   GOLD_BRICK:31, CASTLE_BRICK:32, JUNGLE_TREE:33, VINE:34, SWAMP_TREE:35, PUDDLE:36,
   WATERFALL:37, BOSS_ALTAR:38, WATER:39,
+  // --- F6.3: muebles y construcción de casas ---
+  CHAIR:40, PAINTING:41, CANDELABRUM:42, HOUSE_WALL:43, CHEST:44,
 };
 
 const TILE_DEF = {
@@ -768,6 +771,13 @@ const TILE_DEF = {
   [T.WATERFALL]: { name:'Cascada', solid:false, col:'#7ab8e0', hazard:0, hard:60, drop:null, hp:6, tool:0, waterfall:true, replaceable:true, swim:true }, // agua cayendo
   [T.WATER]:     { name:'Agua', solid:false, col:'#3a78c8', water:true, hard:Infinity, drop:null, hp:Infinity, tool:9, replaceable:true, swim:true }, // no se pica: fluye como en Terraria
   [T.BOSS_ALTAR]: { name:'Altar de invocación', solid:false, col:'#c8a0ff', hard:400, drop:null, hp:40, tool:0, altar:true, light:true }, // F5: invoca al jefe del bioma
+
+  // --- F6.3: muebles para construir casas/refugios (estilo Terraria) ---
+  [T.CHAIR]:      { name:'Silla',     solid:false, col:'#a8794a', furniture:'chair',   hard:60,  drop:'tile:40', hp:8,  tool:0, replaceable:false, interact:true },
+  [T.PAINTING]:   { name:'Cuadro',    solid:false, col:'#c8a05a', furniture:'painting',hard:50,  drop:'tile:41', hp:7,  tool:0, replaceable:false, interact:true },
+  [T.CANDELABRUM]:{ name:'Candelabro', solid:false, col:'#e8c060', furniture:'candle', light:true, hard:50, drop:'tile:42', hp:7, tool:0, replaceable:false, interact:true },
+  [T.HOUSE_WALL]: { name:'Pared de casa', solid:true, col:'#d8c8a8', top:'#e8dcc0', wall:true, hard:150, drop:'tile:43', hp:22, tool:0 },
+  [T.CHEST]:      { name:'Cofre',     solid:false, col:'#b8894a', furniture:'chest',   hard:80,  drop:'tile:44', hp:10, tool:0, replaceable:false, interact:true, chest:true },
 };
 
 // ---------------- BIOMAS ----------------
@@ -810,6 +820,11 @@ const ITEMS = {
     35: { name:'Árbol del pantano', icon:'🪵', desc:'Húmedo y retorcido.' },
     36: { name:'Charca',  icon:'💧', desc:'Agua estancada de la ciénaga.' },
     37: { name:'Cascada', icon:'🌊', desc:'Agua cayendo del acantilado.' },
+    40: { name:'Silla', icon:'🪑', rarity:'common', desc:'Un sitio donde descansar.' },
+    41: { name:'Cuadro', icon:'🖼️', rarity:'common', desc:'Arte para las paredes de tu casa.' },
+    42: { name:'Candelabro', icon:'🕯️', rarity:'common', desc:'Ilumina tu refugio.' },
+    43: { name:'Pared de casa', icon:'🧱', rarity:'common', desc:'Pared de adobe para tu casa.' },
+    44: { name:'Cofre', icon:'📦', rarity:'common', desc:'Guarda tus cosas dentro.' }
   },
   mat: {
     coal:    { name:'Carbón',      icon:'⚫', desc:'Combustible básico.' },
@@ -828,10 +843,12 @@ const ITEMS = {
     esquirla_runa: { name:'Runa del Pacto', icon:'🔯', rarity:'epic', desc:'Una runa del ritual prohibido. Se oye un susurro al sostenerla.' },
   },
   tool: {
-    wood_pick:   { name:'Pico de madera',  icon:'⛏️', rarity:'common', dmg:5,  speed:1.0, range:3.6, desc:'Pica tierra, madera y roca.' },
-    stone_pick:  { name:'Pico de piedra',  icon:'⛏️', rarity:'common', dmg:7,  speed:1.3, range:3.9, desc:'Pica roca, hierro y ladrillos.' },
-    iron_pick:   { name:'Pico de hierro',  icon:'⛏️', rarity:'rare', dmg:10, speed:1.7, range:4.2, desc:'Pica oro y gemas rápido.' },
-    steel_pick:  { name:'Pico de acero',   icon:'⛏️', rarity:'epic', dmg:16, speed:2.2, range:4.6, desc:'Devora la roca.' },
+    // F6.3: tier explícito — sin él, tool.tier ?? 0 hacía que TODOS los picos
+    // contaran como tier 0 y el pico de piedra no picara hierro/sillería (bug)
+    wood_pick:   { name:'Pico de madera',  icon:'⛏️', rarity:'common', dmg:5,  speed:1.0, range:3.6, tier:0, desc:'Pica tierra, madera y roca.' },
+    stone_pick:  { name:'Pico de piedra',  icon:'⛏️', rarity:'common', dmg:7,  speed:1.3, range:3.9, tier:1, desc:'Pica roca, hierro y ladrillos.' },
+    iron_pick:   { name:'Pico de hierro',  icon:'⛏️', rarity:'rare', dmg:10, speed:1.7, range:4.2, tier:2, desc:'Pica oro y gemas rápido.' },
+    steel_pick:  { name:'Pico de acero',   icon:'⛏️', rarity:'epic', dmg:16, speed:2.2, range:4.6, tier:3, desc:'Devora la roca.' },
     wood_sword:  { name:'Espada de madera', icon:'🗡️', rarity:'common', dmg:9,  kb:5, dur:60,  desc:'Mejor que las manos.' },
     stone_sword: { name:'Espada de piedra', icon:'🗡️', rarity:'common', dmg:14, kb:6, dur:90,  desc:'Con filo tallado.' },
     iron_sword:  { name:'Espada de hierro', icon:'⚔️', rarity:'rare', dmg:22, kb:7, dur:150, desc:'Arma de soldado.' },
@@ -894,6 +911,12 @@ const RECIPES = [
   { out:'mat:rawIron', n:1, need:{ 'tile:9':1 }, station:'smelt', lvl:1 },
   { out:'mat:rawGold', n:1, need:{ 'tile:10':1 }, station:'smelt', lvl:1 },
   { out:'tile:24', n:2, need:{ 'tile:7':2 }, station:'smelt', lvl:5 },              // vidrio
+  // --- F6.3: muebles para construir casas ---
+  { out:'tile:40', n:1, need:{ 'tile:6':4 },  station:'craft', lvl:1 },   // silla
+  { out:'tile:41', n:1, need:{ 'tile:6':3, 'tile:7':1 }, station:'craft', lvl:1 },   // cuadro
+  { out:'tile:42', n:1, need:{ 'tile:4':1, 'mat:coal':1 }, station:'craft', lvl:1 }, // candelabro
+  { out:'tile:43', n:4, need:{ 'tile:2':2 },  station:'craft', lvl:1 },   // pared (x4)
+  { out:'tile:44', n:1, need:{ 'tile:6':8, 'mat:rawIron':1 }, station:'craft', lvl:2 }, // cofre
   { out:'food:mushroom', n:1, need:{ 'tile:17':1 }, station:'smelt', lvl:1 },
   { out:'food:bread', n:1, need:{ 'mat:fiber':3, 'mat:slime':1 }, station:'smelt', lvl:3 },
   { out:'tool:iron_pick', n:1, need:{ 'mat:coal':4, 'mat:rawIron':6 }, station:'forge', lvl:7 },
@@ -1003,6 +1026,7 @@ const BOSS_DEF = {
     id:'ancestral_slime', name:'Limo Ancestral', act:1, biome:'reino_natal',
     hp:180, dmg:10, xp:120, coins:[20,40], w:52, h:40, color:'#5ab84a',
     minLevel:3,
+    dayOnly:true,   // F6.3: el primer jefe (slime verde) SOLO se invoca de DÍA
     intro:'Un limo viejo como el bosque emerge del altar. El barro recuerda al rey.',
     patterns:[
       { at:1.0,  speed:30, jump:{cd:2.2, vy:-330}, shots:null },                         // hop pesado
@@ -2341,7 +2365,7 @@ class World {
       const localSteps = Math.floor(20 + caveRng()*50);
       for (let i = 0; i < localSteps && stepsTotal < caveBudget; i++){
         const r = 1.4 + caveRng()*2.4;
-        this.blob(cx, cy, r, T.AIR, (t)=> t!==T.BEDROCK);
+        this.blob(cx, cy, r, T.AIR, (t)=> t!==T.BEDROCK && t!==T.BOSS_ALTAR);
         cx = clamp(cx + (caveRng()<.75 ? vx : -vx), 3, this.w-4);
         if (caveRng() < .12) vx = -vx;
         cy = clamp(cy + Math.floor(caveRng()*3)-1,
@@ -2372,6 +2396,66 @@ class World {
       const y = this.h - 6 + Math.floor(lavaRng()*3);
       if (this.get(x,y)===T.AIR || this.get(x,y)===T.STONE)
         this.blob(x, y, 1.2+lavaRng()*1.6, T.LAVA, (t)=> t!==T.BEDROCK && (t===T.AIR||t===T.STONE));
+    }
+
+    // ---- F6.3: cuevas naturales GRANDES a media profundidad ----
+    // Bolsas amplias (r 3-6) que aparecen al cavar hacia abajo: no junto a
+    // la superficie (aparecen bajo ~35% del alto del mundo), estilo Terraria.
+    const bigRng = makeRng(this.seed + ':bigcaves');
+    const bigCount = Math.floor(46 * scale);
+    for (let i = 0; i < bigCount; i++){
+      const x = 4 + Math.floor(bigRng()*(this.w-8));
+      // profundidad mínima: 35% del alto (así no aparecen "muy pronto")
+      const yMin = Math.floor(this.h*0.35);
+      const y = yMin + Math.floor(bigRng()*(this.h - yMin - 10));
+      const r = 3 + bigRng()*3.2;
+      this.blob(x, y, r, T.AIR, (t)=> t!==T.BEDROCK && t!==T.BOSS_ALTAR);
+    }
+
+    // ---- F6.3: refugios subterráneos abandonados (gente que murió ahí) ----
+    // Habitaciones de ladrillo urbano con muebles rotos, telarañas y un
+    // cofre de tesoro. Con lamparín apagado y restos: cuentan una historia.
+    const shelterRng = makeRng(this.seed + ':shelters');
+    const shelterCount = Math.floor(8 * scale);   // ~1 refugio cada 500 tiles: hallazgo especial
+    this.shelters = [];   // posiciones para spawn de loot/enemigos
+    let attempts = 0;
+    let placed = 0;
+    while (placed < shelterCount && attempts < shelterCount*40){
+      attempts++;
+      const rx = 8 + Math.floor(shelterRng()*(this.w-20));
+      const ry = Math.floor(this.h*0.4) + Math.floor(shelterRng()*(this.h*0.45));
+      const rw = 9 + Math.floor(shelterRng()*5);    // ancho 9-13
+      const rh = 5 + Math.floor(shelterRng()*2);    // alto 5-6
+      // buscar suelo sólido y techo: la sala debe estar DENTRO de roca
+      let ok = true;
+      for (let dx=0; dx<rw && ok; dx++){
+        for (let dy=0; dy<rh+1 && ok; dy++){
+          const t = this.get(rx+dx, ry+dy);
+          if (t===T.AIR || t===T.LAVA || t===T.BEDROCK || t===T.BOSS_ALTAR) ok = false;
+        }
+      }
+      if (!ok) continue;
+      // tallar la sala
+      for (let dx=1; dx<rw-1; dx++) for (let dy=1; dy<rh-1; dy++) this.set(rx+dx, ry+dy, T.AIR);
+      // muros y techo de ladrillo urbano (refugio construido)
+      for (let dx=0; dx<rw; dx++){ this.set(rx+dx, ry, T.CITY_BRICK); this.set(rx+dx, ry+rh-1, T.CITY_BRICK); }
+      for (let dy=0; dy<rh; dy++){ this.set(rx, ry+dy, T.CITY_BRICK); this.set(rx+rw-1, ry+dy, T.CITY_BRICK); }
+      // puerta abierta (hueco en el muro): por donde entraron… y no salieron
+      const doorSide = shelterRng()<.5 ? 0 : rw-1;
+      const doorY = ry + rh - 2;
+      this.set(rx+doorSide, doorY, T.AIR); this.set(rx+doorSide, doorY-1, T.AIR);
+      // mobiliario abandonado: fogata apagada→antorcha, silla volcada, telarañas
+      const fx = rx + 2 + Math.floor(shelterRng()*(rw-4));
+      this.set(fx, ry+rh-2, T.TORCH);                     // antorcha aún encendida
+      this.set(rx+1, ry+rh-2, T.MUSHROOM);                // humedad
+      this.set(rx+rw-2, ry+rh-2, T.COBWEB);               // abandono
+      if (shelterRng()<.7) this.set(rx+rw-3, ry+rh-3, T.PAINTING);  // cuadro torcido en la pared
+      if (shelterRng()<.6) this.set(rx+2, ry+1, T.COBWEB);
+      // COFRE DEL TESORO: el botín de quien se refugió aquí
+      const chestX = rx + Math.floor(rw/2);
+      this.set(chestX, ry+rh-2, T.CHEST);
+      this.shelters.push({ x:(chestX+0.5)*16, y:(ry+rh-1)*16, tx: chestX, ty: ry+rh-2 });
+      placed++;
     }
 
     // spawn en el reino natal (región 0, zona plana)
@@ -2996,7 +3080,12 @@ class Player {
     game.floatTexts.add(this.x, this.y-14, '-'+dmg, type==='fire'?'#ff9a3a':type==='poison'?'#8ad04a':'#ff6a5a');
     game.particles.burst(this.x, this.y, 10, type==='fire'?'#ff9a3a':'#e05a3a', 90);
     game.updateHearts();
-    if (this.hp <= 0){ this.hp = 0; this.dead = true; game.onPlayerDeath(); }
+    if (this.hp <= 0){
+      this.hp = 0; this.dead = true;
+      // F6.3: en co-op, la muerte del P2 NO termina la partida (respawnea)
+      if (this.coop){ game.floatTexts?.add?.(this.x, this.y-20, '💀 P2', '#c8a8ff'); }
+      else game.onPlayerDeath();
+    }
   }
 
   heal(n, game){
@@ -3248,6 +3337,13 @@ class Enemy {
     if (!p.dead && Math.abs(p.x-this.x) < (p.w+this.w)/2 && Math.abs(p.y-this.y) < (p.h+this.h)/2){
       p.damage(this.def.dmg, game, this.x, this.y, this.def.poison ? 'poison' : 'phys');
       if (this.def.poison) p.poisonT = 3.5; // aplica veneno por contacto
+    }
+    // F6.3: co-op — el Jugador 2 también recibe daño de contacto
+    const p2 = game.player2;
+    if (p2 && !p2.dead && p2.inv <= 0 &&
+        Math.abs(p2.x-this.x) < (p2.w+this.w)/2 && Math.abs(p2.y-this.y) < (p2.h+this.h)/2){
+      p2.damage(Math.max(1, this.def.dmg - 2), game, this.x, this.y, this.def.poison ? 'poison' : 'phys');
+      if (this.def.poison) p2.poisonT = 3.5;
     }
   }
 
@@ -3999,8 +4095,12 @@ class NPC {
 
   update(dt, player, world){
     this.animT += dt;
+    // F6.3 bugfix: gravedad + colisión reales — antes los NPCs cruzaban el
+    // terreno sin física (solo invertían velocidad) y acababan bajo tierra.
+    if (this.def.behavior !== 'float') this.vy += 830 * dt;
     switch (this.def.behavior){
       case 'idle':
+        this.vx = 0;
         break;
       case 'wander': {
         if (this.timer <= 0){
@@ -4009,26 +4109,42 @@ class NPC {
           this.timer = 1.5 + Math.random()*2.5;
         }
         this.timer -= dt;
-        // moverse con colisión simple y borde de plataforma
-        const nx = this.x + this.vx * dt;
-        const tx = Math.floor(nx / 16);
-        const footY = Math.floor((this.y + this.h/2) / 16);
-        const ahead = Math.floor((nx + Math.sign(this.vx)*this.w/2) / 16);
-        if (world && !world.solid(ahead, footY)) this.vx = -this.vx; // no caerse
-        else this.x = nx;
+        // borde de plataforma: no caminar hacia un hueco (comprobado en el suelo)
+        if (this.onGround && Math.abs(this.vx) > 1){
+          const footY = Math.floor((this.y + this.h/2 + 2) / 16);
+          const ahead = Math.floor((this.x + Math.sign(this.vx)*(this.w/2+2)) / 16);
+          if (world && !world.solid(ahead, footY)) this.vx = -this.vx;
+        }
         break;
       }
       case 'follow': {
-        // aliado: te sigue a distancia si te alejas mucho
+        // aliado: te sigue a distancia si te alejas mucho (con física)
         const dx = player.x - this.x;
         if (Math.abs(dx) > 90){ this.vx = Math.sign(dx) * 62; this.facing = Math.sign(dx); }
         else this.vx = 0;
-        this.x += this.vx * dt;
+        // salto si hay un bloque delante (puede subir colinas contigo)
+        if (this.onGround && Math.abs(this.vx) > 1){
+          const ahead = Math.floor((this.x + Math.sign(this.vx)*(this.w/2+2)) / 16);
+          const midY = Math.floor(this.y / 16);
+          if (world && world.solid(ahead, midY)) this.vy = -250;
+        }
         break;
       }
       case 'float': {
         this.y += Math.sin(this.animT * 1.4) * 0.22;
         break;
+      }
+    }
+    // F6.3: colisión con el terreno (misma física que critters/mascota)
+    if (this.def.behavior !== 'float' && world){
+      moveCollide(this, world, dt);
+      // rescate: si el spawn le dejó dentro de un bloque, subirlo a la superficie
+      const tx = Math.floor(this.x/16), ty = Math.floor(this.y/16);
+      if (world.solid(tx, ty)){
+        let sy = ty, guard = 0;
+        while (guard++ < 48 && world.solid(tx, sy)) sy--;
+        this.y = sy*16 - this.h/2 - 1;
+        this.vy = 0;
       }
     }
   }
@@ -5438,7 +5554,139 @@ class Renderer {
       this._parallaxShapes(ctx, cam, 0.18, 100, this.h*0.72, kind.mid);
       ctx.fillStyle = this._tint(b.parallax[2], sky.nightAmt*0.55);
       this._parallaxShapes(ctx, cam, 0.32, 70, this.h*0.84, kind.near);
+      // F6.3: ambiente distintivo por bioma (luciérnagas, auroras, polvo…)
+      this._drawAmbient(ctx, cam, biomeId, sky, game);
     }
+  }
+
+  // F6.3: decoración ambiental que da identidad a cada bioma mientras caminas
+  _drawAmbient(ctx, cam, biomeId, sky, game){
+    if (!this._ambT) this._ambT = 0;
+    const t = this._ambT;
+    const night = sky.nightAmt;
+    const W = this.w, H = this.h;
+    if (biomeId==='pantano' || biomeId==='jungla'){
+      // LUCIÉRNAGAS: puntitos verdes flotando lento (más de noche)
+      const n = biomeId==='pantano' ? 14 : 9;
+      for (let i=0;i<n;i++){
+        const sx = ((i*173.3 + t*(8+ (i%5)*3)) % (W+40)) - 20 - cam.x*0.15 % (W+40);
+        const x = ((sx % (W+40)) + (W+40)) % (W+40) - 20;
+        const y = H*0.45 + Math.sin(t*0.7 + i*1.9)*38 + Math.cos(t*0.23+i)*14;
+        const pulse = 0.35 + 0.4*Math.max(0, Math.sin(t*2 + i*2.6));
+        ctx.fillStyle = `rgba(180,255,120,${pulse*(0.4+night*0.6)})`;
+        ctx.beginPath(); ctx.arc(x, y, 1.6, 0, Math.PI*2); ctx.fill();
+        if (pulse > 0.5){
+          ctx.fillStyle = `rgba(180,255,120,${pulse*0.18})`;
+          ctx.beginPath(); ctx.arc(x, y, 4.5, 0, Math.PI*2); ctx.fill();
+        }
+      }
+    } else if (biomeId==='nieve'){
+      // AURORA: cintas de luz verde-violeta ondeando en el cielo nocturno
+      if (night > 0.3){
+        for (let band=0; band<2; band++){
+          const grad = ctx.createLinearGradient(0, H*0.08, 0, H*0.34);
+          const a = night * (0.16 + 0.05*Math.sin(t*0.5+band));
+          grad.addColorStop(0, `rgba(110,255,170,0)`);
+          grad.addColorStop(0.5, band ? `rgba(150,120,255,${a})` : `rgba(110,255,170,${a})`);
+          grad.addColorStop(1, `rgba(110,255,170,0)`);
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.moveTo(0, H*0.08);
+          for (let x=0; x<=W; x+=24){
+            ctx.lineTo(x, H*0.08 + Math.sin(x*0.008 + t*0.6 + band*2)*18 + band*16);
+          }
+          ctx.lineTo(W, H*0.36); ctx.lineTo(0, H*0.36);
+          ctx.closePath(); ctx.fill();
+        }
+      }
+    } else if (biomeId==='desierto'){
+      // CALOR: bruma cálida sobre el horizonte + arena rodando
+      const grad = ctx.createLinearGradient(0, H*0.55, 0, H*0.8);
+      grad.addColorStop(0, 'rgba(255,190,90,0)');
+      grad.addColorStop(1, `rgba(255,190,90,${0.10*(1-night*0.7)})`);
+      ctx.fillStyle = grad; ctx.fillRect(0, H*0.55, W, H*0.25);
+      for (let i=0;i<10;i++){
+        const x = ((i*211 + t*(30+(i%4)*12)) % (W+30)) - 15;
+        const y = H*0.86 + Math.sin(i)*8;
+        ctx.fillStyle = `rgba(230,200,140,${0.25*(1-night*0.5)})`;
+        ctx.beginPath(); ctx.arc(x, y, 1.1, 0, Math.PI*2); ctx.fill();
+      }
+    } else if (biomeId==='bosque' || biomeId==='reino_natal'){
+      // PÉTALOS/HOJAS suaves flotando cerca (a demás del viento global)
+      for (let i=0;i<8;i++){
+        const x = ((i*167 + t*(12+(i%3)*7)) % (W+20)) - 10;
+        const y = H*0.3 + ((t*16 + i*97) % (H*0.5));
+        ctx.fillStyle = biomeId==='bosque' ? 'rgba(150,220,120,.4)' : 'rgba(220,200,160,.35)';
+        ctx.save(); ctx.translate(x, y); ctx.rotate(t*1.5 + i);
+        ctx.fillRect(-2, -1, 4, 2); ctx.restore();
+      }
+    } else if (biomeId==='zona_jefe'){
+      // CENIZA Y TIZONES flotando hacia arriba (tierra corrupta)
+      for (let i=0;i<16;i++){
+        const x = ((i*139 + Math.sin(t*0.4+i)*30) % (W+20)) - 10;
+        const y = H - ((t*22 + i*71) % (H*0.9));
+        const hot = (i%4===0);
+        ctx.fillStyle = hot ? `rgba(255,120,60,${0.5})` : `rgba(120,100,110,${0.35})`;
+        ctx.beginPath(); ctx.arc(x, y, hot?1.4:1, 0, Math.PI*2); ctx.fill();
+      }
+    } else if (biomeId==='reino_castillo'){
+      // BANDERAS ondeando en lo alto (leales a nadie)
+      for (let i=0;i<4;i++){
+        const x = ((i*313 + 40) % W);
+        const poleX = x - cam.x*0.1 % W;
+        const px = ((poleX % W) + W) % W;
+        const y = H*0.18;
+        ctx.strokeStyle = 'rgba(60,60,80,.8)'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(px, y); ctx.lineTo(px, y+34); ctx.stroke();
+        const wav = Math.sin(t*3 + i*2)*4;
+        ctx.fillStyle = i%2 ? 'rgba(140,30,50,.75)' : 'rgba(40,60,120,.75)';
+        ctx.beginPath();
+        ctx.moveTo(px, y+2);
+        ctx.quadraticCurveTo(px+13, y+6+wav, px+24, y+10+wav);
+        ctx.lineTo(px+24, y+20+wav);
+        ctx.quadraticCurveTo(px+13, y+16+wav, px, y+18);
+        ctx.closePath(); ctx.fill();
+      }
+    } else if (biomeId==='ciudad_pobre' || biomeId==='ciudad_rica'){
+      // HUMO de chimeneas + luces de ventanas parpadeando
+      for (let i=0;i<6;i++){
+        const x = ((i*197 + 60) % W) - cam.x*0.12 % W;
+        const px = ((x % W) + W) % W;
+        const baseY = H*0.34;
+        for (let p=0;p<3;p++){
+          const yy = baseY - p*16 - ((t*10+i*5)%16);
+          const rr = 4 + p*3;
+          ctx.fillStyle = `rgba(200,200,200,${0.22 - p*0.06})`;
+          ctx.beginPath(); ctx.arc(px + Math.sin(t+p+i)*6, yy, rr, 0, Math.PI*2); ctx.fill();
+        }
+        if (night > 0.25 && (i + Math.floor(t*0.7)) % 3 !== 0){
+          ctx.fillStyle = `rgba(255,200,90,${0.5*night})`;
+          ctx.fillRect(px+4, H*0.42, 5, 6);
+        }
+      }
+    } else if (biomeId==='montana'){
+      // ÁGUILAS dando vueltas en las alturas
+      for (let i=0;i<2;i++){
+        const cx0 = W*0.3 + i*W*0.4;
+        const x = cx0 + Math.cos(t*0.25+i*3)*90 - cam.x*0.06 % W;
+        const y = H*0.16 + Math.sin(t*0.4+i*2)*22;
+        const flap = Math.sin(t*6+i)*5;
+        ctx.strokeStyle = 'rgba(50,45,55,.7)'; ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(x-9, y-flap); ctx.lineTo(x, y); ctx.lineTo(x+9, y-flap);
+        ctx.stroke();
+      }
+    }
+    // caverna: POLVO/MOTAS flotando en la penumbra (se dibuja con el fondo oscuro)
+    if (biomeId==='caverna'){
+      for (let i=0;i<18;i++){
+        const x = ((i*151 + Math.sin(t*0.2+i)*20) % W);
+        const y = ((i*83 + t*7) % H);
+        ctx.fillStyle = `rgba(180,170,200,${0.10 + 0.08*Math.sin(t+i)})`;
+        ctx.beginPath(); ctx.arc(x, y, 1, 0, Math.PI*2); ctx.fill();
+      }
+    }
+    this._ambT = t + 0.016;   // avanza con cada frame pintado
   }
 
   // interpola color hex hacia azul-noche (amt 0-1)
@@ -5904,6 +6152,48 @@ class Renderer {
           case T.ANVIL: {
             ctx.fillStyle='#4a4a54'; ctx.fillRect(sx+2, sy+6, 12, 4); ctx.fillRect(sx+6, sy+10, 4, 4);
             ctx.fillStyle='#6a6a76'; ctx.fillRect(sx+1, sy+4, 14, 3);
+            break;
+          }
+          // --- F6.3: muebles para casas ---
+          case T.CHAIR: {
+            const c = '#a8794a', d = '#8a5f38';
+            ctx.fillStyle=d; ctx.fillRect(sx+11, sy+4, 2, 10);              // respaldo
+            ctx.fillStyle=c; ctx.fillRect(sx+3, sy+8, 9, 3);                // asiento
+            ctx.fillStyle=d; ctx.fillRect(sx+4, sy+11, 2, 4); ctx.fillRect(sx+9, sy+11, 2, 4); // patas
+            break;
+          }
+          case T.PAINTING: {
+            ctx.fillStyle='#c8a05a'; ctx.fillRect(sx+2, sy+3, 12, 10);      // marco
+            ctx.fillStyle='#7ab0d8'; ctx.fillRect(sx+3.5, sy+4.5, 9, 7);    // lienzo
+            ctx.fillStyle='#4a9c3a'; ctx.fillRect(sx+3.5, sy+8, 9, 3.5);    // colina
+            ctx.fillStyle='#ffd76a'; ctx.beginPath(); ctx.arc(sx+11, sy+6, 1.4, 0, Math.PI*2); ctx.fill(); // sol
+            break;
+          }
+          case T.CANDELABRUM: {
+            ctx.strokeStyle='#b08a30'; ctx.lineWidth=1.6;
+            ctx.beginPath(); ctx.moveTo(sx+8, sy+15); ctx.lineTo(sx+8, sy+7); ctx.stroke(); // asta
+            ctx.beginPath(); ctx.moveTo(sx+4, sy+15); ctx.lineTo(sx+12, sy+15); ctx.stroke();// base
+            const fl = Math.sin(game.time*9+tx)*0.7;
+            ctx.fillStyle='#ffca55';
+            ctx.beginPath(); ctx.ellipse(sx+8, sy+4.5+fl*.4, 1.6, 2.4+fl*.5, 0, 0, Math.PI*2); ctx.fill();
+            ctx.fillStyle='rgba(255,200,80,.25)';
+            ctx.beginPath(); ctx.arc(sx+8, sy+5, 5, 0, Math.PI*2); ctx.fill();
+            break;
+          }
+          case T.HOUSE_WALL: {
+            ctx.fillStyle='#d8c8a8'; ctx.fillRect(sx, sy, px, px);
+            ctx.fillStyle='#c8b48c';                                  // vigas de adobe
+            ctx.fillRect(sx, sy, px, 2); ctx.fillRect(sx, sy+px-2, px, 2);
+            ctx.fillRect(sx, sy, 2, px); ctx.fillRect(sx+px-2, sy, 2, px);
+            ctx.fillRect(sx+px/2-1, sy, 2, px);
+            break;
+          }
+          case T.CHEST: {
+            ctx.fillStyle='#8a5f38'; ctx.fillRect(sx+2, sy+5, 12, 9);      // cuerpo
+            ctx.fillStyle='#b8894a'; ctx.fillRect(sx+2, sy+5, 12, 4);      // tapa
+            ctx.fillStyle='#e8c060'; ctx.fillRect(sx+7, sy+8, 2, 3);       // cerradura
+            ctx.strokeStyle='#6a4a28'; ctx.lineWidth=1;
+            ctx.strokeRect(sx+2.5, sy+5.5, 11, 8);
             break;
           }
           case T.CAVE_FLOWER: {
@@ -6572,7 +6862,13 @@ class Game {
 
   startPlay(fresh=false){
     this.state = 'play';
-    this.audio.stopMenuMusic();   // F6.2: la música épica se corta al empezar a jugar
+    this.audio.stopMenuMusic();   // F6.3: cortar cualquier música al entrar a jugar
+    // F6.3: primer punto de control de la partida — destino fijo del portal
+    // del gato (siempre te lleva al inicio, aunque pongas fogatas después)
+    if (fresh || !this.firstCheckpoint){
+      this.firstCheckpoint = { x: this.world.spawnX, y: this.world.spawnY };
+    }
+    this.portal = null;           // F6.3: portal del gato (se abre al tocarlo)
     $('menu').classList.remove('on');
     $('hud').classList.add('on');
     $('pause').classList.remove('on');
@@ -6631,6 +6927,7 @@ class Game {
     this.mineTile = null;
     this._seenBiomes = new Set([s.biomeSeen||[]].flat());
     this.critterCollection = s.critterCollection || {}; // F3.4
+    this.chests = s.chests || {};                       // F6.3: cofres (por posición)
     // F6.2: el gato mascota — restaurarlo cerca del jugador
     this.petOwned = !!(s.petOwned);
     this._petName = s.petName || null;
@@ -6689,6 +6986,7 @@ class Game {
       critterCollection: this.critterCollection || {},   // F3.4: colección
       petOwned: this.petOwned || false,                 // F6.2: gato mascota
       petName: this.pet ? this.pet.name : (this._petName || null),
+      chests: this.chests || {},                        // F6.3: contenido de los cofres
       discovered: [...(this.world?.discovered||[0])],      // F3.3: regiones descubiertas
       // ---- F4: narrativa ----
       flags: this.flags || {},
@@ -6886,6 +7184,225 @@ class Game {
     return this.pet.pet(this);
   }
 
+  // F6.3: menú del gato — acariciar / portal / nombre
+  showPetMenu(){
+    if (!this.pet) return;
+    this.sfx('ui');
+    // panel flotante junto al gato (se cierra al tocar fuera o elegir)
+    const existing = document.getElementById('pet-menu');
+    if (existing){ existing.remove(); return; }
+    const div = document.createElement('div');
+    div.id = 'pet-menu';
+    div.style.cssText = `position:absolute; left:50%; top:18%; transform:translateX(-50%);
+      background:rgba(24,18,12,.94); border:2px solid #8a7a4a; border-radius:10px;
+      padding:12px 14px; z-index:60; text-align:center; min-width:220px;
+      box-shadow:0 4px 18px rgba(0,0,0,.6); font-family:inherit;`;
+    div.innerHTML = `
+      <div style="color:#e8b23a; font-weight:bold; letter-spacing:2px; margin-bottom:4px;">🐱 ${this.pet.name}</div>
+      <div style="color:#a08c68; font-size:.72rem; margin-bottom:10px;">¿Qué quieres hacer?</div>
+      <button id="petm-pet"    style="display:block; width:100%; margin:4px 0; padding:8px; background:#4a3a2a; color:#f0e4c8; border:1px solid #8a7a4a; border-radius:6px; cursor:pointer; font-size:.9rem;">🐾 Acariciar</button>
+      <button id="petm-portal" style="display:block; width:100%; margin:4px 0; padding:8px; background:#3a2a5a; color:#d8c8ff; border:1px solid #7a5aa8; border-radius:6px; cursor:pointer; font-size:.9rem;">🌀 Portal al inicio</button>
+      <button id="petm-name"   style="display:block; width:100%; margin:4px 0; padding:8px; background:#4a3a2a; color:#f0e4c8; border:1px solid #8a7a4a; border-radius:6px; cursor:pointer; font-size:.9rem;">✏️ Cambiar nombre</button>
+      <button id="petm-close"  style="display:block; width:100%; margin:4px 0 4px; padding:6px; background:transparent; color:#a08c68; border:none; cursor:pointer; font-size:.8rem;">cerrar</button>`;
+    document.body.appendChild(div);
+    const close = ()=> div.remove();
+    div.querySelector('#petm-pet').onclick = ()=>{ this.petCat(); close(); };
+    div.querySelector('#petm-portal').onclick = ()=>{ this.openCatPortal(); close(); };
+    div.querySelector('#petm-name').onclick = ()=>{ this.renamePet(); close(); };
+    div.querySelector('#petm-close').onclick = close;
+    // cerrar al tocar fuera o tras 6 s
+    setTimeout(()=>{ if (document.body.contains(div)) close(); }, 6000);
+  }
+
+  // F6.3: portal del gato — SIEMPRE lleva al primer punto de control del juego
+  openCatPortal(){
+    if (!this.pet) return;
+    const dst = this.firstCheckpoint || this.world.checkpoint;
+    // el portal aparece junto al gato
+    this.portal = {
+      x: this.pet.x, y: this.pet.y - 10,
+      tx: dst.x, ty: dst.y - 20,       // destino de teletransporte
+      t: 0, life: 20,                   // dura 20 s
+      used: false,
+    };
+    this.sfx('capture');
+    this.particles.burst(this.pet.x, this.pet.y, 16, '#b08aff', 80);
+    this.floatTexts.add(this.pet.x, this.pet.y-24, '🌀', '#c8a8ff');
+    toast('🌀 ¡Portal abierto! Atraviésalo para volver al primer punto de control', 3000);
+  }
+
+  // F6.3: cofre — almacenamiento propio por posición. UI: depositar 1 del
+  // item seleccionado / retirar con clic. 18 huecos por cofre.
+  chestKey(tx,ty){ return tx + ',' + ty; }
+  openChest(tx, ty){
+    const key = this.chestKey(tx, ty);
+    if (!this.chests) this.chests = {};
+    if (!this.chests[key]){
+      this.chests[key] = [];
+      // F6.3: cofres de los REFUGIOS ABANDONADOS: la primera vez que se
+      // abren traen el tesoro de quien murió ahí (monedas + botín por nivel)
+      const isShelter = (this.world.shelters||[]).some(s => s.tx===tx && s.ty===ty);
+      if (isShelter && !this._shelterLoot?.[key]){
+        if (!this._shelterLoot) this._shelterLoot = {};
+        this._shelterLoot[key] = true;
+        const rng = Math.random;
+        const lvl = this.level;
+        this.chests[key].push({ key:'mat:coal', n: 2+Math.floor(rng()*4) });
+        this.chests[key].push({ key:'food:bread', n: 1+Math.floor(rng()*2) });
+        if (rng() < 0.6) this.chests[key].push({ key:'mat:rawIron', n: 1+Math.floor(rng()*3) });
+        if (rng() < 0.35 && lvl >= 5) this.chests[key].push({ key:'mat:gem', n: 1 });
+        if (rng() < 0.25) this.chests[key].push({ key:'tool:stone_sword', n: 1 });
+        if (rng() < 0.15 && lvl >= 10) this.chests[key].push({ key:'power:heart_amulet', n: 1 });
+        // y monedas sueltas encima
+        this.spawnCoins(tx*TILE+8, ty*TILE-6, 8 + Math.floor(rng()*14));
+        toast('📦 ¡El tesoro de los caídos! (las monedas cayeron al suelo)', 2400);
+      }
+    }
+    this._openChest = { tx, ty, key };
+    this.state = 'chest';
+    this.sfx('ui');
+    this.renderChestUI();
+  }
+  chestAdd(key, n){
+    const ch = this.chests[this._openChest.key];
+    if (!ch) return false;
+    // apilar
+    for (const s of ch){
+      if (s && s.key === key){ s.n += n; return true; }
+    }
+    if (ch.length >= 18) return false;
+    ch.push({ key, n });
+    return true;
+  }
+  renderChestUI(){
+    const div = document.getElementById('chest-ui');
+    if (div) div.remove();
+    const ch = this.chests[this._openChest.key];
+    const d = document.createElement('div');
+    d.id = 'chest-ui';
+    d.style.cssText = `position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+      background:rgba(24,18,12,.96); border:2px solid #8a7a4a; border-radius:10px;
+      padding:14px; z-index:70; min-width:280px; box-shadow:0 4px 22px rgba(0,0,0,.7); font-family:inherit;`;
+    const sel = this.selectedItem();
+    const selInfo = sel ? itemInfo(sel.key) : null;
+    let slotsHtml = '';
+    for (let i=0;i<18;i++){
+      const s = ch[i];
+      if (s){
+        const info = itemInfo(s.key);
+        slotsHtml += `<button data-ci="${i}" style="width:44px;height:44px;margin:2px;background:#3a2f22;border:1px solid #6a5a3a;border-radius:6px;color:#f0e4c8;font-size:1rem;cursor:pointer;position:relative;">${info?.icon||'?'}<span style="position:absolute;bottom:1px;right:3px;font-size:.62rem;">${s.n>1?s.n:''}</span></button>`;
+      } else {
+        slotsHtml += `<div style="width:44px;height:44px;margin:2px;background:rgba(255,255,255,.04);border:1px dashed #4a3f2a;border-radius:6px;"></div>`;
+      }
+    }
+    d.innerHTML = `
+      <div style="color:#e8b23a; font-weight:bold; letter-spacing:2px; margin-bottom:2px;">📦 Cofre</div>
+      <div style="color:#a08c68; font-size:.72rem; margin-bottom:8px;">Toca un hueco para retirar · deposita con el botón</div>
+      <div style="display:flex; flex-wrap:wrap; max-width:290px;">${slotsHtml}</div>
+      <div style="margin-top:10px; display:flex; gap:8px; justify-content:center;">
+        <button id="chest-dep" style="padding:8px 12px;background:${selInfo?'#4a3a2a':'#333'};color:${selInfo?'#f0e4c8':'#777'};border:1px solid #8a7a4a;border-radius:6px;cursor:${selInfo?'pointer':'not-allowed'};font-size:.85rem;">⬇ Depositar ${selInfo ? (selInfo.icon+' '+selInfo.name+' ×'+sel.n) : '(selecciona un objeto)'}</button>
+        <button id="chest-close" style="padding:8px 12px;background:transparent;color:#a08c68;border:1px solid #6a5a3a;border-radius:6px;cursor:pointer;font-size:.85rem;">Cerrar</button>
+      </div>`;
+    document.body.appendChild(d);
+    // retirar
+    d.querySelectorAll('[data-ci]').forEach(b=>{
+      b.onclick = ()=>{
+        const i = parseInt(b.dataset.ci);
+        const s = ch[i];
+        if (!s) return;
+        if (this.inv.add(s.key, s.n)){
+          ch.splice(i,1);
+          this.audio.play(SFX.coin);
+          this.updateHotbar();
+          this.renderChestUI();
+        }
+      };
+    });
+    // depositar todo el stack seleccionado
+    const dep = d.querySelector('#chest-dep');
+    if (dep && selInfo){
+      dep.onclick = ()=>{
+        const it = this.selectedItem();
+        if (!it) return;
+        if (this.chestAdd(it.key, it.n)){
+          this.inv.take(it.key, it.n);
+          this.audio.play(SFX.place);
+          this.updateHotbar();
+          this.renderChestUI();
+        } else {
+          this.toast('El cofre está lleno', 1400);
+        }
+      };
+    }
+    d.querySelector('#chest-close').onclick = ()=> this.closeChest();
+  }
+  closeChest(){
+    const d = document.getElementById('chest-ui');
+    if (d) d.remove();
+    this._openChest = null;
+    this.state = 'play';
+    this.sfx('ui');
+    this.saveGame(true);   // persistir el contenido del cofre
+  }
+
+  // el jugador cruza el portal → teletransporte al inicio
+  updatePortal(dt){
+    if (!this.portal) return;
+    const po = this.portal;
+    po.t += dt; po.life -= dt;
+    if (po.life <= 0){ this.portal = null; return; }
+    const p = this.player;
+    if (!po.used && Math.hypot(p.x-po.x, p.y-po.y) < 26){
+      po.used = true;
+      // destello de ida
+      this.particles.burst(p.x, p.y, 20, '#b08aff', 100);
+      p.x = po.tx; p.y = po.ty;
+      p.vx = 0; p.vy = 0;
+      // recolocar cámara de golpe
+      this.cam.x = clamp(p.x - this.renderer.w/2, 0, this.world.w*TILE - this.renderer.w);
+      this.cam.y = clamp(p.y - this.renderer.h/2, -60, this.world.h*TILE - this.renderer.h);
+      this.particles.burst(p.x, p.y, 24, '#b08aff', 100);
+      this.sfx('capture');
+      toast('🌀 ¡De vuelta al inicio!', 1800);
+      this.portal = null;
+    }
+  }
+
+  drawPortal(ctx){
+    if (!this.portal) return;
+    const po = this.portal, cam = this.cam;
+    const x = po.x - cam.x, y = po.y - cam.y;
+    const pul = 1 + Math.sin(po.t*5)*0.12;
+    // óvalo del portal (violeta, girando)
+    ctx.save();
+    ctx.translate(x, y);
+    for (let i=0;i<3;i++){
+      ctx.strokeStyle = `rgba(${170+i*20},${120+i*20},255,${0.85-i*0.25})`;
+      ctx.lineWidth = 3-i*0.7;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 13*pul*(1-i*0.14), 20*pul*(1-i*0.14), Math.sin(po.t*1.6+i)*0.22, 0, Math.PI*2);
+      ctx.stroke();
+    }
+    // núcleo brillante
+    ctx.fillStyle = 'rgba(140,80,255,.45)';
+    ctx.beginPath(); ctx.ellipse(0, 0, 8*pul, 14*pul, 0, 0, Math.PI*2); ctx.fill();
+    // partículas ascendentes
+    for (let i=0;i<4;i++){
+      const a = po.t*2 + i*Math.PI/2;
+      ctx.fillStyle = 'rgba(200,168,255,.8)';
+      ctx.beginPath();
+      ctx.arc(Math.cos(a)*11, Math.sin(a)*17 - (po.t*14 % 30), 1.2, 0, Math.PI*2);
+      ctx.fill();
+    }
+    ctx.restore();
+    // etiqueta
+    ctx.fillStyle = 'rgba(200,168,255,.9)';
+    ctx.font = 'bold 10px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('🌀 Portal', x, y - 30);
+    ctx.textAlign = 'left';
+  }
+
   spendSkillPoint(stat){
     if (this.availSkillPts <= 0) return false;
     if (!['fuerza','vitalidad','agilidad'].includes(stat)) return false;
@@ -7017,6 +7534,19 @@ class Game {
       return;
     }
     if (this.boss){ toast('¡Ya hay un jefe despierto!', 1600); return; }
+    // F6.3: horario de invocación estilo Terraria — el slime verde (primer
+    // jefe) SOLO de día; todos los demás SOLO de noche (tensión nocturna)
+    const isDaylight = !this.isNight();
+    if (def.dayOnly && !isDaylight){
+      toast('☀ El Limo Ancestral solo despierta con la luz del sol. Vuelve de día.', 2800);
+      this.audio.play(SFX.error);
+      return;
+    }
+    if (!def.dayOnly && isDaylight){
+      toast(`🌙 ${def.name} solo despierta bajo la luna. Vuelve de noche.`, 2800);
+      this.audio.play(SFX.error);
+      return;
+    }
     // invocación: humo + rugido + jefe cayendo del cielo
     this.boss = new Boss(altar.boss, altar.x, altar.y - 120);
     this.boss.altarX = altar.x;
@@ -7025,12 +7555,15 @@ class Game {
     this.audio.play(SFX.kill);
     toast('⚔ ' + def.intro, 4200);
     this.showBossBar(true);
+    // F6.3: la música épica suena durante la batalla del jefe
+    this.audio.startMenuMusic();
   }
 
   onBossDefeated(boss){
     this.bossesDefeated[boss.id] = true;
     this.flags[boss.def.flag] = true;
     this.showBossBar(false);
+    this.audio.stopMenuMusic();   // F6.3: victoria → la música de batalla se corta
     toast(`🏆 ¡${boss.def.name} derrotado!`, 3200);
     this.audio.play(SFX.kill);
     // FINAL DEL JUEGO: el Monstruo Legendario abre el final cinematográfico
@@ -7290,7 +7823,17 @@ class Game {
   // colocar en la casilla del grid que se ha tocado
   placeAt(tx,ty){
     const it = this.selectedItem();
-    if (!it || it.n <= 0) return;
+    // F6.3: MODO BORRAR — con la mano vacía (o sin material), tocar una
+    // casilla del grid QUITA el bloque de ahí (recuperas el drop).
+    // Colocar y quitar, independientes del pico (estilo Terraria móvil).
+    if (!it || it.n <= 0 || itemInfo(it.key)?.cat !== 'tile'){
+      const t = this.world.get(tx,ty);
+      const d = TILE_DEF[t];
+      if (t!==T.AIR && t!==T.WATER && d && d.hard !== Infinity && d.hard <= 200){
+        this.breakTile(tx,ty);   // quita el bloque (y suelta el drop)
+      }
+      return;
+    }
     const info = itemInfo(it.key);
     if (!info || info.cat!=='tile') return;
     const tileId = parseInt(info.id);
@@ -7929,16 +8472,9 @@ class Game {
 
   interact(){
     const p = this.player;
-    // 0a) F6.2: el gato mascota — acariciar (toque corto) / renombrar (si acariciaste hace <1.5 s)
+    // 0a) F6.2/F6.3: gato mascota — menú con ACariciar / Portal / Nombre
     if (this.pet && Math.hypot(this.pet.x-p.x, this.pet.y-p.y) < 40){
-      const now = this.time;
-      if (this._lastPetTap && now - this._lastPetTap < 1.5){
-        this.renamePet();
-        this._lastPetTap = null;
-      } else {
-        this.petCat();
-        this._lastPetTap = now;
-      }
+      this.showPetMenu();
       return;
     }
     // 0b) F5: altar de jefe cercano → invocar (si no está vencido y hay nivel)
@@ -7954,6 +8490,17 @@ class Game {
     if (this.npcs){
       for (const n of this.npcs){
         if (n.canInteract(p)){ this.talkToNpc(n); return; }
+      }
+    }
+    // 0.5) F6.3: cofre cercano → abrir su almacenamiento
+    {
+      const ptx = Math.floor(p.x/TILE), pty = Math.floor(p.y/TILE);
+      for (let dy=-1; dy<=1; dy++) for (let dx=-2; dx<=2; dx++){
+        const tx = ptx+dx, ty = pty+dy;
+        if (this.world.get(tx,ty)===T.CHEST){
+          this.openChest(tx, ty);
+          return;
+        }
       }
     }
     // 1) acariciar o capturar critter cercano (red seleccionada = captura)
@@ -8041,6 +8588,16 @@ class Game {
     Save.setRecord(this.score, this.level);
     $('go-score').textContent = fmt(this.score);
     $('go-lvl').textContent = this.level;
+    // F6.3: si un jefe te mata, DESAPARECE (estilo Terraria): tendrás que
+    // volver al altar e invocarlo de nuevo para la revancha
+    if (this.boss && !this.boss.dead){
+      const name = this.boss.def.name;
+      this.boss = null;
+      this.showBossBar(false);
+      this.enemies = this.enemies.filter(e => !e.summoned);
+      this.audio.stopMenuMusic();   // F6.3: la música de batalla se corta
+      toast(`💀 ${name} se ha retirado. Vuelve al altar para la revancha.`, 3200);
+    }
     this.state = 'dead';
     this.saveGame(true); // guardar al morir (F2.7)
     setTimeout(()=>{
@@ -8447,12 +9004,26 @@ class Game {
     $('btn-poptions').addEventListener('click', ()=> this.toggleOptions());
     $('btn-resume').addEventListener('click', ()=> this.togglePause());
     $('btn-save').addEventListener('click', ()=> this.saveGame());
+    // F6.3: CO-OP LOCAL — el Jugador 2 se une con su propio teclado
+    $('btn-coop').addEventListener('click', ()=>{
+      if (!this.player2){
+        this.player2 = new Player(this.player.x - 30, this.player.y);
+        this.player2.coop = true;
+        this.player2.maxhp = 80; this.player2.hp = 80;   // algo más frágil
+        toast('👥 ¡Jugador 2 unido! Flechas = mover/saltar · , = atacar/picar · . = colocar', 4200);
+      } else {
+        this.player2 = null;
+        toast('👥 Jugador 2 se ha ido', 1800);
+      }
+      this.state = 'play';
+      $('pause').classList.remove('on');
+    });
     $('btn-tomenu').addEventListener('click', ()=>{
       this.saveGame();
       this.state='menu';
       $('pause').classList.remove('on'); $('hud').classList.remove('on');
       $('menu').classList.add('on');
-      this.audio.startMenuMusic();   // F6.2: la música vuelve al menú
+      this.audio.stopMenuMusic();    // F6.3: en el menú no hay música
       this.refreshContinueBtn();
       this.updateRecordLabel();
     });
@@ -8520,10 +9091,6 @@ class Game {
   // ---------- BUCLE ----------
   update(dt){
     this.time += dt;
-    // F6.2: música épica del menú — suena en el menú, se CORTA al jugar
-    if (this.state==='menu'){
-      this.audio.retryMenuMusic();          // reintentar si el autoplay fue bloqueado
-    }
     // ---- F6: ciclo día/noche LARGO (estilo Terraria): 90 min de día + 90 min de noche ----
     // 10800 s = 3 h reales el ciclo completo; dayTime sigue siendo 0-1
     const prevDayTime = this.dayTime ?? 0.25;
@@ -8561,6 +9128,58 @@ class Game {
     p.update(dt, input, this.world, this);
     // F6.2: el gato mascota te sigue (no combate, invulnerable)
     if (this.pet) this.pet.update(dt, this.world, this);
+    // F6.3: CO-OP — el Jugador 2 tiene su propio teclado:
+    // flechas = mover/saltar, ',' = atacar/picar, '.' = colocar
+    if (this.player2){
+      const k = this.input.keys;
+      const inp2 = {
+        left: !!(k['ArrowLeft']), right: !!(k['ArrowRight']),
+        jump: !!(k['ArrowUp']), down: !!(k['ArrowDown']),
+        jumpPressed: !!k['ArrowUp'],
+        dash: false, attack: !!k['Comma'], interactPressed: false,
+      };
+      this.player2.update(dt, inp2, this.world, this);
+      // acción de picar/atacar del P2 (delante de él)
+      if (inp2.attack && this.player2.attackCd <= 0){
+        const p2 = this.player2;
+        const front = { tx: Math.floor((p2.x + p2.face*22)/TILE), ty: Math.floor((p2.y+4)/TILE) };
+        const ft = this.world.get(front.tx, front.ty);
+        const near = this.enemies.some(e=>!e.dead && Math.hypot(e.x-p2.x, e.y-p2.y) < 34);
+        if (near){
+          this.player2.attackCd = 0.42;
+          for (const e of this.enemies){
+            if (!e.dead && Math.hypot(e.x-p2.x, e.y-p2.y) < 38 && Math.sign(e.x-p2.x) === p2.face){
+              e.hurt(6, 4, p2.x, this);
+              this.audio.play(SFX.hit);
+              this.particles.burst(e.x, e.y-6, 5, '#fff', 60);
+            }
+          }
+        } else if (ft !== T.AIR && ft !== T.WATER && TILE_DEF[ft]?.hard !== Infinity){
+          const d = TILE_DEF[ft];
+          if (!this._p2mine) this._p2mine = { x:front.tx, y:front.ty, hp: d.hp };
+          if (this._p2mine.x!==front.tx || this._p2mine.y!==front.ty) this._p2mine = { x:front.tx, y:front.ty, hp: d.hp };
+          this._p2mine.hp -= 14 * dt;
+          this.player2.attackCd = 0.2;
+          if (Math.random()<.25) this.audio.play(SFX.mine);
+          if (this._p2mine.hp <= 0){
+            this.breakTile(front.tx, front.ty);
+            this._p2mine = null;
+          }
+        }
+      }
+      // P2 muerto → reaparece junto al P1 con vida completa
+      if (this.player2.dead || this.player2.hp <= 0){
+        this.player2.hp = this.player2.maxhp;
+        this.player2.dead = false;
+        this.player2.x = this.player.x - 24;
+        this.player2.y = this.player.y - 10;
+        this.player2.vx = 0; this.player2.vy = 0;
+        this.player2.inv = 2;
+        toast('👥 Jugador 2 reaparece junto a ti', 1600);
+      }
+    }
+    // F6.3: portal del gato (cruzar = volver al primer punto de control)
+    this.updatePortal(dt);
 
     // acciones
     const btnAttackHeld = this.input.btns.attack || this.input.mouseDown;
@@ -8656,6 +9275,7 @@ class Game {
       if (this.boss.dead){
         this.boss = null;
         this.showBossBar(false);
+        this.audio.stopMenuMusic();   // F6.3: fin de batalla → sin música
       } else {
         this.boss.update(dt, this.player, this.world, this);
         this.updateBossBar();
@@ -8809,6 +9429,42 @@ class Game {
       }
     }
     this.player.draw(ctx, cam, this);
+    // F6.3: Jugador 2 — mismo sprite con paleta azul y etiqueta "P2"
+    if (this.player2 && !this.player2.dead){
+      const p2 = this.player2, c = cam;
+      ctx.save();
+      ctx.translate(p2.x-c.x, p2.y-c.y);
+      // aura + etiqueta
+      ctx.fillStyle='rgba(120,170,255,.18)';
+      ctx.beginPath(); ctx.ellipse(0, p2.h/2, 10, 4, 0, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle='#9fc4ff'; ctx.font='bold 8px sans-serif'; ctx.textAlign='center';
+      ctx.fillText('P2', 0, -p2.h/2 - 6);
+      ctx.textAlign='left';
+      ctx.restore();
+      // cuerpo (reusar el draw del Player con filtro de color via globalCompositeOperation)
+      ctx.save();
+      ctx.globalAlpha = 0.95;
+      p2.face = p2.face || 1;
+      // dibujar con tinte: primero el sprite normal, luego una capa azul suave
+      const px = p2.x-c.x, py = p2.y-c.y;
+      ctx.translate(px, py);
+      ctx.scale(p2.face < 0 ? -1 : 1, 1);
+      // mini-sprite propio (cuerpo azulado)
+      ctx.fillStyle = p2.hurtT>0 ? '#e05a3a' : '#4a6a9a';
+      ctx.fillRect(-6, -12, 12, 20);                     // torso
+      ctx.fillStyle = '#e8d8c8';
+      ctx.beginPath(); ctx.arc(0, -14, 5, 0, Math.PI*2); ctx.fill();  // cabeza
+      ctx.fillStyle = '#4a6a9a';
+      ctx.fillRect(-6, 8, 5, 5); ctx.fillRect(1, 8, 5, 5);            // piernas
+      const sw = Math.sin(p2.walkAnim*10)* (Math.abs(p2.vx)>10?3:0);
+      ctx.fillRect(-6+sw, 13, 4, 3); ctx.fillRect(2-sw, 13, 4, 3);    // pies al andar
+      ctx.restore();
+      // barra de vida del P2 (encima de su cabeza)
+      const hpw = 26, hpx = p2.x-c.x - hpw/2, hpy = p2.y-c.y - p2.h/2 - 16;
+      ctx.fillStyle='rgba(0,0,0,.55)'; ctx.fillRect(hpx-1, hpy-1, hpw+2, 5);
+      ctx.fillStyle='#6a9ae0'; ctx.fillRect(hpx, hpy, hpw * Math.max(0,p2.hp/p2.maxhp), 3);
+    }
+    this.drawPortal(ctx);          // F6.3: portal del gato
     this.particles.draw(ctx, cam);
     this.floatTexts.draw(ctx, cam);
 
@@ -8916,12 +9572,8 @@ window.__game = game;   // depuración
 game.refreshContinueBtn();
 $('menu').classList.add('on');
 game._spawnMenuEmbers();
-// F6.2: música épica del menú — el autoplay necesita un clic/toque del usuario;
-// se arranca en el primer input y se reintenta en cada frame del menú
-game.audio.startMenuMusic();
-window.addEventListener('pointerdown', function unlockMenuMusic(){
-  game.audio.retryMenuMusic();
-}, { passive:true });
+// F6.3: la música épica YA NO suena en el menú — solo durante las batallas
+// de jefe (trySummonBoss la arranca; victoria/derrota la cortan)
 
 let last = performance.now();
 function loop(now){

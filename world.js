@@ -250,7 +250,7 @@ export class World {
       const localSteps = Math.floor(20 + caveRng()*50);
       for (let i = 0; i < localSteps && stepsTotal < caveBudget; i++){
         const r = 1.4 + caveRng()*2.4;
-        this.blob(cx, cy, r, T.AIR, (t)=> t!==T.BEDROCK);
+        this.blob(cx, cy, r, T.AIR, (t)=> t!==T.BEDROCK && t!==T.BOSS_ALTAR);
         cx = clamp(cx + (caveRng()<.75 ? vx : -vx), 3, this.w-4);
         if (caveRng() < .12) vx = -vx;
         cy = clamp(cy + Math.floor(caveRng()*3)-1,
@@ -281,6 +281,66 @@ export class World {
       const y = this.h - 6 + Math.floor(lavaRng()*3);
       if (this.get(x,y)===T.AIR || this.get(x,y)===T.STONE)
         this.blob(x, y, 1.2+lavaRng()*1.6, T.LAVA, (t)=> t!==T.BEDROCK && (t===T.AIR||t===T.STONE));
+    }
+
+    // ---- F6.3: cuevas naturales GRANDES a media profundidad ----
+    // Bolsas amplias (r 3-6) que aparecen al cavar hacia abajo: no junto a
+    // la superficie (aparecen bajo ~35% del alto del mundo), estilo Terraria.
+    const bigRng = makeRng(this.seed + ':bigcaves');
+    const bigCount = Math.floor(46 * scale);
+    for (let i = 0; i < bigCount; i++){
+      const x = 4 + Math.floor(bigRng()*(this.w-8));
+      // profundidad mínima: 35% del alto (así no aparecen "muy pronto")
+      const yMin = Math.floor(this.h*0.35);
+      const y = yMin + Math.floor(bigRng()*(this.h - yMin - 10));
+      const r = 3 + bigRng()*3.2;
+      this.blob(x, y, r, T.AIR, (t)=> t!==T.BEDROCK && t!==T.BOSS_ALTAR);
+    }
+
+    // ---- F6.3: refugios subterráneos abandonados (gente que murió ahí) ----
+    // Habitaciones de ladrillo urbano con muebles rotos, telarañas y un
+    // cofre de tesoro. Con lamparín apagado y restos: cuentan una historia.
+    const shelterRng = makeRng(this.seed + ':shelters');
+    const shelterCount = Math.floor(8 * scale);   // ~1 refugio cada 500 tiles: hallazgo especial
+    this.shelters = [];   // posiciones para spawn de loot/enemigos
+    let attempts = 0;
+    let placed = 0;
+    while (placed < shelterCount && attempts < shelterCount*40){
+      attempts++;
+      const rx = 8 + Math.floor(shelterRng()*(this.w-20));
+      const ry = Math.floor(this.h*0.4) + Math.floor(shelterRng()*(this.h*0.45));
+      const rw = 9 + Math.floor(shelterRng()*5);    // ancho 9-13
+      const rh = 5 + Math.floor(shelterRng()*2);    // alto 5-6
+      // buscar suelo sólido y techo: la sala debe estar DENTRO de roca
+      let ok = true;
+      for (let dx=0; dx<rw && ok; dx++){
+        for (let dy=0; dy<rh+1 && ok; dy++){
+          const t = this.get(rx+dx, ry+dy);
+          if (t===T.AIR || t===T.LAVA || t===T.BEDROCK || t===T.BOSS_ALTAR) ok = false;
+        }
+      }
+      if (!ok) continue;
+      // tallar la sala
+      for (let dx=1; dx<rw-1; dx++) for (let dy=1; dy<rh-1; dy++) this.set(rx+dx, ry+dy, T.AIR);
+      // muros y techo de ladrillo urbano (refugio construido)
+      for (let dx=0; dx<rw; dx++){ this.set(rx+dx, ry, T.CITY_BRICK); this.set(rx+dx, ry+rh-1, T.CITY_BRICK); }
+      for (let dy=0; dy<rh; dy++){ this.set(rx, ry+dy, T.CITY_BRICK); this.set(rx+rw-1, ry+dy, T.CITY_BRICK); }
+      // puerta abierta (hueco en el muro): por donde entraron… y no salieron
+      const doorSide = shelterRng()<.5 ? 0 : rw-1;
+      const doorY = ry + rh - 2;
+      this.set(rx+doorSide, doorY, T.AIR); this.set(rx+doorSide, doorY-1, T.AIR);
+      // mobiliario abandonado: fogata apagada→antorcha, silla volcada, telarañas
+      const fx = rx + 2 + Math.floor(shelterRng()*(rw-4));
+      this.set(fx, ry+rh-2, T.TORCH);                     // antorcha aún encendida
+      this.set(rx+1, ry+rh-2, T.MUSHROOM);                // humedad
+      this.set(rx+rw-2, ry+rh-2, T.COBWEB);               // abandono
+      if (shelterRng()<.7) this.set(rx+rw-3, ry+rh-3, T.PAINTING);  // cuadro torcido en la pared
+      if (shelterRng()<.6) this.set(rx+2, ry+1, T.COBWEB);
+      // COFRE DEL TESORO: el botín de quien se refugió aquí
+      const chestX = rx + Math.floor(rw/2);
+      this.set(chestX, ry+rh-2, T.CHEST);
+      this.shelters.push({ x:(chestX+0.5)*16, y:(ry+rh-1)*16, tx: chestX, ty: ry+rh-2 });
+      placed++;
     }
 
     // spawn en el reino natal (región 0, zona plana)

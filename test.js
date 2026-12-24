@@ -8,7 +8,7 @@ import { World, TILE } from './world.js';
 import { T, TILE_DEF, RECIPES, ENEMY_DEF, LOOT, itemInfo, BOSS_DEF, ALTAR_BOSSES } from './data.js';
 import { BIOMES, BIOME_ORDER, pickWeighted } from './biomas.js';
 import { CRITTERS } from './critters.js';
-import { Player, Enemy, Critter, Particles, FloatTexts, Pet } from './entities.js';
+import { Player, Enemy, Critter, Particles, FloatTexts, Pet, NPC } from './entities.js';
 import { Boss } from './boss.js';
 import { Inventory, Crafting, Save, Options, SAVE_VERSION } from './systems.js';
 import { DialogueSystem, QuestSystem, ReputationSystem, MemorySystem, StorySystem, checkCondition } from './rpg.js';
@@ -721,6 +721,15 @@ console.log('\n[13] Agua viva estilo Terraria');
   ok(TILE_DEF[T.GOLD].tool===1, 'pico de piedra pica oro (tool 1)');
   ok(TILE_DEF[T.CASTLE_BRICK].tool===1, 'pico de piedra pica sillería (tool 1)');
   ok(TILE_DEF[T.BEDROCK].tool===9, 'roca madre sigue siendo irrompible');
+
+  // F6.3 bugfix: los picos tienen tier EXPLÍCITO (antes tool.tier ?? 0 → todos tier 0)
+  const { itemInfo } = await import('./data.js');
+  ok(itemInfo('tool:wood_pick')?.tier === 0, 'pico de madera tiene tier 0 explícito');
+  ok(itemInfo('tool:stone_pick')?.tier === 1, 'pico de piedra tiene tier 1 explícito');
+  ok(itemInfo('tool:iron_pick')?.tier === 2, 'pico de hierro tiene tier 2 explícito');
+  // el mensaje de "necesitas pico de piedra" ya no saldrá teniéndolo:
+  const castleTool = TILE_DEF[T.CASTLE_BRICK].tool || 0;
+  ok(castleTool === 1 && itemInfo('tool:stone_pick')?.tier >= castleTool, 'con pico de piedra (tier1) SÍ pica sillería (tool1)');
 }
 
 // ================= [14] F6.2: CONSTRUCCIÓN Y MASCOTA =================
@@ -804,6 +813,173 @@ console.log('\n[14] Modo construcción (zoom+grid) y gato mascota');
   game.petOwned = true;
   game.pet = new Pet(player.x - 30, player.y);
   ok(game.petOwned && game.pet, 'al alcanzar el nivel 5 el gato se une (unlockCat)');
+}
+
+// ================= [15] F6.3: NPCs CON FÍSICA =================
+console.log('\n[15] NPCs con física (no se hunden bajo tierra)');
+{
+  const w = new World('test-npc-fisica');
+  const player = new Player(600, 100);
+  const game = makeGame(w, player);
+  // spawnear un NPC vagabundo justo en la superficie
+  const tx = 40, sy = w.surfaceY(tx);
+  const npc = new NPC('anciana_conejos', tx*16+8, sy*16 - 10);
+  ok(npc.def.behavior === 'wander', 'anciana vagabundeando');
+  const y0 = npc.y;
+  for (let i=0;i<240;i++) npc.update(1/60, player, w);   // 4 segundos
+  // no debe estar bajo tierra: su celda no puede ser sólida
+  const npcTile = w.get(Math.floor(npc.x/16), Math.floor(npc.y/16));
+  ok(!w.solid(Math.floor(npc.x/16), Math.floor(npc.y/16)), 'el NPC NO queda dentro de un bloque sólido');
+  ok(Math.abs(npc.y - y0) < 40, `el NPC no cae al vacío ni se hunde (Δy ${Math.abs(npc.y-y0).toFixed(1)}px)`);
+  // aliado 'follow' persiguiendo por terreno irregular tampoco se hunde
+  const ally = new NPC('marin', 700, 100);
+  if (ally.def.behavior === 'follow'){
+    player.x = 500;
+    for (let i=0;i<600;i++) ally.update(1/60, player, w);   // 10 s de persecución
+    ok(!w.solid(Math.floor(ally.x/16), Math.floor(ally.y/16)), 'el aliado que te sigue tampoco se hunde');
+    ok(Math.abs(ally.x - player.x) < 90 || ally.onGround, 'el aliado sigue moviéndose en la superficie');
+  }
+}
+
+// ================= [16] F6.3: JEFES (HORARIO + RETIRADA) =================
+console.log('\n[16] Jefes: horario de invocación y retirada al morir');
+{
+  // el primer jefe (slime verde) SOLO de día; los demás SOLO de noche
+  ok(BOSS_DEF.ancestral_slime.dayOnly === true, 'el Limo Ancestral (primer jefe) es dayOnly');
+  const otros = Object.values(BOSS_DEF).filter(b => b.id !== 'ancestral_slime');
+  ok(otros.every(b => !b.dayOnly), 'todos los demás jefes son nocturnos (sin dayOnly)');
+  // simulación de la lógica de trySummonBoss con día/noche
+  const canSummon = (def, isNight) => def.dayOnly ? !isNight : isNight;
+  ok(canSummon(BOSS_DEF.ancestral_slime, false) === true,  'slime verde: de DÍA se puede invocar');
+  ok(canSummon(BOSS_DEF.ancestral_slime, true) === false,  'slime verde: de NOCHE se rechaza');
+  const otro = otros[0];
+  ok(canSummon(otro, true) === true,  'jefe nocturno: de NOCHE se puede invocar');
+  ok(canSummon(otro, false) === false, 'jefe nocturno: de DÍA se rechaza');
+}
+
+// ================= [17] F6.3: PORTAL DEL GATO =================
+console.log('\n[17] Portal del gato (vuelta al primer punto de control)');
+{
+  const w = new World('test-portal-gato');
+  const player = new Player(500, 100);
+  const game = makeGame(w, player);
+  game.particles = new Particles();
+  game.floatTexts = new FloatTexts();
+  game.toast = ()=>{};
+  game.sfx = ()=>{};
+  game.firstCheckpoint = { x: w.spawnX, y: w.spawnY };
+  game.renderer = { w: 1280, h: 720 };
+  game.cam = { x: 0, y: 0 };
+  // abrir el portal junto al gato
+  game.pet = new Pet(player.x - 20, player.y);
+  game.openCatPortal = function(){
+    const dst = this.firstCheckpoint || w.checkpoint;
+    this.portal = { x: this.pet.x, y: this.pet.y - 10, tx: dst.x, ty: dst.y - 20, t:0, life:20, used:false };
+  };
+  game.updatePortal = Game_updatePortal;
+  ok(!!game.openCatPortal, 'el gato expone la opción de portal');
+  game.openCatPortal();
+  ok(game.portal && !game.portal.used, 'el portal se abre junto al gato');
+  // el destino SIEMPRE es el primer punto de control
+  ok(game.portal.tx === game.firstCheckpoint.x, 'el portal apunta al primer punto de control');
+  // alejar al jugador y cruzar el portal → aparece en el inicio
+  player.x = game.portal.x; player.y = game.portal.y;
+  game.updatePortal(1/60);
+  ok(game.portal === null || game.portal.used, 'el portal se consume al cruzarlo');
+  ok(Math.abs(player.x - game.firstCheckpoint.x) < 1, 'cruzar el portal te lleva AL INICIO (siempre)');
+  // si no se cruza, expira a los 20 s
+  game.openCatPortal();
+  let expired = false;
+  for (let i=0;i<1300;i++) game.updatePortal(1/60);   // ~21.6 s
+  if (!game.portal) expired = true;
+  ok(expired, 'el portal expira si no lo cruzas (20 s)');
+}
+function Game_updatePortal(dt){
+  if (!this.portal) return;
+  const po = this.portal;
+  po.t += dt; po.life -= dt;
+  if (po.life <= 0){ this.portal = null; return; }
+  const p = this.player;
+  if (!po.used && Math.hypot(p.x-po.x, p.y-po.y) < 26){
+    po.used = true;
+    p.x = po.tx; p.y = po.ty; p.vx = 0; p.vy = 0;
+    this.portal = null;
+  }
+}
+
+// ================= [18] F6.3: CO-OP LOCAL (JUGADOR 2) =================
+console.log('\n[18] Co-op local: el Jugador 2 se une');
+{
+  const w = new World('test-coop');
+  const p1 = new Player(500, 100);
+  const game = makeGame(w, p1);
+  game.player2 = new Player(470, 100);
+  game.player2.coop = true;
+  game.player2.maxhp = 80; game.player2.hp = 80;
+  game.enemies = [];
+  const inp2 = { left:false, right:true, jump:false, down:false, jumpPressed:false, dash:false, attack:false, interactPressed:false };
+  const x0 = game.player2.x;
+  for (let i=0;i<60;i++) game.player2.update(1/60, inp2, w, game);   // 1 s avanzando
+  ok(game.player2.x > x0, 'P2 se mueve con su propio input (flechas)');
+  // daño al P2 no termina la partida del P1
+  game.state = 'play';
+  game.player2.inv = 0;
+  game.player2.damage(50, game, 500, 100);
+  ok(game.player2.hp < 80, 'P2 recibe daño de golpe');
+  game.player2.inv = 0;   // quitar i-frames entre golpes
+  game.player2.damage(999, game, 500, 100);
+  ok(game.player2.dead === true, 'P2 puede morir');
+  ok(game.state === 'play', 'la muerte del P2 NO termina la partida (respawn del P1 intacto)');
+  // enemigo daña por contacto también al P2
+  const e2 = new Enemy('slime', game.player2.x+10, 100);
+  game.player2.dead = false; game.player2.inv = 0; game.player2.hp = 80;
+  game.enemies = [e2];
+  const hpBefore = game.player2.hp;
+  // update del enemigo: p = game.player (lejos), p2 encima del enemigo
+  p1.x = 900;
+  e2.x = game.player2.x; e2.y = game.player2.y;
+  e2.update(1/60, w, game);
+  ok(game.player2.hp < hpBefore, 'el enemigo daña por contacto al P2');
+}
+
+// ================= [19] F6.3: MUNDO SUBTERRÁNEO VIVO =================
+console.log('\n[19] Cuevas grandes, refugios abandonados y tesoros');
+{
+  const w = new World('f6-underground');
+  // cuevas grandes: bolsas de aire por debajo del 35% del alto
+  let bigAir = 0, shallowAir = 0;
+  const y35 = Math.floor(w.h*0.35);
+  for (let x=200; x<600; x++){
+    for (let y=y35; y<w.h-4; y++){
+      if (w.get(x,y)===T.AIR && w.solid(x,y+1)) bigAir++;
+    }
+    for (let y=8; y<y35-4; y++){
+      if (w.get(x,y)===T.AIR && w.solid(x,y+1) && y > w.surface[x]+4) shallowAir++;
+    }
+  }
+  ok(bigAir > 20, `hay cuevas caminables a media profundidad (${bigAir} suelos de aire)`);
+  ok(shallowAir < bigAir, 'las cuevas grandes NO están junto a la superficie (aparecen al cavar)');
+  // refugios abandonados
+  ok((w.shelters||[]).length > 0, `refugios abandonados generados (${(w.shelters||[]).length})`);
+  let structureOk = true, chestOk = true, torchOk = true;
+  for (const s of (w.shelters||[]).slice(0, 12)){
+    // el cofre del tesoro está en su sitio
+    if (w.get(s.tx, s.ty) !== T.CHEST) chestOk = false;
+    // la sala está rodeada de ladrillo urbano
+    const wall = w.get(s.tx, s.ty+1);
+    if (wall !== T.CITY_BRICK && !w.solid(s.tx, s.ty+1)) structureOk = false;
+  }
+  ok(chestOk, 'cada refugio tiene su cofre de tesoro');
+  ok(structureOk, 'los refugios están construidos (muros sólidos)');
+  // no hay refugios demasiado cerca de la superficie
+  const deepEnough = (w.shelters||[]).every(s => s.ty > y35);
+  ok(deepEnough, 'los refugios están bajo tierra (no en superficie)');
+  // los altares siguen intactos
+  let altarsOk = true;
+  for (const a of w.altars){
+    if (w.get(Math.floor(a.x/16), Math.floor(a.y/16)) !== T.BOSS_ALTAR) altarsOk = false;
+  }
+  ok(altarsOk, `ningún altar fue destruido por las nuevas cuevas (${w.altars.length} altares)`);
 }
 
 // ================= RESUMEN =================

@@ -72,7 +72,139 @@ export class Renderer {
       this._parallaxShapes(ctx, cam, 0.18, 100, this.h*0.72, kind.mid);
       ctx.fillStyle = this._tint(b.parallax[2], sky.nightAmt*0.55);
       this._parallaxShapes(ctx, cam, 0.32, 70, this.h*0.84, kind.near);
+      // F6.3: ambiente distintivo por bioma (luciérnagas, auroras, polvo…)
+      this._drawAmbient(ctx, cam, biomeId, sky, game);
     }
+  }
+
+  // F6.3: decoración ambiental que da identidad a cada bioma mientras caminas
+  _drawAmbient(ctx, cam, biomeId, sky, game){
+    if (!this._ambT) this._ambT = 0;
+    const t = this._ambT;
+    const night = sky.nightAmt;
+    const W = this.w, H = this.h;
+    if (biomeId==='pantano' || biomeId==='jungla'){
+      // LUCIÉRNAGAS: puntitos verdes flotando lento (más de noche)
+      const n = biomeId==='pantano' ? 14 : 9;
+      for (let i=0;i<n;i++){
+        const sx = ((i*173.3 + t*(8+ (i%5)*3)) % (W+40)) - 20 - cam.x*0.15 % (W+40);
+        const x = ((sx % (W+40)) + (W+40)) % (W+40) - 20;
+        const y = H*0.45 + Math.sin(t*0.7 + i*1.9)*38 + Math.cos(t*0.23+i)*14;
+        const pulse = 0.35 + 0.4*Math.max(0, Math.sin(t*2 + i*2.6));
+        ctx.fillStyle = `rgba(180,255,120,${pulse*(0.4+night*0.6)})`;
+        ctx.beginPath(); ctx.arc(x, y, 1.6, 0, Math.PI*2); ctx.fill();
+        if (pulse > 0.5){
+          ctx.fillStyle = `rgba(180,255,120,${pulse*0.18})`;
+          ctx.beginPath(); ctx.arc(x, y, 4.5, 0, Math.PI*2); ctx.fill();
+        }
+      }
+    } else if (biomeId==='nieve'){
+      // AURORA: cintas de luz verde-violeta ondeando en el cielo nocturno
+      if (night > 0.3){
+        for (let band=0; band<2; band++){
+          const grad = ctx.createLinearGradient(0, H*0.08, 0, H*0.34);
+          const a = night * (0.16 + 0.05*Math.sin(t*0.5+band));
+          grad.addColorStop(0, `rgba(110,255,170,0)`);
+          grad.addColorStop(0.5, band ? `rgba(150,120,255,${a})` : `rgba(110,255,170,${a})`);
+          grad.addColorStop(1, `rgba(110,255,170,0)`);
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.moveTo(0, H*0.08);
+          for (let x=0; x<=W; x+=24){
+            ctx.lineTo(x, H*0.08 + Math.sin(x*0.008 + t*0.6 + band*2)*18 + band*16);
+          }
+          ctx.lineTo(W, H*0.36); ctx.lineTo(0, H*0.36);
+          ctx.closePath(); ctx.fill();
+        }
+      }
+    } else if (biomeId==='desierto'){
+      // CALOR: bruma cálida sobre el horizonte + arena rodando
+      const grad = ctx.createLinearGradient(0, H*0.55, 0, H*0.8);
+      grad.addColorStop(0, 'rgba(255,190,90,0)');
+      grad.addColorStop(1, `rgba(255,190,90,${0.10*(1-night*0.7)})`);
+      ctx.fillStyle = grad; ctx.fillRect(0, H*0.55, W, H*0.25);
+      for (let i=0;i<10;i++){
+        const x = ((i*211 + t*(30+(i%4)*12)) % (W+30)) - 15;
+        const y = H*0.86 + Math.sin(i)*8;
+        ctx.fillStyle = `rgba(230,200,140,${0.25*(1-night*0.5)})`;
+        ctx.beginPath(); ctx.arc(x, y, 1.1, 0, Math.PI*2); ctx.fill();
+      }
+    } else if (biomeId==='bosque' || biomeId==='reino_natal'){
+      // PÉTALOS/HOJAS suaves flotando cerca (a demás del viento global)
+      for (let i=0;i<8;i++){
+        const x = ((i*167 + t*(12+(i%3)*7)) % (W+20)) - 10;
+        const y = H*0.3 + ((t*16 + i*97) % (H*0.5));
+        ctx.fillStyle = biomeId==='bosque' ? 'rgba(150,220,120,.4)' : 'rgba(220,200,160,.35)';
+        ctx.save(); ctx.translate(x, y); ctx.rotate(t*1.5 + i);
+        ctx.fillRect(-2, -1, 4, 2); ctx.restore();
+      }
+    } else if (biomeId==='zona_jefe'){
+      // CENIZA Y TIZONES flotando hacia arriba (tierra corrupta)
+      for (let i=0;i<16;i++){
+        const x = ((i*139 + Math.sin(t*0.4+i)*30) % (W+20)) - 10;
+        const y = H - ((t*22 + i*71) % (H*0.9));
+        const hot = (i%4===0);
+        ctx.fillStyle = hot ? `rgba(255,120,60,${0.5})` : `rgba(120,100,110,${0.35})`;
+        ctx.beginPath(); ctx.arc(x, y, hot?1.4:1, 0, Math.PI*2); ctx.fill();
+      }
+    } else if (biomeId==='reino_castillo'){
+      // BANDERAS ondeando en lo alto (leales a nadie)
+      for (let i=0;i<4;i++){
+        const x = ((i*313 + 40) % W);
+        const poleX = x - cam.x*0.1 % W;
+        const px = ((poleX % W) + W) % W;
+        const y = H*0.18;
+        ctx.strokeStyle = 'rgba(60,60,80,.8)'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(px, y); ctx.lineTo(px, y+34); ctx.stroke();
+        const wav = Math.sin(t*3 + i*2)*4;
+        ctx.fillStyle = i%2 ? 'rgba(140,30,50,.75)' : 'rgba(40,60,120,.75)';
+        ctx.beginPath();
+        ctx.moveTo(px, y+2);
+        ctx.quadraticCurveTo(px+13, y+6+wav, px+24, y+10+wav);
+        ctx.lineTo(px+24, y+20+wav);
+        ctx.quadraticCurveTo(px+13, y+16+wav, px, y+18);
+        ctx.closePath(); ctx.fill();
+      }
+    } else if (biomeId==='ciudad_pobre' || biomeId==='ciudad_rica'){
+      // HUMO de chimeneas + luces de ventanas parpadeando
+      for (let i=0;i<6;i++){
+        const x = ((i*197 + 60) % W) - cam.x*0.12 % W;
+        const px = ((x % W) + W) % W;
+        const baseY = H*0.34;
+        for (let p=0;p<3;p++){
+          const yy = baseY - p*16 - ((t*10+i*5)%16);
+          const rr = 4 + p*3;
+          ctx.fillStyle = `rgba(200,200,200,${0.22 - p*0.06})`;
+          ctx.beginPath(); ctx.arc(px + Math.sin(t+p+i)*6, yy, rr, 0, Math.PI*2); ctx.fill();
+        }
+        if (night > 0.25 && (i + Math.floor(t*0.7)) % 3 !== 0){
+          ctx.fillStyle = `rgba(255,200,90,${0.5*night})`;
+          ctx.fillRect(px+4, H*0.42, 5, 6);
+        }
+      }
+    } else if (biomeId==='montana'){
+      // ÁGUILAS dando vueltas en las alturas
+      for (let i=0;i<2;i++){
+        const cx0 = W*0.3 + i*W*0.4;
+        const x = cx0 + Math.cos(t*0.25+i*3)*90 - cam.x*0.06 % W;
+        const y = H*0.16 + Math.sin(t*0.4+i*2)*22;
+        const flap = Math.sin(t*6+i)*5;
+        ctx.strokeStyle = 'rgba(50,45,55,.7)'; ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(x-9, y-flap); ctx.lineTo(x, y); ctx.lineTo(x+9, y-flap);
+        ctx.stroke();
+      }
+    }
+    // caverna: POLVO/MOTAS flotando en la penumbra (se dibuja con el fondo oscuro)
+    if (biomeId==='caverna'){
+      for (let i=0;i<18;i++){
+        const x = ((i*151 + Math.sin(t*0.2+i)*20) % W);
+        const y = ((i*83 + t*7) % H);
+        ctx.fillStyle = `rgba(180,170,200,${0.10 + 0.08*Math.sin(t+i)})`;
+        ctx.beginPath(); ctx.arc(x, y, 1, 0, Math.PI*2); ctx.fill();
+      }
+    }
+    this._ambT = t + 0.016;   // avanza con cada frame pintado
   }
 
   // interpola color hex hacia azul-noche (amt 0-1)
@@ -538,6 +670,48 @@ export class Renderer {
           case T.ANVIL: {
             ctx.fillStyle='#4a4a54'; ctx.fillRect(sx+2, sy+6, 12, 4); ctx.fillRect(sx+6, sy+10, 4, 4);
             ctx.fillStyle='#6a6a76'; ctx.fillRect(sx+1, sy+4, 14, 3);
+            break;
+          }
+          // --- F6.3: muebles para casas ---
+          case T.CHAIR: {
+            const c = '#a8794a', d = '#8a5f38';
+            ctx.fillStyle=d; ctx.fillRect(sx+11, sy+4, 2, 10);              // respaldo
+            ctx.fillStyle=c; ctx.fillRect(sx+3, sy+8, 9, 3);                // asiento
+            ctx.fillStyle=d; ctx.fillRect(sx+4, sy+11, 2, 4); ctx.fillRect(sx+9, sy+11, 2, 4); // patas
+            break;
+          }
+          case T.PAINTING: {
+            ctx.fillStyle='#c8a05a'; ctx.fillRect(sx+2, sy+3, 12, 10);      // marco
+            ctx.fillStyle='#7ab0d8'; ctx.fillRect(sx+3.5, sy+4.5, 9, 7);    // lienzo
+            ctx.fillStyle='#4a9c3a'; ctx.fillRect(sx+3.5, sy+8, 9, 3.5);    // colina
+            ctx.fillStyle='#ffd76a'; ctx.beginPath(); ctx.arc(sx+11, sy+6, 1.4, 0, Math.PI*2); ctx.fill(); // sol
+            break;
+          }
+          case T.CANDELABRUM: {
+            ctx.strokeStyle='#b08a30'; ctx.lineWidth=1.6;
+            ctx.beginPath(); ctx.moveTo(sx+8, sy+15); ctx.lineTo(sx+8, sy+7); ctx.stroke(); // asta
+            ctx.beginPath(); ctx.moveTo(sx+4, sy+15); ctx.lineTo(sx+12, sy+15); ctx.stroke();// base
+            const fl = Math.sin(game.time*9+tx)*0.7;
+            ctx.fillStyle='#ffca55';
+            ctx.beginPath(); ctx.ellipse(sx+8, sy+4.5+fl*.4, 1.6, 2.4+fl*.5, 0, 0, Math.PI*2); ctx.fill();
+            ctx.fillStyle='rgba(255,200,80,.25)';
+            ctx.beginPath(); ctx.arc(sx+8, sy+5, 5, 0, Math.PI*2); ctx.fill();
+            break;
+          }
+          case T.HOUSE_WALL: {
+            ctx.fillStyle='#d8c8a8'; ctx.fillRect(sx, sy, px, px);
+            ctx.fillStyle='#c8b48c';                                  // vigas de adobe
+            ctx.fillRect(sx, sy, px, 2); ctx.fillRect(sx, sy+px-2, px, 2);
+            ctx.fillRect(sx, sy, 2, px); ctx.fillRect(sx+px-2, sy, 2, px);
+            ctx.fillRect(sx+px/2-1, sy, 2, px);
+            break;
+          }
+          case T.CHEST: {
+            ctx.fillStyle='#8a5f38'; ctx.fillRect(sx+2, sy+5, 12, 9);      // cuerpo
+            ctx.fillStyle='#b8894a'; ctx.fillRect(sx+2, sy+5, 12, 4);      // tapa
+            ctx.fillStyle='#e8c060'; ctx.fillRect(sx+7, sy+8, 2, 3);       // cerradura
+            ctx.strokeStyle='#6a4a28'; ctx.lineWidth=1;
+            ctx.strokeRect(sx+2.5, sy+5.5, 11, 8);
             break;
           }
           case T.CAVE_FLOWER: {
